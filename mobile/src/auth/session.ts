@@ -9,7 +9,7 @@ import {
   storeCredentials,
   type Credentials,
 } from './credentials';
-export type Role = 'CUSTOMER' | 'WORKER' | 'ADMIN';
+export type Role = 'CUSTOMER' | 'WORKER' | 'ADMIN' | 'CREW_LEAD';
 const userSchema = z.object({
   id: z.string(),
   phone: z
@@ -18,7 +18,7 @@ const userSchema = z.object({
     .transform((value) => value ?? ''),
   contactPhone: z.string().nullable().optional(),
   fullName: z.string().nullable(),
-  roles: z.array(z.enum(['CUSTOMER', 'WORKER', 'ADMIN'])),
+  roles: z.array(z.enum(['CUSTOMER', 'WORKER', 'ADMIN', 'CREW_LEAD'])),
   onboardingState: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']),
   onboardingStep: z.string().nullable(),
 });

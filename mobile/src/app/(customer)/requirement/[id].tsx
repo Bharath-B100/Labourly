@@ -20,6 +20,7 @@ export default function RequirementDetailsScreen() {
   const [matches, setMatches] = useState<MatchedWorker[]>([]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [error, setError] = useState('');
 
   const fetchDetails = useCallback(async () => {
@@ -91,24 +92,63 @@ export default function RequirementDetailsScreen() {
     );
   };
 
-  const handleClose = async () => {
+  const updateJobStatus = async (status: 'CLOSED' | 'CANCELLED') => {
     try {
-      await updateRequirementStatus(id as string, 'CLOSED');
-      Alert.alert('Success', 'Requirement closed');
-      router.back();
+      setUpdatingStatus(true);
+      await updateRequirementStatus(id as string, status);
+      const cancelled = status === 'CANCELLED';
+      Alert.alert(
+        cancelled ? 'Job cancelled' : 'Job closed',
+        cancelled
+          ? 'This job has been cancelled and is no longer visible to new workers.'
+          : 'This job is no longer accepting new quotations.',
+        [{ text: 'OK', onPress: () => router.back() }],
+      );
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to close requirement');
+      Alert.alert(
+        'Error',
+        e.message ||
+          (status === 'CANCELLED'
+            ? 'Failed to cancel job'
+            : 'Failed to close job'),
+      );
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
-  const handleCancel = async () => {
-    try {
-      await updateRequirementStatus(id as string, 'CANCELLED');
-      Alert.alert('Success', 'Requirement cancelled');
-      router.back();
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to cancel requirement');
-    }
+  const handleClose = () => {
+    Alert.alert(
+      'Close this job?',
+      'This stops new quotations. If the work will not go ahead, choose Cancel job instead.',
+      [
+        { text: 'Keep job open', style: 'cancel' },
+        {
+          text: 'Cancel job',
+          style: 'destructive',
+          onPress: () => void updateJobStatus('CANCELLED'),
+        },
+        {
+          text: 'Close job',
+          onPress: () => void updateJobStatus('CLOSED'),
+        },
+      ],
+    );
+  };
+
+  const handleDiscardDraft = () => {
+    Alert.alert(
+      'Discard this draft?',
+      'This draft will not be visible to workers and cannot be published after you discard it.',
+      [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard draft',
+          style: 'destructive',
+          onPress: () => void updateJobStatus('CANCELLED'),
+        },
+      ],
+    );
   };
 
   return (
@@ -159,27 +199,23 @@ export default function RequirementDetailsScreen() {
                   />
                 )}
 
-                {(requirement?.status === 'DRAFT' ||
-                  requirement?.status === 'OPEN') && (
-                  <View className="flex-row gap-4">
-                    {requirement?.status === 'OPEN' && (
-                      <View className="flex-1">
-                        <Action
-                          label="Close Job"
-                          variant="secondary"
-                          withArrow={false}
-                          onPress={handleClose}
-                        />
-                      </View>
-                    )}
-                    <View className="flex-1">
-                      <Action
-                        label="Cancel Job"
-                        variant="danger"
-                        onPress={handleCancel}
-                      />
-                    </View>
-                  </View>
+                {requirement?.status === 'DRAFT' && (
+                  <Action
+                    label="Discard draft"
+                    variant="secondary"
+                    withArrow={false}
+                    onPress={handleDiscardDraft}
+                    loading={updatingStatus}
+                  />
+                )}
+                {requirement?.status === 'OPEN' && (
+                  <Action
+                    label="Close job"
+                    variant="secondary"
+                    withArrow={false}
+                    onPress={handleClose}
+                    loading={updatingStatus}
+                  />
                 )}
               </View>
             </View>

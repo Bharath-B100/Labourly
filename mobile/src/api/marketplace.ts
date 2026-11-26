@@ -14,6 +14,10 @@ export interface WorkerCard {
   city: string;
   state: string;
   verificationStatus: string;
+  averageRating?: number | null;
+  reviewCount?: number;
+  passportTier?: 'STARTER' | 'BRONZE' | 'SILVER' | 'GOLD' | string | null;
+  verifiedDays?: number | null;
 }
 
 export interface MatchReason {
@@ -41,6 +45,7 @@ export interface RequirementView {
   state: string;
   status: string;
   createdAt: string;
+  quoteCount?: number;
 }
 
 export interface Paginated<T> {
@@ -125,8 +130,8 @@ export async function getTrades(): Promise<Trade[]> {
 
 export async function postRequirement(
   payload: RequirementFormPayload,
-): Promise<{ requirementId: string }> {
-  return apiJson<{ requirementId: string }>('/api/v1/requirements', {
+): Promise<string> {
+  return apiJson<string>('/api/v1/requirements', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -190,4 +195,13 @@ export async function updateWorkerAvailability(
       method: 'PATCH',
     },
   );
+}
+
+export async function inviteWorkerToRequirement(
+  requirementId: string,
+  workerId: string,
+): Promise<void> {
+  await apiFetch(`/api/v1/requirements/${requirementId}/invite/${workerId}`, {
+    method: 'POST',
+  });
 }

@@ -13,6 +13,57 @@ import { useDraftNavigationGuard } from '../../navigation/DraftNavigationGuard';
 import { apiJson } from '../../api/client';
 import { z } from 'zod';
 import { Action, Select, Input } from '../../components/ui';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
+
+const QUICK_JOB_TEMPLATES = [
+  {
+    key: 'carpenter',
+    chip: '🪵 Door & Cupboard Work',
+    title: 'Wooden Door & Cupboard Carpentry',
+    description:
+      'Door frame alignment, hinge fitting, and cupboard woodwork needed. Wood and screws available at site.',
+    tradeMatch: 'carpent',
+  },
+  {
+    key: 'plumber',
+    chip: '🔧 Pipe & Tap Repair',
+    title: 'Bathroom Pipe & Tap Plumbing Fix',
+    description:
+      'Leaking bathroom tap and PVC pipe joint replacement needed. Water supply can be shut off during work.',
+    tradeMatch: 'plumb',
+  },
+  {
+    key: 'electrician',
+    chip: '⚡ Wiring & Fan Install',
+    title: 'Home Electrical Wiring & Fan Fitting',
+    description:
+      'Ceiling fan installation and switchboard wiring check for two rooms.',
+    tradeMatch: 'electr',
+  },
+  {
+    key: 'mason',
+    chip: '🧱 Wall Masonry',
+    title: 'Wall Plastering & Masonry Repair',
+    description:
+      'Cement plastering and brickwork repair for compound wall. Sand and cement are ready on site.',
+    tradeMatch: 'mason',
+  },
+  {
+    key: 'painter',
+    chip: '🎨 Room Painting',
+    title: 'Interior Room Wall Painting',
+    description:
+      'Interior primer and two-coat wall painting for two bedrooms. Paint buckets provided.',
+    tradeMatch: 'paint',
+  },
+] as const;
+
+const SITE_CONDITIONS = [
+  'Materials provided by owner',
+  'Electricity available at site',
+  'Worksite photos ready to share in chat',
+] as const;
 
 const formSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
@@ -37,6 +88,8 @@ export default function PostRequirementScreen() {
 }
 function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
   const router = useRouter();
+  const { features } = useAppConfig();
+  const { t } = useAppLanguage();
   const { editId } = useLocalSearchParams<{ editId?: string }>();
 
   const [baseline, setBaseline] = useState(
@@ -55,6 +108,7 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
     }),
   );
   const saved = useRef(false);
+  const saving = useRef(false);
   const [version, setVersion] = useState<number | null>(null);
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -188,6 +242,8 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
   };
 
   const handleSubmit = async () => {
+    if (saving.current || saved.current) return;
+    saving.current = true;
     try {
       if (!location) throw new Error('Choose and confirm the job location.');
       const parsedStartsIn = parseInt(startsInDays) || 0;
@@ -250,9 +306,16 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
       }
       await postRequirement(payload);
       saved.current = true;
-      Alert.alert('Success', 'Requirement posted successfully', [
-        { text: 'OK', onPress: () => router.push('/requirements') },
-      ]);
+      Alert.alert(
+        'Draft saved',
+        'Your job is saved as a draft. It is not visible to workers yet. Review and publish it when you are ready.',
+        [
+          {
+            text: 'View my jobs',
+            onPress: () => router.replace('/(customer)/requirements'),
+          },
+        ],
+      );
     } catch (e: any) {
       if (e && e.name === 'ZodError') {
         Alert.alert(
@@ -260,9 +323,10 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
           e.issues?.[0]?.message || 'Invalid input',
         );
       } else {
-        Alert.alert('Error', e.message || 'Failed to post requirement');
+        Alert.alert('Error', e.message || 'Failed to save draft');
       }
     } finally {
+      saving.current = false;
       setLoading(false);
     }
   };
@@ -275,17 +339,21 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: 20, paddingBottom: 32, gap: 14 }}
       >
-        {editId && (
+        {
           <Action
             label="Back"
             variant="quiet"
             onPress={() => requestExit(leaveEditor)}
           />
-        )}
+        }
         <PageHeading
           inset={8}
-          title={editId ? 'Edit Draft' : 'Post a job'}
-          subtitle="Tell workers what you need."
+          title={editId ? 'Edit Draft' : 'Create a job'}
+          subtitle={
+            editId
+              ? 'Update the details before publishing.'
+              : 'Save a draft, then publish it when you are ready.'
+          }
         />
         <GlassCard style={{ padding: 16, gap: 12 }}>
           {!!draftError && (
@@ -300,6 +368,61 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
             <Text style={{ fontSize: 11, color: '#202326' }}>
               {currentLocation}
             </Text>
+          )}
+          {!editId && (
+            <View style={{ gap: 8 }}>
+              <Text
+                style={{ fontSize: 13, fontWeight: '800', color: '#202326' }}
+              >
+                ⚡ Quick Job Templates (1-Tap Fill)
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {QUICK_JOB_TEMPLATES.map((tpl) => (
+                  <Pressable
+                    key={tpl.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use template ${tpl.chip}`}
+                    onPress={() => {
+                      setTitle(tpl.title);
+                      setDescription(tpl.description);
+                      const matched = trades.find((tr) =>
+                        tr.name.toLowerCase().includes(tpl.tradeMatch),
+                      );
+                      if (matched) {
+                        setTradeId(matched.id);
+                        if (matched.skills?.[0]) {
+                          setSkillIds([matched.skills[0].id]);
+                        }
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#FFFBEB',
+                      borderWidth: 1.5,
+                      borderColor: '#F59E0B',
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      minHeight: 40,
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: '#202326',
+                      }}
+                    >
+                      {tpl.chip}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
           )}
           <Input
             label="Job title"
@@ -482,6 +605,55 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
               </View>
             </View>
           )}
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#202326' }}>
+              Site details for workers (tap to add)
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {SITE_CONDITIONS.map((cond) => {
+                const included = description.includes(cond);
+                return (
+                  <Pressable
+                    key={cond}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: included }}
+                    onPress={() => {
+                      setDescription((prev) => {
+                        const clean = prev.trim();
+                        if (clean.includes(cond)) {
+                          return clean
+                            .split('\n')
+                            .filter((line) => line.trim() !== `• ${cond}`)
+                            .join('\n')
+                            .trim();
+                        }
+                        return clean ? `${clean}\n• ${cond}` : `• ${cond}`;
+                      });
+                    }}
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      borderWidth: 1.5,
+                      borderColor: included ? '#16A34A' : '#D1D5DB',
+                      backgroundColor: included ? '#ECFDF5' : '#FFFFFF',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '700',
+                        color: included ? '#065F46' : '#202326',
+                      }}
+                    >
+                      {included ? '✓ ' : '+ '}
+                      {cond}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
           <Input
             label="Description"
             accessibilityLabel="Description"
@@ -492,8 +664,37 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
             numberOfLines={3}
             style={{ minHeight: 55 }}
           />
+          {features.voiceUxEnabled && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('voiceNoteRecord', 'Add Voice Job Note')}
+              onPress={() => {
+                setDescription((prev) => {
+                  const tag = `[VOICE_NOTE] ${t('voiceNoteAttached', 'Voice description attached')}`;
+                  if (prev.includes('[VOICE_NOTE]')) return prev;
+                  return prev.trim() ? `${prev.trim()}\n${tag}` : tag;
+                });
+              }}
+              style={{
+                minHeight: 56,
+                borderRadius: 14,
+                backgroundColor: '#FFFBEB',
+                borderWidth: 1.5,
+                borderColor: '#F59E0B',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text
+                style={{ fontSize: 14, fontWeight: '800', color: '#202326' }}
+              >
+                🎙️ {t('voiceNoteRecord', 'Add Voice Job Note')}
+              </Text>
+            </Pressable>
+          )}
           <Action
-            label={editId ? 'Save draft' : 'Post Requirement'}
+            label="Save draft"
             disabled={!draftLoaded || !!draftError}
             loading={loading}
             onPress={handleSubmit}

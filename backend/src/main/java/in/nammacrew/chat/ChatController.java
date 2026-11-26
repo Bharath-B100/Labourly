@@ -3,9 +3,11 @@ package in.nammacrew.chat;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/v1/chat")
@@ -13,9 +15,17 @@ import org.springframework.web.bind.annotation.*;
 public class ChatController {
 
   private final ChatService service;
+  private final ChatStreamService stream;
 
-  public ChatController(ChatService service) {
+  public ChatController(ChatService service, ChatStreamService stream) {
     this.service = service;
+    this.stream = stream;
+  }
+
+  /** Real-time Server-Sent Events stream for instant incoming chat messages */
+  @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  public SseEmitter stream(Authentication auth) {
+    return stream.subscribe(UUID.fromString(auth.getName()));
   }
 
   /** List all chat threads for the calling user */

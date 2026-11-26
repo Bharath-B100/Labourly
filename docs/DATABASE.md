@@ -79,3 +79,58 @@ MigrationIT tests empty V1–V4 then V5, and upgrades a synthetic V3 database th
 V7 adds quotations and quotation-originated bookings; V8 adds cancellation audit columns. V9 is a forward correction preserving V1–V8: one accepted quote per requirement, one booking per quote, positive amount/duration/note bounds, immutable finalized quote data and booking commercial terms, and complete/immutable cancellation audit values. Existing Phase 1 booking transitions and worker overlap exclusion remain active. Service cancellation is restricted to CONFIRMED bookings with a reason; the existing status trigger releases reservations.
 
 Integration tests use disposable PostGIS databases. Cleanup truncates synthetic users and dependent tables without disabling triggers or session_replication_role. Unexpected SQL exceptions in concurrency tests are failures, not accepted losing outcomes. Before applying V9 to a non-disposable database, inspect any historical zero-price quotes, duplicate accepted quotes/bookings or incomplete cancellation audit values: constraints intentionally reject invalid legacy data instead of silently rewriting it.
+
+## Phase 1 Wage Guarantee & Double-Entry Ledger (V24)
+
+V24 adds integer-paise (`BIGINT`) wage-protection contracts and an append-only double-entry ledger (never modifying V1–V23 triggers or `bookings.amount` immutability):
+
+- **Policies & Payout Accounts:** `platform_fee_policies` (`800` bps / `8%` first booking vs `300` bps / `3%` repeat customer–worker pair, configurable `DEDUCT_FROM_GROSS` / `ADD_ON_CUSTOMER`, `24h` auto-release SLA), `cancellation_policies` (`>=24h` 100% refund; `<24h` 75% refund / 25% compensation), `worker_payout_accounts` (masked UPI & Razorpay Route Linked Account ID only — never raw credentials).
+- **Contracts & SQL State Machine:** `booking_payment_contracts` (`PENDING -> HELD -> PARTIALLY_RELEASED -> RELEASED`, plus `DISPUTED`, `REFUNDED`, `FAILED`) guarded by `guard_booking_payment_contract_transition` trigger and balance invariant `released_gross_paise + refunded_paise <= customer_payable_paise`.
+- **Append-Only Double-Entry Ledger:** `ledger_accounts` (`GATEWAY_CLEARING`, `BOOKING_ESCROW`, `WORKER_PAYABLE`, `PLATFORM_FEE`, `REFUND_CLEARING`, `CREW_SPLIT_CLEARING`), `ledger_transactions` (unique `idempotency_key`), `ledger_entries`. `BEFORE UPDATE OR DELETE` triggers forbid mutation, and a deferred constraint trigger (`ledger_entries_balanced_tx`) enforces `SUM(DEBIT) == SUM(CREDIT)` on every committed transaction.
+- **Gateway, Audit & Reconciliation:** `payments`, `payout_transfers` (partial unique per `attendance_log_id`), `gateway_webhook_events` (deduplicated on `event_id`), `admin_payment_audit_logs` (immutable), `reconciliation_runs`, and `reconciliation_mismatches`.
+- **Feature Flag Safety:** Controlled by `FEATURE_WAGE_GUARANTEE` (default `false`). When `false`, quote acceptance retains legacy instant booking confirmation; when `true`, checkout holds via Razorpay Route until attendance/completion release or automatic `23P01` conflict refund. Rollback guide: `backend/src/main/resources/db/rollback/R24__wage_guarantee_ledger.sql`.
+
+## Phase 2 Disputes & Rework Guarantee (V25)
+
+V25 adds structured post-booking issue resolution and rework protection (feature-flagged via `FEATURE_DISPUTES=false` default):
+
+- **Media Extension & Contract Resume:** Widens `media_assets.entity_type` check constraint to include `'DISPUTE_EVIDENCE'`, and updates `guard_payment_contract_state()` via `CREATE OR REPLACE FUNCTION` so an admin-approved `REWORK_AGREED` decision can resume a `DISPUTED` unreleased contract back to `HELD` cleanly.
+- **Policies & Disputes (`dispute_policies`, `booking_disputes`):** Enforces one dispute per booking within a configurable `7`-day post-completion window, stores integer paise outcomes (`worker_release_paise`, `customer_refund_paise`), tracks SLA deadlines (`sla_respond_by` `24h`, `sla_resolve_by` `48h`), and enforces `OPEN -> WORKER_RESPONDED -> UNDER_REVIEW -> RESOLVED` via `guard_booking_disputes_status`.
+- **Evidence & Abuse Prevention (`dispute_evidence`, `user_abuse_flags`):** Stores customer/worker site photo evidence and tracks rolling `90`-day dispute caps (`FREQUENT_DISPUTES`, `NON_RESPONSE`, `FRIVOLOUS_CLAIM`, `DISPUTE_BLOCK`). Opening a dispute acquires the Phase 1 `booking_payment_contracts FOR UPDATE` row lock before freezing held funds (`-> DISPUTED`) so concurrent attendance auto-release sweeps cannot pay out. Rollback guide: `backend/src/main/resources/db/rollback/R25__disputes_and_rework.sql`.
+
+## Phase 3 Work Passport (V26)
+
+V26 adds a deterministic, tamper-resistant Verified Work Passport (`FEATURE_WORK_PASSPORT=false` default; `FEATURE_FINANCIAL_EXPORT=false` default):
+
+- **`passport_badge_rules`:** Configurable badge tiers (`STARTER`, `BRONZE`, `SILVER`, `GOLD`) evaluated on `verified_days`, `completion_rate_bps`, `repeat_customer_count`, `avg_rating`, and `kyc_approved`.
+- **`worker_passport_settings`:** Per-worker privacy controls (`share_enabled`, `show_earnings` default `false`, `show_ratings`, `show_district`, `financial_export_consent` default `false`, `public_slug`).
+- **`worker_passport_snapshots`:** System-owned materialized summary recomputed strictly from `bookings`, `booking_attendance_logs`, `booking_lifecycle_confirmations`, `booking_reviews`, `payout_transfers`, and `worker_verifications` (never editable directly via API). Used to boost verified workers in search ranking when `FEATURE_WORK_PASSPORT=true`. Rollback guide: `backend/src/main/resources/db/rollback/R26__work_passport.sql`.
+
+## Phase 4 Repeat Booking ("My Crew", V27)
+
+V27 adds repeat-hiring tracking & deduplicated 90-day rehire nudges (feature-flagged behind `FEATURE_MY_CREW=false` default):
+
+- **`customer_nudge_preferences`:** Stores per-customer `rehire_nudges_opt_out` flag.
+- **`rehire_nudges`:** Records idle-pair reminders (`UNIQUE (customer_id, worker_id, last_booking_id, nudge_type)`) so `CrewNudgeScheduler` never spams the same customer–worker booking pair twice, and automatically marks active nudges dismissed on 1-tap rehire. Rollback guide: `backend/src/main/resources/db/rollback/R27__repeat_work_my_crew.sql`.
+
+## Phase 5 Crew Leads / Mestri Accounts & Reschedule Linkage (V28)
+
+V28 adds first-class Crew Lead (Mestri) teams with transparent wage splitting and fixes booking rescheduling cleanly without violating `V7` immutability triggers (`FEATURE_CREW_LEAD=false` default):
+
+- **`CREW_LEAD` Role & Team Consent (`roles`, `worker_teams`, `team_memberships`):** Expands `roles.code` to include `'CREW_LEAD'`. Adds explicit membership workflow columns (`status IN ('INVITED','ACTIVE','DECLINED','REMOVED')`, `role_label`, `default_split_bps`, `invited_by`, `responded_at`) so workers must explicitly accept before being included in Mestri bids.
+- **Crew Quotations & Split Invariants (`quotations.team_id`, `quotation_member_splits`, `booking_workers`):** Crew quotes persist per-worker `split_bps`; `guard_booking_worker()` requires `ACTIVE` consented membership + split entry when `team_id IS NOT NULL`, and `guard_booking()` enforces `SUM(split_bps) == 10000` before `CONFIRMED`. Existing GiST exclusion constraint (`worker_no_overlapping_bookings`) blocks confirmation whenever *any* crew helper has a conflicting reservation.
+- **Per-Member Attendance (`booking_attendance_logs.worker_id`):** Backfills historical logs from quotations/workers and replaces the 2-column unique constraint with `UNIQUE (booking_id, work_date, worker_id)` so each crew helper's attendance and Work Passport day credit is tracked independently.
+- **Transparent Ledger Splits (`booking_payment_contracts.team_id`, `crew_ledger_splits`):** Append-only ledger split rows protected by `forbid_ledger_mutation()` link every Mestri `payout_transfers` / `CREW_SPLIT_CLEARING` entry to each worker's exact `gross_share_paise`, `fee_share_paise`, and `net_share_paise`.
+- **Reschedule Linkage (`booking_reschedule_requests.resulting_booking_id`):** Preserves `V7` `starts_at`/`ends_at` immutability and legacy `bookings` columns by cancelling the prior `CONFIRMED` booking cleanly (`V9` audit) and linking the newly created booking in `booking_reschedule_requests`. Rollback guide: `backend/src/main/resources/db/rollback/R28__crew_leads_and_team_splits.sql`.
+
+## Phase 5 Conditions & Phase 6 Voice / WhatsApp Preferences (V29)
+
+V29 adds durable gateway refund retry tracking and Phase 6 communication preferences:
+
+- **`PENDING_REFUND` Contract State & `gateway_refund_attempts`:** Extends `booking_payment_contracts.state` check and `guard_payment_contract_state()` trigger to support `PENDING_REFUND` (with target restoration states `REFUNDED`, `PARTIALLY_RELEASED`, `HELD`). When Razorpay refunds fail transiently across cancellation, conflict rollback, mutual reschedule, dispute settlement, or admin override, `gateway_refund_attempts` records a `PENDING` retry with exponential back-off (up to 10 attempts -> `FAILED_TERMINAL`) and surfaces unresolved `'REFUND'` rows in `reconciliation_mismatches`.
+- **Voice & WhatsApp Communication Preferences (`user_communication_preferences`, `whatsapp_delivery_logs`):** Stores explicit per-user `whatsapp_opt_in` consent (default `false`) and `preferred_language` (`ta`, `en`, `kn`, `hi`), plus append-only WhatsApp dispatch logs without plaintext phone numbers, OTPs, or message bodies. Controlled by `FEATURE_VOICE_UX=false` and `FEATURE_WHATSAPP=false` defaults. Rollback guide: `backend/src/main/resources/db/rollback/R29__pending_refund_and_voice_whatsapp_prefs.sql`.
+
+
+
+
+

@@ -51,44 +51,44 @@ function getIconForType(type: string): {
     case 'QUOTE_RECEIVED':
       return {
         name: 'cash-outline',
-        color: '#202326',
-        bgColor: '#E5E7EB',
+        color: '#B45309',
+        bgColor: '#FEF3C7',
       };
     case 'QUOTE_ACCEPTED':
       return {
-        name: 'checkmark-circle-outline',
-        color: '#202326',
-        bgColor: '#E5E7EB',
+        name: 'checkmark-circle',
+        color: '#15803D',
+        bgColor: '#DCFCE7',
       };
     case 'QUOTE_REJECTED':
       return {
-        name: 'close-circle-outline',
-        color: '#202326',
-        bgColor: '#E5E7EB',
+        name: 'close-circle',
+        color: '#B91C1C',
+        bgColor: '#FEE2E2',
       };
     case 'BOOKING_CONFIRMED':
       return {
-        name: 'calendar-outline',
-        color: '#202326',
-        bgColor: '#E5E7EB',
+        name: 'calendar',
+        color: '#15803D',
+        bgColor: '#DCFCE7',
       };
     case 'BOOKING_CANCELLED':
       return {
-        name: 'alert-circle-outline',
-        color: '#202326',
-        bgColor: '#E5E7EB',
+        name: 'alert-circle',
+        color: '#B91C1C',
+        bgColor: '#FEE2E2',
       };
     case 'WORK_AVAILABLE':
       return {
-        name: 'briefcase-outline',
+        name: 'briefcase',
         color: '#202326',
-        bgColor: '#E5E7EB',
+        bgColor: '#FFCC25',
       };
     default:
       return {
         name: 'notifications-outline',
         color: '#202326',
-        bgColor: '#FFFFFF',
+        bgColor: '#F3F4F6',
       };
   }
 }

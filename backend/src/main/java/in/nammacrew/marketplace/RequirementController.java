@@ -85,4 +85,15 @@ public class RequirementController {
         auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
     return service.getRequirementById(id, UUID.fromString(auth.getName()), isCustomer);
   }
+
+  @PostMapping("/{id}/invite/{workerId}")
+  @org.springframework.security.access.prepost.PreAuthorize("hasRole('CUSTOMER')")
+  @org.springframework.web.bind.annotation.ResponseStatus(
+      org.springframework.http.HttpStatus.NO_CONTENT)
+  public void inviteWorker(
+      @org.springframework.web.bind.annotation.PathVariable UUID id,
+      @org.springframework.web.bind.annotation.PathVariable UUID workerId,
+      org.springframework.security.core.Authentication auth) {
+    service.inviteWorker(id, UUID.fromString(auth.getName()), workerId);
+  }
 }

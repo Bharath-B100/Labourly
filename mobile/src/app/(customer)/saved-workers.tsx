@@ -1,10 +1,14 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LabourlySavedWorkersScreen,
   type SavedWorker,
 } from '../../components/LabourlySavedWorkersScreen';
+import { MyCrewSection } from '../../components/MyCrewSection';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
 import { getSavedWorkerIds, getWorkerDetails } from '../../api/marketplace';
 import { apiJson } from '../../api/client';
 import { useSession } from '../../auth/session';
@@ -12,6 +16,9 @@ import { credentialEpoch } from '../../auth/credentials';
 
 export default function SavedWorkers() {
   const router = useRouter();
+  const { features } = useAppConfig();
+  const { t } = useAppLanguage();
+  const [segment, setSegment] = useState<'SAVED' | 'CREW'>('SAVED');
   const session = useSession((state) => state.session);
   const cache = useQueryClient();
   const isCustomer = session?.roles.includes('CUSTOMER');
@@ -117,21 +124,66 @@ export default function SavedWorkers() {
   };
 
   return (
-    <LabourlySavedWorkersScreen
-      workers={workers ?? []}
-      loading={isLoading}
-      error={
-        isError ? (error?.message ?? 'Could not load saved workers') : null
-      }
-      onRefresh={() => void refetch()}
-      onBack={() => router.back()}
-      onSelectWorker={(worker) => {
-        router.push(`/worker/${worker.id}` as never);
-      }}
-      onToggleSave={handleToggleSave}
-      onExploreWorkers={() => {
-        router.push('/(customer)/discover');
-      }}
-    />
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+      {features.myCrewEnabled && (
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: 6,
+            backgroundColor: '#FFFFFF',
+          }}
+        >
+          {(['SAVED', 'CREW'] as const).map((tab) => {
+            const active = segment === tab;
+            return (
+              <Pressable
+                key={tab}
+                accessibilityRole="button"
+                onPress={() => setSegment(tab)}
+                style={{
+                  flex: 1,
+                  minHeight: 42,
+                  borderRadius: 12,
+                  backgroundColor: active ? '#FFCC25' : '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontWeight: '800', color: '#202326' }}>
+                  {tab === 'SAVED'
+                    ? 'Saved Workers'
+                    : `⚡ ${t('myCrewTab', 'My Crew')}`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {features.myCrewEnabled && segment === 'CREW' ? (
+        <MyCrewSection
+          onExploreWorkers={() => router.push('/(customer)/discover')}
+        />
+      ) : (
+        <LabourlySavedWorkersScreen
+          workers={workers ?? []}
+          loading={isLoading}
+          error={
+            isError ? (error?.message ?? 'Could not load saved workers') : null
+          }
+          onRefresh={() => void refetch()}
+          onBack={() => router.back()}
+          onSelectWorker={(worker) => {
+            router.push(`/worker/${worker.id}` as never);
+          }}
+          onToggleSave={handleToggleSave}
+          onExploreWorkers={() => {
+            router.push('/(customer)/discover');
+          }}
+        />
+      )}
+    </View>
   );
 }

@@ -15,6 +15,9 @@ import { useQuery } from '@tanstack/react-query';
 import { getTrades, searchWorkers } from '../../api/marketplace';
 import { WorkerCard } from '../../components/WorkerCard';
 import { Action, Select, Loading, EmptyState } from '../../components/ui';
+import { ChatHeaderButton } from '../../components/ChatHeaderButton';
+import { VoiceSearchBar } from '../../components/VoiceSearchBar';
+import { useAppConfig } from '../../hooks/useAppConfig';
 
 const initial = {
   tradeId: '',
@@ -74,6 +77,7 @@ function DiscoverContent({
   initialCity?: ReturnType<typeof citiesForState>[number];
 }) {
   const router = useRouter();
+  const { features } = useAppConfig();
   const [activeTab, setActiveTab] = useState<
     'All' | 'Nearby' | 'Verified' | 'Top Rated'
   >('All');
@@ -239,9 +243,15 @@ function DiscoverContent({
 
   const headerLocationTitle = `in ${headerDistrict || 'your area'}`;
 
+  const ratedWorkers = (workers.data?.items ?? [])
+    .filter((w) => w.averageRating != null && (w.reviewCount ?? 0) > 0)
+    .sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0));
+
   const unsupportedFilter =
-    activeTab === 'Verified' || activeTab === 'Top Rated';
-  const displayedWorkers = workers.data?.items ?? [];
+    activeTab === 'Verified' ||
+    (activeTab === 'Top Rated' && ratedWorkers.length === 0);
+  const displayedWorkers =
+    activeTab === 'Top Rated' ? ratedWorkers : (workers.data?.items ?? []);
 
   return (
     <SafeAreaView className="flex-1 bg-canvas">
@@ -303,19 +313,63 @@ function DiscoverContent({
             </Text>
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Search workers or change filters"
-            onPress={() => setFiltersOpen((prev) => !prev)}
-            hitSlop={12}
-            style={({ pressed }) => ({
-              padding: 6,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Ionicons name="search" size={22} color="#0F172A" />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search workers or change filters"
+              onPress={() => setFiltersOpen((prev) => !prev)}
+              hitSlop={12}
+              style={({ pressed }) => ({
+                padding: 6,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Ionicons name="search" size={22} color="#0F172A" />
+            </Pressable>
+            <ChatHeaderButton role="CUSTOMER" />
+          </View>
         </View>
+
+        {features.voiceUxEnabled && (
+          <VoiceSearchBar
+            onSelectTradeIntent={(tradeCode, cityHint) => {
+              const matchedTrade = (catalogue.data ?? []).find(
+                (tr) => tr.code.toUpperCase() === tradeCode.toUpperCase(),
+              );
+              const tnCity = citiesForState('33').find(
+                (c) => c.name.toLowerCase() === cityHint.toLowerCase(),
+              );
+              const nextTradeId = matchedTrade
+                ? matchedTrade.id
+                : draft.tradeId;
+              const nextState = tnCity ? '33' : stateCode;
+              const nextCity = tnCity
+                ? {
+                    cityId: tnCity.id,
+                    lat: String(tnCity.latitude),
+                    lng: String(tnCity.longitude),
+                  }
+                : {};
+              if (tnCity) {
+                setStateCode(nextState);
+                setCityId(tnCity.id);
+                setLocationSource(`${tnCity.name}, Tamil Nadu · City centre`);
+              }
+              const nextQuery = {
+                ...draft,
+                ...nextCity,
+                tradeId: nextTradeId,
+                page: 0,
+              };
+              setDraft(nextQuery);
+              if (nextQuery.lat && nextQuery.lng) {
+                setApplied(nextQuery);
+              } else {
+                setFiltersOpen(true);
+              }
+            }}
+          />
+        )}
 
         {/* Target Filter Tabs: All, Nearby, Verified, Top Rated */}
         <ScrollView
@@ -720,7 +774,9 @@ function DiscoverContent({
             >
               {activeTab === 'Nearby'
                 ? 'Workers based nearby'
-                : 'Workers serving this location'}
+                : activeTab === 'Top Rated'
+                  ? 'Top rated workers'
+                  : 'Workers serving this location'}
             </Text>
             <Text
               accessibilityLiveRegion="polite"

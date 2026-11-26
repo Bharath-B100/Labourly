@@ -1,6 +1,7 @@
 import { GlassBackdrop, PageHeading, GlassCard } from '../../components/theme';
 import { Action } from '../../components/ui';
 import { NotificationBell } from '../../components/NotificationBell';
+import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import { useState, useCallback } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,7 +40,12 @@ export default function RequirementsScreen() {
       <PageHeading
         title="My jobs"
         subtitle="Your posted requirements, in one place."
-        right={<NotificationBell />}
+        right={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationBell />
+            <ChatHeaderButton role="CUSTOMER" />
+          </View>
+        }
       />
 
       <ScrollView
@@ -82,9 +88,40 @@ export default function RequirementsScreen() {
           requirements.map((req) => (
             <GlassCard key={req.id} style={{ marginBottom: 20, padding: 20 }}>
               <RequirementCard requirement={req} embedded />
+              {typeof req.quoteCount === 'number' && req.quoteCount > 0 && (
+                <View
+                  style={{
+                    alignSelf: 'flex-start',
+                    backgroundColor: '#FFFBEB',
+                    borderColor: '#FDE68A',
+                    borderWidth: 1,
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '800',
+                      color: '#92400E',
+                    }}
+                  >
+                    💬 {req.quoteCount}{' '}
+                    {req.quoteCount === 1
+                      ? 'quote received'
+                      : 'quotes received'}
+                  </Text>
+                </View>
+              )}
               {req.status === 'OPEN' && (
                 <Action
-                  label="View Quotes"
+                  label={
+                    (req.quoteCount ?? 0) > 0
+                      ? `View Quotes (${req.quoteCount})`
+                      : 'View Quotes'
+                  }
                   variant="primary"
                   onPress={() =>
                     router.push(`/requirement/quotes?id=${req.id}` as any)

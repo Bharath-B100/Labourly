@@ -4,7 +4,10 @@ import {
   screen,
   cleanup,
 } from '@testing-library/react-native';
-import { LabourlySavedWorkersScreen } from '../components/LabourlySavedWorkersScreen';
+import {
+  LabourlySavedWorkersScreen,
+  type SavedWorker,
+} from '../components/LabourlySavedWorkersScreen';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView:
@@ -15,14 +18,38 @@ afterEach(async () => {
   await cleanup();
 });
 
+const FIXTURE_WORKERS: SavedWorker[] = [
+  {
+    id: 'worker-1',
+    name: 'Karthik Rajan',
+    trade: 'Electrician',
+    rating: 4.8,
+    dailyRate: 850,
+    location: 'RS Puram, Coimbatore, Tamil Nadu',
+    experienceYears: 6,
+    isSaved: true,
+  },
+  {
+    id: 'worker-2',
+    name: 'Murugan S',
+    trade: 'Carpenter',
+    rating: 4.6,
+    dailyRate: null,
+    location: 'Gandhipuram, Coimbatore, Tamil Nadu',
+    experienceYears: 9,
+    isSaved: true,
+  },
+];
+
 describe('LabourlySavedWorkersScreen', () => {
-  test('renders 4 saved workers and handles interactions', async () => {
+  test('renders API-provided saved workers and handles interactions', async () => {
     const handleBack = jest.fn();
     const handleSelectWorker = jest.fn();
     const handleToggleSave = jest.fn();
 
     await render(
       <LabourlySavedWorkersScreen
+        workers={FIXTURE_WORKERS}
         onBack={handleBack}
         onSelectWorker={handleSelectWorker}
         onToggleSave={handleToggleSave}
@@ -34,43 +61,40 @@ describe('LabourlySavedWorkersScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
     expect(handleBack).toHaveBeenCalledTimes(1);
 
-    // Verify Worker 1: Ramesh Kumar
-    expect(screen.getByText('Ramesh Kumar')).toBeTruthy();
-    expect(screen.getByText('Mason')).toBeTruthy();
-    expect(screen.getByText('4.8')).toBeTruthy();
-    expect(screen.getByText(/₹ 600/)).toBeTruthy();
-
-    // Verify Worker 2: Suresh Naik
-    expect(screen.getByText('Suresh Naik')).toBeTruthy();
-    expect(screen.getByText('Carpenter')).toBeTruthy();
-    expect(screen.getByText('4.5')).toBeTruthy();
-    expect(screen.getByText(/₹ 550/)).toBeTruthy();
-
-    // Verify Worker 3: Imran Khan
-    expect(screen.getByText('Imran Khan')).toBeTruthy();
+    expect(screen.getByText('Karthik Rajan')).toBeTruthy();
     expect(screen.getByText('Electrician')).toBeTruthy();
-    expect(screen.getByText('4.7')).toBeTruthy();
-    expect(screen.getByText(/₹ 650/)).toBeTruthy();
+    expect(screen.getByText('4.8')).toBeTruthy();
+    expect(screen.getByText(/₹ 850/)).toBeTruthy();
+    expect(screen.getByText('RS Puram, Coimbatore, Tamil Nadu')).toBeTruthy();
 
-    // Verify Worker 4: Vijay Patil
-    expect(screen.getByText('Vijay Patil')).toBeTruthy();
-    expect(screen.getByText('Painter')).toBeTruthy();
-    expect(screen.getByText('4.6')).toBeTruthy();
-    expect(screen.getByText(/₹ 500/)).toBeTruthy();
-    expect(screen.getByText('Pune, Maharashtra')).toBeTruthy();
+    expect(screen.getByText('Murugan S')).toBeTruthy();
+    expect(screen.getByText('Carpenter')).toBeTruthy();
+    expect(screen.getByText('Price by quotation')).toBeTruthy();
 
-    // Select a worker card
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Worker Ramesh Kumar, Mason' }),
+      screen.getByRole('button', { name: 'Worker Karthik Rajan, Electrician' }),
     );
     expect(handleSelectWorker).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Ramesh Kumar', trade: 'Mason' }),
+      expect.objectContaining({ name: 'Karthik Rajan', trade: 'Electrician' }),
     );
 
-    // Toggle heart for Ramesh Kumar
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Heart for Ramesh Kumar' }),
+      screen.getByRole('button', { name: 'Heart for Karthik Rajan' }),
     );
     expect(handleToggleSave).toHaveBeenCalledWith('worker-1', false);
+  });
+
+  test('renders honest empty state when no saved workers exist', async () => {
+    const handleExplore = jest.fn();
+
+    await render(
+      <LabourlySavedWorkersScreen onExploreWorkers={handleExplore} />,
+    );
+
+    expect(screen.getByText('No saved workers yet')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Explore workers' }),
+    );
+    expect(handleExplore).toHaveBeenCalledTimes(1);
   });
 });

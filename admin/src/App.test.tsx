@@ -11,6 +11,11 @@ vi.mock('./api', () => ({
   fetchWorkers: vi.fn(),
   fetchOpportunities: vi.fn(),
   fetchTrades: vi.fn(),
+  fetchAdminOverview: vi.fn(),
+  fetchAdminVerifications: vi.fn(),
+  decideAdminVerification: vi.fn(),
+  fetchAdminUsers: vi.fn(),
+  updateAdminUserStatus: vi.fn(),
 }));
 beforeEach(() => {
   vi.clearAllMocks();

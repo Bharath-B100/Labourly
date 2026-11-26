@@ -20,7 +20,7 @@ public class QuotationController {
   }
 
   @PostMapping("/requirements/{id}/quotes")
-  @PreAuthorize("hasRole('WORKER')")
+  @PreAuthorize("hasAnyRole('WORKER', 'CREW_LEAD')")
   @ResponseStatus(HttpStatus.CREATED)
   public UUID submitQuote(
       Authentication auth, @PathVariable UUID id, @RequestBody SubmitQuoteRequest req) {
@@ -34,7 +34,7 @@ public class QuotationController {
   }
 
   @GetMapping("/quotes/me")
-  @PreAuthorize("hasRole('WORKER')")
+  @PreAuthorize("hasAnyRole('WORKER', 'CREW_LEAD')")
   public List<QuoteView> getMyQuotes(Authentication auth) {
     return quotations.getMyQuotes(UUID.fromString(auth.getName()));
   }
@@ -53,14 +53,14 @@ public class QuotationController {
   }
 
   @PostMapping("/quotes/{id}/withdraw")
-  @PreAuthorize("hasRole('WORKER')")
+  @PreAuthorize("hasAnyRole('WORKER', 'CREW_LEAD')")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void withdrawQuote(Authentication auth, @PathVariable UUID id) {
     quotations.withdrawQuote(UUID.fromString(auth.getName()), id);
   }
 
   @PutMapping("/quotes/{id}")
-  @PreAuthorize("hasRole('WORKER')")
+  @PreAuthorize("hasAnyRole('WORKER', 'CREW_LEAD')")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void editQuote(
       Authentication auth, @PathVariable UUID id, @RequestBody SubmitQuoteRequest req) {

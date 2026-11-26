@@ -19,6 +19,9 @@ export async function notificationRoute(
   }
   const worker = session.roles.includes('WORKER');
   const customer = session.roles.includes('CUSTOMER');
+  if (item.type === 'CREW_TEAM_INVITE' && worker) {
+    return '/(worker)/crew-team';
+  }
   if (item.type === 'QUOTE_REJECTED' && worker) {
     const quotes = await getMyQuotes();
     if (!quotes.some((quote) => quote.requirementId === id))
@@ -44,6 +47,8 @@ export async function notificationRoute(
       'BOOKING_CONFIRMED',
       'BOOKING_CANCELLED',
       'BOOKING_UPDATED',
+      'BOOKING_UPDATE',
+      'WAGE_RELEASED',
     ].includes(item.type) &&
     (worker || customer)
   ) {

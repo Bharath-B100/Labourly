@@ -1,17 +1,40 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LabourlyMyProfileScreen } from '../../components/LabourlyMyProfileScreen';
 import { hasRole, useSession } from '../../auth/session';
 import { apiJson } from '../../api/client';
+import {
+  getWhatsAppPreferences,
+  updateWhatsAppOptIn,
+} from '../../api/voiceAndWhatsapp';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
 import type { Draft } from '../../onboarding/profile';
 import data from '../../location/india-cities.json';
 
 export default function Profile() {
   const router = useRouter();
+  const { features } = useAppConfig();
+  const { language } = useAppLanguage();
   const session = useSession((state) => state.session);
   const logout = useSession((state) => state.logout);
   const cache = useQueryClient();
+
+  const whatsappPrefsQuery = useQuery({
+    queryKey: ['whatsapp-preferences', session?.userId],
+    queryFn: getWhatsAppPreferences,
+    enabled: !!session?.userId && features.whatsappNotificationsEnabled,
+    staleTime: 60_000,
+  });
+
+  const whatsappOptInMutation = useMutation({
+    mutationFn: (nextOptIn: boolean) =>
+      updateWhatsAppOptIn(nextOptIn, language),
+    onSuccess: (updated) => {
+      cache.setQueryData(['whatsapp-preferences', session?.userId], updated);
+    },
+  });
 
   const profileQuery = useQuery({
     queryKey: ['my-customer-profile', session?.userId],
@@ -92,6 +115,12 @@ export default function Profile() {
         } else if (key === 'notifications') {
           router.push('/notifications');
         }
+      }}
+      showWhatsappOptIn={features.whatsappNotificationsEnabled}
+      whatsappOptIn={whatsappPrefsQuery.data?.whatsappOptIn ?? false}
+      whatsappOptInBusy={whatsappOptInMutation.isPending}
+      onToggleWhatsappOptIn={(next) => {
+        whatsappOptInMutation.mutate(next);
       }}
     />
   );

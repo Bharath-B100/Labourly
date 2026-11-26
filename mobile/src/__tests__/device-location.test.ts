@@ -31,7 +31,10 @@ test.each([
     expect(result.district).toBeUndefined();
     expect(result.cityId).toBeUndefined();
     expect(result.error).toContain('city');
-    expect(Location.reverseGeocodeAsync).not.toHaveBeenCalled();
+    expect(Location.reverseGeocodeAsync).toHaveBeenCalledWith({
+      latitude,
+      longitude,
+    });
   },
 );
 test('permission denial retains manual fallback without requesting position', async () => {
@@ -46,4 +49,26 @@ test('invalid coordinates fail safely', async () => {
     .mocked(Location.getCurrentPositionAsync)
     .mockResolvedValue({ coords: { latitude: NaN, longitude: 77 } } as never);
   expect(await detectDeviceLocation()).toMatchObject({ granted: false });
+});
+
+test('fills actual geocoded address without substituting district for city', async () => {
+  jest
+    .mocked(Location.getCurrentPositionAsync)
+    .mockResolvedValue({ coords: { latitude: 12.7, longitude: 78 } } as never);
+  jest.mocked(Location.reverseGeocodeAsync).mockResolvedValue([
+    {
+      isoCountryCode: 'IN',
+      region: 'Tamil Nadu',
+      subregion: 'Krishnagiri',
+      city: 'Hosur',
+      postalCode: '635109',
+      district: 'Local area',
+    },
+  ] as never);
+  expect(await detectDeviceLocation()).toMatchObject({
+    stateCode: 'TN',
+    district: 'Krishnagiri',
+    city: 'Hosur',
+    postalCode: '635109',
+  });
 });

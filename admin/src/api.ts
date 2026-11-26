@@ -1,5 +1,8 @@
-// All paths use Vite dev proxy → backend port 8084
-export const apiUrl = '';
+// Uses VITE_API_URL in production builds; falls back to Vite dev proxy locally & in tests
+export const apiUrl = import.meta.env.PROD
+  ? ((import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
+    '')
+  : '';
 
 // ── Types mirroring the Spring Boot DTOs ─────────────────────────────────────
 
@@ -26,6 +29,8 @@ export interface WorkerCard {
   city: string;
   state: string;
   verificationStatus: string;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface RequirementView {
@@ -56,6 +61,39 @@ export interface Trade {
   code: string;
   name: string;
   skills: { id: string; name: string }[];
+}
+
+export interface OverviewStats {
+  totalUsers: number;
+  totalWorkers: number;
+  totalCustomers: number;
+  openRequirements: number;
+  activeBookings: number;
+  completedBookings: number;
+  totalReviews: number;
+  pendingVerifications: number;
+}
+
+export interface VerificationQueueItem {
+  id: string;
+  workerId: string;
+  workerName: string;
+  tradeName: string;
+  city: string;
+  status: string;
+  verificationType: string;
+  createdAt: string;
+  reviewedAt?: string | null;
+}
+
+export interface AdminUserView {
+  id: string;
+  displayName: string;
+  phone: string;
+  status: string;
+  onboardingState: string;
+  roles: string;
+  createdAt: string;
 }
 
 // ── Token store (in-memory; persisted to sessionStorage) ─────────────────────
@@ -159,3 +197,245 @@ export const fetchOpportunities = (
     signal,
   );
 };
+
+// ── Admin Operations API ──────────────────────────────────────────────────────
+export const fetchAdminOverview = (signal?: AbortSignal) =>
+  get<OverviewStats>('/api/v1/admin/overview', signal);
+
+export const fetchAdminVerifications = (signal?: AbortSignal) =>
+  get<VerificationQueueItem[]>('/api/v1/admin/verifications', signal);
+
+export const decideAdminVerification = (
+  id: string,
+  status: 'APPROVED' | 'REJECTED',
+) => post<void>(`/api/v1/admin/verifications/${id}/decision`, { status });
+
+export const fetchAdminUsers = (signal?: AbortSignal) =>
+  get<AdminUserView[]>('/api/v1/admin/users', signal);
+
+export const updateAdminUserStatus = (
+  id: string,
+  status: 'ACTIVE' | 'SUSPENDED',
+) => post<void>(`/api/v1/admin/users/${id}/status`, { status });
+
+// ── Admin Wage Guarantee & Reconciliation API ────────────────────────────────
+export interface AdminContractView {
+  contractId: string;
+  bookingId: string;
+  requirementTitle: string;
+  customerName: string;
+  workerName: string;
+  bookingStatus: string;
+  paymentState: string;
+  customerPayablePaise: number;
+  fundedPaise: number;
+  releasedWorkerPaise: number;
+  releasedFeePaise: number;
+  refundedPaise: number;
+  platformFeeBps: number;
+  isRepeatPair: boolean;
+  createdAt: string;
+}
+
+export interface AdminAuditLogView {
+  id: string;
+  contractId: string;
+  adminId: string;
+  action: 'HOLD' | 'RELEASE' | 'REFUND';
+  reason: string;
+  amountPaise: number;
+  createdAt: string;
+}
+
+export interface ReconciliationMismatchView {
+  id: string;
+  entityType: string;
+  entityId: string;
+  expectedPaise: number;
+  observedPaise: number;
+  reason: string;
+  resolved: boolean;
+  createdAt: string;
+}
+
+export interface ReconciliationRunView {
+  id: string;
+  checkedPayments: number;
+  checkedTransfers: number;
+  mismatchCount: number;
+  status: string;
+  notes?: string | null;
+  createdAt: string;
+  mismatches: ReconciliationMismatchView[];
+}
+
+export const fetchAdminPayments = (signal?: AbortSignal) =>
+  get<AdminContractView[]>('/api/v1/admin/payments', signal);
+
+export const fetchAdminPaymentAudit = (signal?: AbortSignal) =>
+  get<AdminAuditLogView[]>('/api/v1/admin/payments/audit', signal);
+
+export const postAdminPaymentAction = (
+  contractId: string,
+  action: 'HOLD' | 'RELEASE' | 'REFUND',
+  reason: string,
+  amountPaise?: number,
+) =>
+  post<AdminContractView>(`/api/v1/admin/payments/${contractId}/action`, {
+    action,
+    reason,
+    amountPaise,
+  });
+
+export const fetchAdminReconciliation = (signal?: AbortSignal) =>
+  get<ReconciliationRunView[]>('/api/v1/admin/reconciliation', signal);
+
+export const runAdminReconciliation = () =>
+  post<ReconciliationRunView>('/api/v1/admin/reconciliation/run', {});
+
+// ── Admin Disputes & Rework Guarantee API ────────────────────────────────────
+export interface AdminDisputeSummaryView {
+  id: string;
+  bookingId: string;
+  requirementTitle: string;
+  openerName: string;
+  respondentName: string;
+  reasonCode: string;
+  status: 'OPEN' | 'WORKER_RESPONDED' | 'UNDER_REVIEW' | 'RESOLVED';
+  reworkOffered: boolean;
+  resolutionType: string | null;
+  remainingHeldPaise: number;
+  slaRespondBy: string;
+  slaResolveBy: string;
+  respondOverdue: boolean;
+  resolveOverdue: boolean;
+  createdAt: string;
+}
+
+export interface AdminDisputeEvidenceItem {
+  id: string;
+  submittedBy: string;
+  submittedByName: string;
+  submittedByRole: string;
+  mediaId: string | null;
+  mediaUrl: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface AdminDisputeDossierView {
+  dispute: {
+    id: string;
+    bookingId: string;
+    contractId: string | null;
+    openedBy: string;
+    openerName: string;
+    respondentId: string;
+    respondentName: string;
+    reasonCode: string;
+    description: string;
+    status: 'OPEN' | 'WORKER_RESPONDED' | 'UNDER_REVIEW' | 'RESOLVED';
+    workerResponseNote: string | null;
+    reworkOffered: boolean;
+    reworkProposedAt: string | null;
+    resolutionType: string | null;
+    resolutionNote: string | null;
+    workerReleasePaise: number;
+    customerRefundPaise: number;
+    slaRespondBy: string;
+    slaResolveBy: string;
+    respondOverdue: boolean;
+    resolveOverdue: boolean;
+    createdAt: string;
+    evidence: AdminDisputeEvidenceItem[];
+  };
+  requirementTitle: string;
+  city: string | null;
+  district: string | null;
+  bookingStatus: string;
+  pricingBasis: string;
+  agreedAmountInr: number;
+  startsAt: string;
+  endsAt: string;
+  payment: {
+    state: string;
+    customerPayablePaise: number;
+    fundedPaise: number;
+    releasedWorkerPaise: number;
+    releasedFeePaise: number;
+    refundedPaise: number;
+    remainingHeldPaise: number;
+    ledgerEntries: {
+      id: string;
+      txType: string;
+      accountType: string;
+      entryType: string;
+      amountPaise: number;
+      note: string | null;
+      createdAt: string;
+    }[];
+  } | null;
+  attendanceLogs: {
+    id: string;
+    workDate: string;
+    status: string;
+    markedByName: string;
+    confirmedAt: string | null;
+    note: string | null;
+  }[];
+  chatTranscript: {
+    id: string;
+    senderId: string;
+    senderName: string;
+    senderRole: string;
+    body: string;
+    sentAt: string;
+  }[];
+  customerDisputesLast90Days: number;
+  workerDisputesLast90Days: number;
+  abuseFlags: {
+    id: string;
+    userId: string;
+    userName: string;
+    flagType: string;
+    note: string;
+    active: boolean;
+    createdAt: string;
+  }[];
+}
+
+export const fetchAdminDisputes = (signal?: AbortSignal) =>
+  get<AdminDisputeSummaryView[]>('/api/v1/admin/disputes', signal);
+
+export const fetchAdminDisputeDossier = (
+  disputeId: string,
+  signal?: AbortSignal,
+) =>
+  get<AdminDisputeDossierView>(
+    `/api/v1/admin/disputes/${disputeId}/dossier`,
+    signal,
+  );
+
+export const markDisputeUnderReview = (disputeId: string) =>
+  post<AdminDisputeDossierView>(
+    `/api/v1/admin/disputes/${disputeId}/under-review`,
+    {},
+  );
+
+export const resolveAdminDispute = (
+  disputeId: string,
+  payload: {
+    resolutionType:
+      'FULL_RELEASE' | 'PARTIAL_SPLIT' | 'FULL_REFUND' | 'REWORK_AGREED';
+    workerReleasePaise: number;
+    customerRefundPaise: number;
+    resolutionNote: string;
+    flagCustomerAbuse: boolean;
+    flagWorkerAbuse: boolean;
+    abuseNote?: string;
+  },
+) =>
+  post<AdminDisputeDossierView>(
+    `/api/v1/admin/disputes/${disputeId}/resolve`,
+    payload,
+  );

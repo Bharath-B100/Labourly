@@ -8,6 +8,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,23 +20,45 @@ public class NotificationService {
 
   private final JdbcTemplate sql;
   private final MatchingEngine matchingEngine;
+  private final PushNotificationService push;
+  private final ObjectProvider<WhatsAppNotificationService> whatsAppProvider;
 
-  public NotificationService(JdbcTemplate sql, @Lazy MatchingEngine matchingEngine) {
+  public NotificationService(
+      JdbcTemplate sql, @Lazy MatchingEngine matchingEngine, PushNotificationService push) {
+    this(sql, matchingEngine, push, null);
+  }
+
+  @Autowired
+  public NotificationService(
+      JdbcTemplate sql,
+      @Lazy MatchingEngine matchingEngine,
+      PushNotificationService push,
+      ObjectProvider<WhatsAppNotificationService> whatsAppProvider) {
     this.sql = sql;
     this.matchingEngine = matchingEngine;
+    this.push = push;
+    this.whatsAppProvider = whatsAppProvider;
   }
 
   @Transactional
   public UUID sendNotification(
       UUID userId, String title, String message, String type, UUID referenceId) {
-    return sql.queryForObject(
-        "INSERT INTO notifications(user_id, title, message, type, reference_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
-        UUID.class,
-        userId,
-        title,
-        message,
-        type,
-        referenceId);
+    UUID id =
+        sql.queryForObject(
+            "INSERT INTO notifications(user_id, title, message, type, reference_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
+            UUID.class,
+            userId,
+            title,
+            message,
+            type,
+            referenceId);
+    push.dispatchAsync(userId, title, message, type, referenceId);
+    WhatsAppNotificationService wa =
+        whatsAppProvider == null ? null : whatsAppProvider.getIfAvailable();
+    if (wa != null) {
+      wa.dispatchForNotificationType(userId, type, referenceId, title);
+    }
+    return id;
   }
 
   @Transactional(readOnly = true)

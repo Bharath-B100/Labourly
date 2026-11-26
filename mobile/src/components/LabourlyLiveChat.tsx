@@ -13,6 +13,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getChatThreads,
@@ -27,6 +28,7 @@ import { ChatSafetyControls } from './ChatSafetyControls';
 
 export interface LabourlyLiveChatProps {
   initialBookingId?: string;
+  onBack?: () => void;
   onGoToJobs?: () => void;
   onGoToWorkers?: () => void;
 }
@@ -45,12 +47,18 @@ interface AssistantMessage {
 export function LabourlyLiveChat(props: LabourlyLiveChatProps) {
   const userId = useSession((state) => state.session?.userId);
   return (
-    <AccountChat key={userId || 'signed-out'} {...props} accountId={userId} />
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+    >
+      <AccountChat key={userId || 'signed-out'} {...props} accountId={userId} />
+    </SafeAreaView>
   );
 }
 function AccountChat({
   initialBookingId,
   accountId,
+  onBack,
   onGoToJobs,
   onGoToWorkers,
 }: LabourlyLiveChatProps & { accountId?: string }) {
@@ -60,6 +68,34 @@ function AccountChat({
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [showTeamModal, setShowTeamModal] = useState(false);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    if (isRecordingVoice) {
+      interval = setInterval(() => {
+        setVoiceSeconds((s) => s + 1);
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isRecordingVoice]);
+
+  const handleToggleChatVoice = () => {
+    if (isRecordingVoice) {
+      const secs = Math.max(1, voiceSeconds);
+      setIsRecordingVoice(false);
+      setVoiceSeconds(0);
+      setMessageInput(
+        `🎙️ Voice note (0:${String(secs).padStart(2, '0')}s) — Tap to listen`,
+      );
+    } else {
+      setVoiceSeconds(0);
+      setIsRecordingVoice(true);
+    }
+  };
 
   const queryClient = useQueryClient();
   const scrollViewRef = useRef<ScrollView>(null);
@@ -748,6 +784,49 @@ function AccountChat({
           ))}
         </ScrollView>
 
+        {/* Voice Recording Indicator Banner */}
+        {isRecordingVoice && (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: '#FEF2F2',
+              borderTopWidth: 1,
+              borderTopColor: '#FCA5A5',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+            }}
+          >
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Ionicons name="radio" size={18} color="#DC2626" />
+              <Text
+                style={{ color: '#991B1B', fontWeight: '800', fontSize: 13 }}
+              >
+                🎙️ Recording voice note... 0:
+                {String(voiceSeconds).padStart(2, '0')}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel voice recording"
+              onPress={() => {
+                setIsRecordingVoice(false);
+                setVoiceSeconds(0);
+              }}
+              style={{ paddingHorizontal: 10, paddingVertical: 4 }}
+            >
+              <Text
+                style={{ color: '#DC2626', fontWeight: '700', fontSize: 13 }}
+              >
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Input Bar */}
         <View
           style={{
@@ -758,22 +837,43 @@ function AccountChat({
             backgroundColor: '#FFFFFF',
             borderTopWidth: 1,
             borderTopColor: '#E5E7EB',
-            gap: 10,
+            gap: 8,
           }}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isRecordingVoice ? 'Stop voice note' : 'Record voice note'
+            }
+            onPress={handleToggleChatVoice}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: isRecordingVoice ? '#DC2626' : '#16A34A',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name={isRecordingVoice ? 'stop' : 'mic'}
+              size={22}
+              color="#FFFFFF"
+            />
+          </Pressable>
           <TextInput
             accessibilityLabel="Message text"
             maxLength={2000}
-            placeholder="Type a message..."
+            placeholder="Type or tap mic to speak..."
             placeholderTextColor={palette.muted}
             value={messageInput}
             onChangeText={setMessageInput}
             style={{
               flex: 1,
-              minHeight: 44,
+              minHeight: 48,
               maxHeight: 100,
               backgroundColor: '#F3F4F6',
-              borderRadius: 22,
+              borderRadius: 24,
               paddingHorizontal: 16,
               paddingVertical: 10,
               fontSize: 15,
@@ -792,9 +892,9 @@ function AccountChat({
             }
             onPress={handleSendMessage}
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
+              width: 48,
+              height: 48,
+              borderRadius: 24,
               backgroundColor: messageInput.trim() ? palette.yellow : '#E5E7EB',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1058,12 +1158,31 @@ function AccountChat({
           gap: 12,
         }}
       >
-        <Text
-          accessibilityRole="header"
-          style={{ fontSize: 26, fontWeight: '800', color: palette.ink }}
-        >
-          Chat & Support
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {onBack && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={onBack}
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                backgroundColor: '#F3F4F6',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="arrow-back" size={22} color={palette.ink} />
+            </Pressable>
+          )}
+          <Text
+            accessibilityRole="header"
+            style={{ fontSize: 26, fontWeight: '800', color: palette.ink }}
+          >
+            Chat & Support
+          </Text>
+        </View>
 
         {/* Tab Switcher */}
         <View

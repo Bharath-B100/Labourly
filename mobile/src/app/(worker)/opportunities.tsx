@@ -1,22 +1,36 @@
 import { GlassBackdrop } from '../../components/theme';
 import { Action, Select } from '../../components/ui';
+import { FriendlyErrorBanner } from '../../components/FriendlyErrorBanner';
 import { useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  ActivityIndicator,
+  Pressable,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getOpportunities, RequirementView } from '../../api/marketplace';
 import { RequirementCard } from '../../components/RequirementCard';
+import { getMyQuotes, type QuoteView } from '../../api/quotations';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { currentSearchLocation } from '../../location/currentSearchLocation';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
 import { useSession } from '../../auth/session';
 import { NotificationBell } from '../../components/NotificationBell';
+import { ChatHeaderButton } from '../../components/ChatHeaderButton';
+import {
+  useAppLanguage,
+  SUPPORTED_LANGUAGES,
+} from '../../hooks/useAppLanguage';
 
 export default function OpportunitiesScreen() {
   const userId = useSession((state) => state.session?.userId);
   return <FindJobs key={userId || 'signed-out'} />;
 }
 function FindJobs() {
+  const { language, setLanguage, t } = useAppLanguage();
   const [area, setArea] = useState<{
     lat: number;
     lng: number;
@@ -62,6 +76,7 @@ function FindJobs() {
     }
   };
   const [opportunities, setOpportunities] = useState<RequirementView[]>([]);
+  const [quotes, setQuotes] = useState<QuoteView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const router = useRouter();
@@ -72,8 +87,14 @@ function FindJobs() {
     setError('');
     setOpportunities([]);
     try {
-      const page = await getOpportunities(pageNumber, 20, area);
-      if (version === requestVersion.current) setOpportunities(page.items);
+      const [page, ownQuotes] = await Promise.all([
+        getOpportunities(pageNumber, 20, area),
+        getMyQuotes(),
+      ]);
+      if (version === requestVersion.current) {
+        setOpportunities(page.items);
+        setQuotes(ownQuotes);
+      }
     } catch (e: any) {
       if (version === requestVersion.current)
         setError(e.message || 'Failed to load opportunities');
@@ -108,10 +129,69 @@ function FindJobs() {
           borderBottomColor: '#E5E7EB',
         }}
       >
-        <Text style={{ fontSize: 20, fontWeight: '800', color: '#202326' }}>
-          Find Jobs
-        </Text>
-        <NotificationBell />
+        <View>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: '#202326' }}>
+            {t('findJobs', 'Find Jobs')}
+          </Text>
+          {language !== 'en' && (
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#4B5563' }}>
+              Find Jobs
+            </Text>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <NotificationBell />
+          <ChatHeaderButton role="WORKER" />
+        </View>
+      </View>
+
+      {/* One-Tap Regional Language Switcher Strip (First-Screen Accessibility) */}
+      <View
+        style={{
+          backgroundColor: '#FFFBEB',
+          borderBottomWidth: 1,
+          borderBottomColor: '#FDE68A',
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {SUPPORTED_LANGUAGES.map((lang) => {
+            const active = language === lang.code;
+            return (
+              <Pressable
+                key={lang.code}
+                accessibilityRole="button"
+                accessibilityLabel={`Switch language to ${lang.name}`}
+                onPress={() => setLanguage(lang.code)}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 20,
+                  backgroundColor: active ? '#202326' : '#FFFFFF',
+                  borderWidth: 1.5,
+                  borderColor: active ? '#202326' : '#D1D5DB',
+                  minHeight: 38,
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    color: active ? '#FFCC25' : '#202326',
+                    fontWeight: '800',
+                    fontSize: 13,
+                  }}
+                >
+                  {lang.nativeName}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
@@ -120,21 +200,24 @@ function FindJobs() {
             padding: 16,
             gap: 12,
             backgroundColor: '#FFFFFF',
-            borderColor: '#E5E7EB',
-            borderWidth: 1,
+            borderColor: '#D1D5DB',
+            borderWidth: 1.5,
             borderRadius: 16,
             marginBottom: 16,
           }}
         >
-          <Text style={{ color: '#202326', fontWeight: '700' }}>
-            Searching jobs in
+          <Text style={{ color: '#202326', fontWeight: '800', fontSize: 16 }}>
+            📍{' '}
+            {language === 'ta'
+              ? 'வேலை தேடும் பகுதி (Searching jobs in)'
+              : 'Searching jobs in'}
           </Text>
-          <Text>
+          <Text style={{ color: '#202326', fontWeight: '700', fontSize: 15 }}>
             {area
-              ? `${area.label} Â· within 30 km`
+              ? `${area.label} · within 30 km`
               : 'All your saved service areas'}
           </Text>
-          <Text>
+          <Text style={{ color: '#374151', fontSize: 14, lineHeight: 20 }}>
             Only jobs matching your trade, service coverage and schedule are
             shown. Changing this search does not change your profile.
           </Text>
@@ -148,7 +231,7 @@ function FindJobs() {
               <Action
                 label={
                   locating
-                    ? 'Getting phone locationâ€¦'
+                    ? 'Getting phone location…'
                     : 'Use my current location'
                 }
                 onPress={locate}
@@ -212,10 +295,7 @@ function FindJobs() {
           )}
         </View>
         {error ? (
-          <View className="items-center mt-8">
-            <Text className="text-ink text-center mb-4">{error}</Text>
-            <Action label="Retry" variant="secondary" onPress={fetchOpps} />
-          </View>
+          <FriendlyErrorBanner error={error} onRetry={fetchOpps} />
         ) : loading ? (
           <ActivityIndicator className="mt-8" size="large" color="#202326" />
         ) : opportunities.length === 0 ? (
@@ -233,6 +313,15 @@ function FindJobs() {
             <RequirementCard
               key={opp.id}
               requirement={opp}
+              statusLabel={
+                quotes.some(
+                  (quote) =>
+                    quote.requirementId === opp.id &&
+                    quote.status === 'SUBMITTED',
+                )
+                  ? 'Quote sent — awaiting customer'
+                  : undefined
+              }
               onPress={() => router.push(`/(worker)/opportunity/${opp.id}`)}
             />
           ))

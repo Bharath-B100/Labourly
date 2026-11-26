@@ -5,9 +5,11 @@ import in.nammacrew.notification.NotificationDTOs.UnreadCountResponse;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -18,9 +20,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificationController {
 
   private final NotificationService notifications;
+  private final PushNotificationService push;
 
-  public NotificationController(NotificationService notifications) {
+  public record PushTokenRequest(String token, String platform) {}
+
+  public NotificationController(NotificationService notifications, PushNotificationService push) {
     this.notifications = notifications;
+    this.push = push;
   }
 
   @GetMapping
@@ -50,5 +56,19 @@ public class NotificationController {
   public void markAllAsRead(Authentication auth) {
     UUID userId = UUID.fromString(auth.getName());
     notifications.markAllAsRead(userId);
+  }
+
+  @PostMapping("/push-token")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void registerPushToken(Authentication auth, @RequestBody PushTokenRequest req) {
+    UUID userId = UUID.fromString(auth.getName());
+    push.registerToken(userId, req.token(), req.platform());
+  }
+
+  @DeleteMapping("/push-token")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void unregisterPushToken(Authentication auth, @RequestParam String token) {
+    UUID userId = UUID.fromString(auth.getName());
+    push.unregisterToken(userId, token);
   }
 }

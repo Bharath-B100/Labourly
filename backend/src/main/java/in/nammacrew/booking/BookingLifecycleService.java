@@ -2,7 +2,11 @@ package in.nammacrew.booking;
 
 import in.nammacrew.auth.AuthFailure;
 import in.nammacrew.notification.NotificationService;
+import in.nammacrew.passport.PassportService;
+import in.nammacrew.payment.WageGuaranteeService;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,10 +15,30 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookingLifecycleService {
   private final JdbcTemplate sql;
   private final NotificationService notifications;
+  private final ObjectProvider<WageGuaranteeService> wageGuaranteeProvider;
+  private final ObjectProvider<PassportService> passportProvider;
 
   public BookingLifecycleService(JdbcTemplate sql, NotificationService notifications) {
+    this(sql, notifications, null, null);
+  }
+
+  public BookingLifecycleService(
+      JdbcTemplate sql,
+      NotificationService notifications,
+      ObjectProvider<WageGuaranteeService> wageGuaranteeProvider) {
+    this(sql, notifications, wageGuaranteeProvider, null);
+  }
+
+  @Autowired
+  public BookingLifecycleService(
+      JdbcTemplate sql,
+      NotificationService notifications,
+      ObjectProvider<WageGuaranteeService> wageGuaranteeProvider,
+      ObjectProvider<PassportService> passportProvider) {
     this.sql = sql;
     this.notifications = notifications;
+    this.wageGuaranteeProvider = wageGuaranteeProvider;
+    this.passportProvider = passportProvider;
   }
 
   public record State(
@@ -100,6 +124,17 @@ public class BookingLifecycleService {
       notifications.sendNotification(
           p.customer(), "Booking update", message, "BOOKING_UPDATED", id);
       notifications.sendNotification(p.worker(), "Booking update", message, "BOOKING_UPDATED", id);
+      if ("COMPLETED".equals(next)) {
+        WageGuaranteeService wg =
+            wageGuaranteeProvider == null ? null : wageGuaranteeProvider.getIfAvailable();
+        if (wg != null && wg.isEnabled()) {
+          wg.releaseOnCompletion(id, actor);
+        }
+        PassportService ps = passportProvider == null ? null : passportProvider.getIfAvailable();
+        if (ps != null) {
+          ps.refreshWorkersForBooking(id);
+        }
+      }
     }
     return state(id, actor);
   }

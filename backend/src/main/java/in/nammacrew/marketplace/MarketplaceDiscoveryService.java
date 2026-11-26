@@ -1,5 +1,6 @@
 package in.nammacrew.marketplace;
 
+import in.nammacrew.config.FeatureFlagsProperties;
 import in.nammacrew.marketplace.MarketplaceDTOs.Paginated;
 import in.nammacrew.marketplace.MarketplaceDTOs.WorkerCard;
 import java.sql.ResultSet;
@@ -7,6 +8,8 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +18,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class MarketplaceDiscoveryService {
 
   private final JdbcTemplate sql;
+  private final ObjectProvider<FeatureFlagsProperties> flagsProvider;
 
   public MarketplaceDiscoveryService(JdbcTemplate sql) {
+    this(sql, null);
+  }
+
+  @Autowired
+  public MarketplaceDiscoveryService(
+      JdbcTemplate sql, ObjectProvider<FeatureFlagsProperties> flagsProvider) {
     this.sql = sql;
+    this.flagsProvider = flagsProvider;
+  }
+
+  private boolean isPassportBoostEnabled() {
+    FeatureFlagsProperties flags = flagsProvider == null ? null : flagsProvider.getIfAvailable();
+    return flags != null && flags.getFeatures().isWorkPassportEnabled();
   }
 
   @Transactional(readOnly = true)
@@ -129,24 +145,34 @@ public class MarketplaceDiscoveryService {
             + where;
     int total = sql.queryForObject(countQuery, Integer.class, args.toArray());
 
+    boolean passportEnabled = isPassportBoostEnabled();
     String query =
         """
             SELECT w.user_id, u.display_name, w.profile_photo_url, w.worker_type, c.name as trade_name,
                    w.experience_years, w.team_size, w.availability_status,
                    l.district, l.city, l.state_code,
                    (SELECT string_agg(ts.name, ',') FROM worker_subskills ws JOIN trade_skills ts ON ws.skill_id = ts.id WHERE ws.worker_id = w.user_id) as skills,
-                   COALESCE((SELECT status FROM worker_verifications wv WHERE wv.worker_id = w.user_id ORDER BY created_at DESC LIMIT 1), 'NOT_VERIFIED') as verification_status
+                   COALESCE((SELECT status FROM worker_verifications wv WHERE wv.worker_id = w.user_id ORDER BY created_at DESC LIMIT 1), 'NOT_VERIFIED') as verification_status,
+                   (SELECT ROUND(AVG(br.rating)::numeric, 1)::double precision FROM booking_reviews br WHERE br.reviewee_id = w.user_id) as average_rating,
+                   (SELECT COUNT(*)::int FROM booking_reviews br WHERE br.reviewee_id = w.user_id) as review_count,
+                   ps.tier as passport_tier,
+                   ps.verified_days as verified_days
             FROM worker_profiles w
             JOIN users u ON w.user_id = u.id
             JOIN labour_categories c ON w.primary_trade_id = c.id
+            LEFT JOIN worker_passport_snapshots ps ON ps.worker_id = w.user_id
             LEFT JOIN LATERAL (SELECT * FROM worker_service_locations loc WHERE loc.worker_id=w.user_id ORDER BY loc.updated_at DESC,loc.id LIMIT 1) l ON true
             """
             + where
             + (nearby
                 ? " ORDER BY ST_Distance("
                     + base
-                    + ",ST_SetSRID(ST_MakePoint(?,?),4326)::geography),w.user_id LIMIT ? OFFSET ?"
-                : " ORDER BY w.created_at DESC,w.user_id LIMIT ? OFFSET ?");
+                    + ",ST_SetSRID(ST_MakePoint(?,?),4326)::geography)"
+                    + (passportEnabled ? ", COALESCE(ps.tier_rank, 0) DESC" : "")
+                    + ",w.user_id LIMIT ? OFFSET ?"
+                : (passportEnabled
+                    ? " ORDER BY COALESCE(ps.tier_rank, 0) DESC, COALESCE(ps.verified_days, 0) DESC, w.created_at DESC, w.user_id LIMIT ? OFFSET ?"
+                    : " ORDER BY w.created_at DESC,w.user_id LIMIT ? OFFSET ?"));
 
     if (nearby) {
       args.add(lng);
@@ -155,17 +181,25 @@ public class MarketplaceDiscoveryService {
     args.add(limit);
     args.add(offset);
 
-    List<WorkerCard> items = sql.query(query, this::mapWorkerCard, args.toArray());
+    List<WorkerCard> items =
+        sql.query(query, (rs, n) -> mapWorkerCard(rs, n, passportEnabled), args.toArray());
 
     return new Paginated<>(items, total, page, limit);
   }
 
-  private WorkerCard mapWorkerCard(ResultSet rs, int rowNum) throws SQLException {
+  private WorkerCard mapWorkerCard(ResultSet rs, int rowNum, boolean includePassport)
+      throws SQLException {
     String skillsStr = rs.getString("skills");
     List<String> skills =
         skillsStr != null && !skillsStr.isBlank() ? Arrays.asList(skillsStr.split(",")) : List.of();
 
     Integer teamSize = rs.getObject("team_size", Integer.class);
+
+    Double avgRating =
+        rs.getObject("average_rating") == null ? null : rs.getDouble("average_rating");
+    int reviewCount = rs.getInt("review_count");
+    String passportTier = includePassport ? rs.getString("passport_tier") : null;
+    Integer verifiedDays = includePassport ? rs.getObject("verified_days", Integer.class) : null;
 
     return new WorkerCard(
         rs.getObject("user_id", UUID.class),
@@ -180,7 +214,11 @@ public class MarketplaceDiscoveryService {
         rs.getString("district"),
         rs.getString("city"),
         rs.getString("state_code"),
-        rs.getString("verification_status"));
+        rs.getString("verification_status"),
+        avgRating,
+        reviewCount,
+        passportTier,
+        verifiedDays);
   }
 
   @Transactional
@@ -210,23 +248,33 @@ public class MarketplaceDiscoveryService {
         )
         """;
 
+    boolean passportEnabled = isPassportBoostEnabled();
     String query =
         """
             SELECT w.user_id, u.display_name, w.profile_photo_url, w.worker_type, c.name as trade_name,
                    w.experience_years, w.team_size, w.availability_status,
                    l.district, l.city, l.state_code,
                    (SELECT string_agg(ts.name, ',') FROM worker_subskills ws JOIN trade_skills ts ON ws.skill_id = ts.id WHERE ws.worker_id = w.user_id) as skills,
-                   COALESCE((SELECT status FROM worker_verifications wv WHERE wv.worker_id = w.user_id ORDER BY created_at DESC LIMIT 1), 'NOT_VERIFIED') as verification_status
+                   COALESCE((SELECT status FROM worker_verifications wv WHERE wv.worker_id = w.user_id ORDER BY created_at DESC LIMIT 1), 'NOT_VERIFIED') as verification_status,
+                   (SELECT ROUND(AVG(br.rating)::numeric, 1)::double precision FROM booking_reviews br WHERE br.reviewee_id = w.user_id) as average_rating,
+                   (SELECT COUNT(*)::int FROM booking_reviews br WHERE br.reviewee_id = w.user_id) as review_count,
+                   ps.tier as passport_tier,
+                   ps.verified_days as verified_days
             FROM worker_profiles w
             JOIN users u ON w.user_id = u.id
             JOIN labour_categories c ON w.primary_trade_id = c.id
+            LEFT JOIN worker_passport_snapshots ps ON ps.worker_id = w.user_id
             LEFT JOIN worker_service_locations l ON w.user_id = l.worker_id
             WHERE w.user_id = ?
             """
             + accessCheck;
     try {
       return sql.queryForObject(
-          query, this::mapWorkerCard, workerId, callerId, isCustomer ? callerId : null);
+          query,
+          (rs, n) -> mapWorkerCard(rs, n, passportEnabled),
+          workerId,
+          callerId,
+          isCustomer ? callerId : null);
     } catch (org.springframework.dao.EmptyResultDataAccessException e) {
       throw new in.nammacrew.auth.AuthFailure(404, "Worker not found or access denied");
     }

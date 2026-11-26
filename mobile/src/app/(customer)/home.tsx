@@ -17,12 +17,18 @@ import type { Draft } from '../../onboarding/profile';
 import { Screen, Action, Select } from '../../components/ui';
 import { GlassCard, palette, LabourlyLogo } from '../../components/theme';
 import { NotificationBell } from '../../components/NotificationBell';
+import { ChatHeaderButton } from '../../components/ChatHeaderButton';
+import { LanguageStrip } from '../../components/LanguageStrip';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
 import { getDefaultWorkerAvatar } from '../../assets/defaultAvatars';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
 import { currentSearchLocation } from '../../location/currentSearchLocation';
 
 export default function CustomerHome() {
   const router = useRouter();
+  const { features } = useAppConfig();
+  const { t } = useAppLanguage();
   const { width, fontScale } = useWindowDimensions();
   const [searchQuery, setSearchQuery] = useState('');
   const [locationOpen, setLocationOpen] = useState(false);
@@ -156,8 +162,14 @@ export default function CustomerHome() {
             </View>
           </Pressable>
         </View>
-        <NotificationBell />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <NotificationBell />
+          <ChatHeaderButton role="CUSTOMER" />
+        </View>
       </View>
+
+      {/* One-Tap Regional Language Switcher */}
+      <LanguageStrip compact />
 
       {/* Expandable Location Selector Modal Card */}
       {locationOpen && (
@@ -427,6 +439,12 @@ export default function CustomerHome() {
         variant="secondary"
         onPress={() => router.push('/(customer)/bookings')}
       />
+      {features.myCrewEnabled && (
+        <Action
+          label={`⚡ ${t('myCrewTab', 'My Crew')} · ${t('rehireOneTap', 'Rehire in 1 Tap')}`}
+          onPress={() => router.push('/(customer)/saved-workers')}
+        />
+      )}
       <Text style={{ color: palette.ink, fontSize: 13, marginBottom: 20 }}>
         Prices come from worker quotations. Bookings are confirmed after
         acceptance and availability checks.

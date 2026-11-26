@@ -60,8 +60,8 @@ describe('RequirementDetailsScreen - Publish Feature', () => {
       expect(
         screen.getByRole('button', { name: 'Publish Requirement' }),
       ).toBeTruthy();
-      expect(screen.getByText('Cancel Job')).toBeTruthy();
-      expect(screen.queryByText('Close Job')).toBeNull();
+      expect(screen.getByText('Discard draft')).toBeTruthy();
+      expect(screen.queryByText('Close job')).toBeNull();
     });
   });
 
@@ -75,8 +75,8 @@ describe('RequirementDetailsScreen - Publish Feature', () => {
     expect(
       screen.queryByRole('button', { name: 'Publish Requirement' }),
     ).toBeNull();
-    expect(screen.getByText('Cancel Job')).toBeTruthy();
-    expect(screen.getByText('Close Job')).toBeTruthy();
+    expect(screen.queryByText('Cancel job')).toBeNull();
+    expect(screen.getByText('Close job')).toBeTruthy();
   });
 
   it('hides all actions when requirement is CLOSED', async () => {
@@ -90,8 +90,8 @@ describe('RequirementDetailsScreen - Publish Feature', () => {
     expect(
       screen.queryByRole('button', { name: 'Publish Requirement' }),
     ).toBeNull();
-    expect(screen.queryByText('Cancel Job')).toBeNull();
-    expect(screen.queryByText('Close Job')).toBeNull();
+    expect(screen.queryByText('Discard draft')).toBeNull();
+    expect(screen.queryByText('Close job')).toBeNull();
   });
 
   it('hides all actions when requirement is CANCELLED', async () => {
@@ -105,8 +105,8 @@ describe('RequirementDetailsScreen - Publish Feature', () => {
     expect(
       screen.queryByRole('button', { name: 'Publish Requirement' }),
     ).toBeNull();
-    expect(screen.queryByText('Cancel Job')).toBeNull();
-    expect(screen.queryByText('Close Job')).toBeNull();
+    expect(screen.queryByText('Discard draft')).toBeNull();
+    expect(screen.queryByText('Close job')).toBeNull();
   });
 
   it('successfully publishes and updates status to OPEN', async () => {
@@ -188,5 +188,35 @@ describe('RequirementDetailsScreen - Publish Feature', () => {
     expect(
       screen.getByRole('button', { name: 'Publish Requirement' }),
     ).toBeTruthy();
+  });
+
+  it('keeps cancellation behind the single close-job action', async () => {
+    (api.getRequirement as jest.Mock).mockResolvedValueOnce(mockOpenReq);
+    (api.getRequirementMatches as jest.Mock).mockResolvedValueOnce([]);
+    (api.updateRequirementStatus as jest.Mock).mockResolvedValueOnce(undefined);
+
+    await render(<RequirementDetailsScreen />);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Close job' }),
+    );
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Close this job?',
+      expect.stringContaining('stops new quotations'),
+      expect.any(Array),
+    );
+    const choices = (Alert.alert as jest.Mock).mock.calls.at(-1)![2];
+    const cancelJob = choices.find(
+      (choice: any) => choice.text === 'Cancel job',
+    );
+
+    await act(async () => {
+      await cancelJob.onPress();
+    });
+
+    expect(api.updateRequirementStatus).toHaveBeenCalledWith(
+      'req-123',
+      'CANCELLED',
+    );
   });
 });

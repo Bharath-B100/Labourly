@@ -4,11 +4,13 @@ import { GlassTabBackground } from '../../components/theme';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassTabButton, TabIcon } from '../../components/GlassTabButton';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
 
 export default function WorkerLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
+  const { t } = useAppLanguage();
   return (
     <Tabs
       backBehavior="history"
@@ -44,13 +46,12 @@ export default function WorkerLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen
         name="opportunities"
         options={{
           title: 'Opportunities',
           tabBarAccessibilityLabel: 'Opportunities',
-          tabBarLabel: 'Find Jobs',
+          tabBarLabel: t('tabFindJobs', 'Find Jobs'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="search" color={color} focused={focused} />
           ),
@@ -60,7 +61,7 @@ export default function WorkerLayout() {
         name="schedule"
         options={{
           title: 'My Quotes',
-          tabBarLabel: 'Quotes',
+          tabBarLabel: t('tabQuotes', 'Quotes'),
           tabBarAccessibilityLabel: 'My Quotes',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="send" color={color} focused={focused} />
@@ -71,7 +72,7 @@ export default function WorkerLayout() {
         name="bookings"
         options={{
           title: 'My Bookings',
-          tabBarLabel: 'Bookings',
+          tabBarLabel: t('tabBookings', 'Bookings'),
           tabBarAccessibilityLabel: 'My Bookings',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="briefcase-outline" color={color} focused={focused} />
@@ -79,9 +80,17 @@ export default function WorkerLayout() {
         }}
       />
       <Tabs.Screen
+        name="chat"
+        options={{
+          href: null,
+          title: 'Chat',
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
+          tabBarLabel: t('tabProfile', 'Profile'),
           tabBarAccessibilityLabel: 'Profile',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="person-outline" color={color} focused={focused} />
@@ -117,6 +126,52 @@ export default function WorkerLayout() {
           href: null,
           headerShown: true,
           title: 'Booking Details',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={{
+                marginLeft: 8,
+                padding: 12,
+                minWidth: 48,
+                minHeight: 48,
+              }}
+            >
+              <Ionicons name="arrow-back" size={24} color="#202326" />
+            </Pressable>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="passport"
+        options={{
+          href: null,
+          headerShown: true,
+          title: 'Work Passport',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={{
+                marginLeft: 8,
+                padding: 12,
+                minWidth: 48,
+                minHeight: 48,
+              }}
+            >
+              <Ionicons name="arrow-back" size={24} color="#202326" />
+            </Pressable>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="crew-team"
+        options={{
+          href: null,
+          headerShown: true,
+          title: 'Crew Team (Mestri)',
           headerLeft: () => (
             <Pressable
               onPress={() => router.back()}

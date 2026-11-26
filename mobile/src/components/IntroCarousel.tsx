@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Action, Screen } from './ui';
 import { palette, LabourlyMark } from './theme';
+import { LanguageStrip } from './LanguageStrip';
+import { useAppLanguage } from '../hooks/useAppLanguage';
 
 const slides = [
   {
@@ -32,16 +34,22 @@ const slides = [
  */
 export function IntroCarousel({ onContinue }: { onContinue: () => void }) {
   const [page, setPage] = useState(0);
+  const { language, t } = useAppLanguage();
   const slide = slides[page] ?? slides[0]!;
 
   return (
     <Screen>
+      {/* First-Screen Regional Language Picker */}
+      <LanguageStrip compact />
+
       {/* Slide Headlines */}
       <View style={styles.typographyContainer} accessibilityLiveRegion="polite">
         <Text accessibilityRole="header" style={styles.titleText}>
           {slide.title}
         </Text>
-        <Text style={styles.copyText}>{slide.copy}</Text>
+        <Text style={styles.copyText}>
+          {language !== 'en' ? t('introWelcomeSub', slide.copy) : slide.copy}
+        </Text>
       </View>
 
       {/* Central Hero Card: Clean Artwork with Hard Hat Mark */}

@@ -1,18 +1,44 @@
-import { Alert, Image, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { getWorkerDetails } from '../../../api/marketplace';
+import {
+  getMyRequirements,
+  getWorkerDetails,
+  inviteWorkerToRequirement,
+  type RequirementView,
+} from '../../../api/marketplace';
 import { getMyBookings } from '../../../api/quotations';
+import {
+  getWorkerRatingSummary,
+  type WorkerRatingSummary,
+} from '../../../api/reviews';
+import { listEntityMedia, type MediaAssetView } from '../../../api/media';
 import { useSession } from '../../../auth/session';
 import { Action, EmptyState, Loading, Screen } from '../../../components/ui';
 import { GlassCard, palette } from '../../../components/theme';
 import { SaveWorkerButton } from '../../../components/SaveWorkerButton';
+import { PhotoGalleryStrip } from '../../../components/PhotoGalleryStrip';
 import { getDefaultWorkerAvatar } from '../../../assets/defaultAvatars';
 
 export default function WorkerDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useSession((state) => state.session?.userId);
   const router = useRouter();
+  const [reviewsSummary, setReviewsSummary] =
+    useState<WorkerRatingSummary | null>(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
+  const [portfolioPhotos, setPortfolioPhotos] = useState<
+    MediaAssetView[] | null
+  >(null);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [openJobs, setOpenJobs] = useState<RequirementView[] | null>(null);
+  const [loadingJobs, setLoadingJobs] = useState(false);
+  const [invitingJobId, setInvitingJobId] = useState<string | null>(null);
+  const [invitedJobIds, setInvitedJobIds] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const query = useQuery({
     queryKey: ['worker-profile', userId, id],
@@ -54,6 +80,73 @@ export default function WorkerDetailsScreen() {
     );
 
   const worker = query.data;
+  const hasVerifiedRating =
+    worker.averageRating != null && (worker.reviewCount ?? 0) > 0;
+
+  const handleLoadReviews = async () => {
+    if (!id || loadingReviews) return;
+    setLoadingReviews(true);
+    setReviewsError(null);
+    try {
+      const data = await getWorkerRatingSummary(id);
+      setReviewsSummary(data);
+    } catch (err: unknown) {
+      setReviewsError(
+        err instanceof Error ? err.message : 'Unable to load reviews.',
+      );
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+
+  const handleLoadPortfolioPhotos = async () => {
+    if (!id || loadingPhotos) return;
+    setLoadingPhotos(true);
+    try {
+      const photos = await listEntityMedia('WORKER_PORTFOLIO', id);
+      setPortfolioPhotos(photos);
+    } catch {
+      setPortfolioPhotos([]);
+    } finally {
+      setLoadingPhotos(false);
+    }
+  };
+
+  const handleOpenInviteJobs = async () => {
+    if (loadingJobs) return;
+    setLoadingJobs(true);
+    try {
+      const page = await getMyRequirements(0, 20);
+      setOpenJobs((page.items ?? []).filter((r) => r.status === 'OPEN'));
+    } catch (err: unknown) {
+      Alert.alert(
+        'Could not load your jobs',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setLoadingJobs(false);
+    }
+  };
+
+  const handleSendInvite = async (requirementId: string, title: string) => {
+    if (!id) return;
+    setInvitingJobId(requirementId);
+    try {
+      await inviteWorkerToRequirement(requirementId, id);
+      setInvitedJobIds((prev) => ({ ...prev, [requirementId]: true }));
+      Alert.alert(
+        'Invitation sent',
+        `${worker.name} has been notified about "${title}".`,
+      );
+    } catch (err: unknown) {
+      Alert.alert(
+        'Could not send invite',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setInvitingJobId(null);
+    }
+  };
 
   const handleMessageOrCall = async () => {
     try {
@@ -121,6 +214,63 @@ export default function WorkerDetailsScreen() {
             ? `Team · ${worker.teamSize ?? 'Unspecified'} workers`
             : 'Individual worker'}
         </Text>
+        {worker.passportTier && worker.passportTier !== 'STARTER' && (
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              backgroundColor: '#ECFDF5',
+              borderColor: '#10B981',
+              borderWidth: 1.5,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={{ color: '#065F46', fontWeight: '800', fontSize: 13 }}>
+              {worker.passportTier === 'GOLD'
+                ? '🥇 Gold'
+                : worker.passportTier === 'SILVER'
+                  ? '🥈 Silver'
+                  : '🥉 Bronze'}{' '}
+              Verified Work Passport
+              {typeof worker.verifiedDays === 'number' &&
+              worker.verifiedDays > 0
+                ? ` · ${worker.verifiedDays} verified days`
+                : ''}
+            </Text>
+          </View>
+        )}
+        {hasVerifiedRating ? (
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              backgroundColor: '#FFFBEB',
+              borderColor: '#FDE68A',
+              borderWidth: 1.5,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                color: '#92400E',
+              }}
+            >
+              ⭐ {worker.averageRating!.toFixed(1)} ({worker.reviewCount}{' '}
+              {worker.reviewCount === 1
+                ? 'verified review'
+                : 'verified reviews'}
+              )
+            </Text>
+          </View>
+        ) : (
+          <Text style={{ fontSize: 13, color: '#64748B', fontWeight: '600' }}>
+            No completed booking reviews yet
+          </Text>
+        )}
       </View>
       <SaveWorkerButton workerId={id} />
 
@@ -130,6 +280,95 @@ export default function WorkerDetailsScreen() {
         variant="secondary"
         onPress={handleMessageOrCall}
       />
+
+      {/* Action: Direct Invite to one of customer's open jobs */}
+      <Action
+        label={
+          loadingJobs
+            ? 'Loading your open jobs...'
+            : `📩 Invite ${worker.name} to an Open Job`
+        }
+        variant="secondary"
+        onPress={() => void handleOpenInviteJobs()}
+      />
+      {openJobs !== null && (
+        <View
+          style={{
+            backgroundColor: palette.white,
+            borderColor: palette.grey,
+            borderWidth: 1.5,
+            borderRadius: 14,
+            padding: 14,
+            gap: 10,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: '800', color: palette.ink }}>
+            Choose an open job to invite {worker.name}
+          </Text>
+          {openJobs.length === 0 ? (
+            <Text style={{ fontSize: 13.5, color: '#64748B' }}>
+              You have no open requirements yet. Post a requirement first to
+              invite {worker.name}.
+            </Text>
+          ) : (
+            openJobs.map((job) => {
+              const sent = invitedJobIds[job.id];
+              const sending = invitingJobId === job.id;
+              return (
+                <View
+                  key={job.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingVertical: 8,
+                    borderTopWidth: 1,
+                    borderColor: palette.grey,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontWeight: '700',
+                        color: palette.ink,
+                        fontSize: 14,
+                      }}
+                    >
+                      {job.title}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#64748B' }}>
+                      {job.trade} · {job.city}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Send invite for ${job.title}`}
+                    disabled={sent || sending}
+                    onPress={() => void handleSendInvite(job.id, job.title)}
+                    style={{
+                      backgroundColor: sent ? '#DCFCE7' : palette.yellow,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontWeight: '800',
+                        fontSize: 12.5,
+                        color: sent ? '#166534' : palette.ink,
+                      }}
+                    >
+                      {sent ? '✓ Invited' : sending ? 'Sending...' : 'Invite'}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })
+          )}
+        </View>
+      )}
 
       <GlassCard style={{ gap: 8, backgroundColor: palette.grey }}>
         <Text style={{ fontSize: 18, fontWeight: '700', color: palette.ink }}>
@@ -174,9 +413,145 @@ export default function WorkerDetailsScreen() {
         {worker.availability.toLowerCase().replaceAll('_', ' ')}. Availability
         for your dates is checked before booking.
       </Text>
+      {/* Worker Portfolio Photos (lazy-loaded on tap) */}
+      {portfolioPhotos !== null ? (
+        <PhotoGalleryStrip
+          title="Work Photos"
+          photos={portfolioPhotos}
+          emptyLabel={`No work sample photos uploaded yet by ${worker.name}.`}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View worker portfolio photos"
+          onPress={() => void handleLoadPortfolioPhotos()}
+          style={{
+            backgroundColor: palette.white,
+            borderColor: palette.grey,
+            borderWidth: 1.5,
+            borderRadius: 14,
+            padding: 14,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Text
+            style={{ fontSize: 15.5, fontWeight: '700', color: palette.ink }}
+          >
+            📷 Past Work Photos
+          </Text>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: '#B45309' }}>
+            {loadingPhotos ? 'Loading...' : 'View photos →'}
+          </Text>
+        </Pressable>
+      )}
+
+      {/* Verified Customer Reviews (loaded on tap to stay lightweight) */}
+      <View
+        style={{
+          backgroundColor: palette.white,
+          borderColor: palette.grey,
+          borderWidth: 1.5,
+          borderRadius: 16,
+          padding: 14,
+          gap: 10,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 17, fontWeight: '800', color: palette.ink }}>
+            ⭐ Verified Job Reviews
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Load verified reviews"
+            onPress={() => void handleLoadReviews()}
+            style={{
+              backgroundColor: palette.yellow,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 10,
+            }}
+          >
+            <Text
+              style={{ fontWeight: '800', color: palette.ink, fontSize: 13 }}
+            >
+              {loadingReviews
+                ? 'Loading...'
+                : reviewsSummary
+                  ? 'Refresh'
+                  : 'See reviews'}
+            </Text>
+          </Pressable>
+        </View>
+        {reviewsError && (
+          <Text style={{ color: '#B91C1C', fontSize: 13 }}>{reviewsError}</Text>
+        )}
+        {reviewsSummary &&
+          (reviewsSummary.recentReviews.length === 0 ? (
+            <Text style={{ color: '#64748B', fontSize: 13.5 }}>
+              No completed job reviews submitted yet for {worker.name}.
+            </Text>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {reviewsSummary.recentReviews.map((rev) => (
+                <View
+                  key={rev.id}
+                  style={{
+                    backgroundColor: '#F9FAFB',
+                    borderRadius: 12,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: palette.grey,
+                    gap: 4,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontWeight: '700',
+                        color: palette.ink,
+                        fontSize: 14,
+                      }}
+                    >
+                      {rev.reviewerName}
+                    </Text>
+                    <Text
+                      style={{
+                        fontWeight: '800',
+                        color: '#B45309',
+                        fontSize: 13,
+                      }}
+                    >
+                      {'⭐'.repeat(Math.max(1, Math.min(5, rev.rating)))} (
+                      {rev.rating}/5)
+                    </Text>
+                  </View>
+                  {rev.comment ? (
+                    <Text style={{ color: '#374151', fontSize: 13.5 }}>
+                      “{rev.comment}”
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+      </View>
+
       <Text style={{ color: palette.ink, lineHeight: 22 }}>
-        Reviews and identity/KYC verification are not available in this version.
-        A development profile approval is not verified identity.
+        Government identity/KYC verification is not available in this version. A
+        development profile approval is not verified identity.
       </Text>
       <Action
         label="Post a requirement"

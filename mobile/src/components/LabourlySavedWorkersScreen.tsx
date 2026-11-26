@@ -25,49 +25,6 @@ export interface SavedWorker {
   isSaved: boolean;
 }
 
-const DEFAULT_SAVED_WORKERS: SavedWorker[] = [
-  {
-    id: 'worker-1',
-    name: 'Ramesh Kumar',
-    trade: 'Mason',
-    rating: 4.8,
-    dailyRate: 600,
-    location: 'Bengaluru, Karnataka',
-    avatarEmoji: '👷🏾‍♂️',
-    isSaved: true,
-  },
-  {
-    id: 'worker-2',
-    name: 'Suresh Naik',
-    trade: 'Carpenter',
-    rating: 4.5,
-    dailyRate: 550,
-    location: 'Bengaluru, Karnataka',
-    avatarEmoji: '👷🏽‍♂️',
-    isSaved: true,
-  },
-  {
-    id: 'worker-3',
-    name: 'Imran Khan',
-    trade: 'Electrician',
-    rating: 4.7,
-    dailyRate: 650,
-    location: 'Bengaluru, Karnataka',
-    avatarEmoji: '👷🏾‍♂️',
-    isSaved: true,
-  },
-  {
-    id: 'worker-4',
-    name: 'Vijay Patil',
-    trade: 'Painter',
-    rating: 4.6,
-    dailyRate: 500,
-    location: 'Pune, Maharashtra',
-    avatarEmoji: '👷🏼‍♂️',
-    isSaved: true,
-  },
-];
-
 export interface LabourlySavedWorkersScreenProps {
   workers?: SavedWorker[];
   loading?: boolean;
@@ -75,7 +32,7 @@ export interface LabourlySavedWorkersScreenProps {
   onRefresh?: () => void;
   onBack?: () => void;
   onSelectWorker?: (worker: SavedWorker) => void;
-  onToggleSave?: (workerId: string, isSaved: boolean) => void;
+  onToggleSave?: (workerId: string, nextState: boolean) => void;
   onExploreWorkers?: () => void;
 }
 
@@ -90,7 +47,7 @@ export function LabourlySavedWorkersScreen({
   onExploreWorkers,
 }: LabourlySavedWorkersScreenProps) {
   const [internalWorkers, setInternalWorkers] = useState<SavedWorker[]>(
-    incomingWorkers ?? DEFAULT_SAVED_WORKERS,
+    incomingWorkers ?? [],
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 

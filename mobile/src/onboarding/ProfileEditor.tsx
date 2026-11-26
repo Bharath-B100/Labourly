@@ -2,7 +2,7 @@ import { ContactPhoneField } from './ContactPhoneField';
 import { CustomerCategories } from './CustomerCategories';
 import { glassSurface, GlassRim } from '../components/theme';
 import ServiceAreas from '../location/ServiceAreas';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -162,7 +162,73 @@ function ProfileForm({
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsInfoNote, setGpsInfoNote] = useState<string | null>(null);
 
+  const locationRequested = useRef(false);
+  const locationBusy = useRef(false);
+  const locationRevision = useRef(0);
+  const activeLocationStep = useRef(false);
+  useEffect(() => {
+    activeLocationStep.current = step === locationStep;
+  }, [step, locationStep]);
+  useEffect(
+    () => () => {
+      activeLocationStep.current = false;
+    },
+    [],
+  );
+  const locate = useCallback(async () => {
+    if (locationBusy.current) return;
+    locationBusy.current = true;
+    const revision = locationRevision.current;
+    setLocatingGps(true);
+    setNotice(null);
+    setGpsInfoNote(null);
+    try {
+      const res = await detectDeviceLocation();
+      if (!activeLocationStep.current || revision !== locationRevision.current)
+        return;
+      if (res.granted) {
+        setData((old) => ({
+          ...old,
+          state: res.stateCode || old.state,
+          district: res.district || old.district,
+          city: res.city || old.city,
+          postalCode: res.postalCode || old.postalCode,
+        }));
+        if (res.stateCode || res.city || res.district)
+          setGpsInfoNote(
+            'Location fields filled from your device. Please review them before continuing.',
+          );
+      }
+      if (res.error) setNotice(res.error);
+    } catch {
+      if (activeLocationStep.current)
+        setNotice('Could not detect location. Retry or enter it manually.');
+    } finally {
+      locationBusy.current = false;
+      setLocatingGps(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (editing || step !== locationStep || locationRequested.current) return;
+    locationRequested.current = true;
+    if (!data.state && !data.district && !data.city && !data.postalCode)
+      void Promise.resolve().then(() => {
+        if (activeLocationStep.current) return locate();
+      });
+  }, [
+    editing,
+    step,
+    locationStep,
+    data.state,
+    data.district,
+    data.city,
+    data.postalCode,
+    locate,
+  ]);
+
   function field<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
+    if (['state', 'district', 'city', 'postalCode'].includes(key))
+      locationRevision.current += 1;
     setNotice(null);
     setData((old) => ({ ...old, [key]: value }));
   }
@@ -534,37 +600,10 @@ function ProfileForm({
               accessibilityRole="button"
               accessibilityLabel="Auto-detect location with GPS"
               disabled={locatingGps}
-              onPress={async () => {
-                setLocatingGps(true);
-                setGpsInfoNote(null);
-                try {
-                  const res = await detectDeviceLocation();
-                  if (res.granted && res.district) {
-                    field('state', (res.stateCode || '').toUpperCase());
-                    field('district', res.district);
-                    field('city', res.district); // Standardize on parent district name for worker matching
-                    if (res.postalCode) {
-                      field('postalCode', res.postalCode);
-                    }
-                    if (res.exactVillageOrLocality) {
-                      setGpsInfoNote(
-                        `Detected village/area: "${res.exactVillageOrLocality}". Registered under District: "${res.district}" for worker matching.`,
-                      );
-                    } else {
-                      setGpsInfoNote(
-                        `Detected location: ${res.district}, ${res.stateName || res.stateCode}`,
-                      );
-                    }
-                  } else if (res.error) {
-                    setNotice(res.error);
-                  }
-                } catch (err: any) {
-                  setNotice(
-                    err?.message || 'Could not detect device location.',
-                  );
-                } finally {
-                  setLocatingGps(false);
-                }
+              onPress={() => {
+                void Promise.resolve().then(() => {
+                  if (activeLocationStep.current) return locate();
+                });
               }}
               style={({ pressed }) => ({
                 backgroundColor: '#FFCC25',

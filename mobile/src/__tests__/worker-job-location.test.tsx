@@ -10,6 +10,9 @@ import Jobs from '../app/(worker)/opportunities';
 import { getOpportunities } from '../api/marketplace';
 import { currentSearchLocation } from '../location/currentSearchLocation';
 jest.mock('../api/marketplace', () => ({ getOpportunities: jest.fn() }));
+jest.mock('../api/quotations', () => ({
+  getMyQuotes: jest.fn().mockResolvedValue([]),
+}));
 jest.mock('../location/currentSearchLocation', () => ({
   currentSearchLocation: jest.fn(),
 }));

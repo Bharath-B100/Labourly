@@ -3,13 +3,26 @@ package in.nammacrew.marketplace;
 import in.nammacrew.auth.AuthFailure;
 import in.nammacrew.booking.BookingService;
 import in.nammacrew.booking.BookingState;
+import in.nammacrew.config.FeatureFlagsProperties;
+import in.nammacrew.marketplace.QuotationDTOs.MemberSplitInput;
+import in.nammacrew.marketplace.QuotationDTOs.QuoteMemberSplitView;
 import in.nammacrew.marketplace.QuotationDTOs.QuoteView;
 import in.nammacrew.marketplace.QuotationDTOs.SubmitQuoteRequest;
 import in.nammacrew.notification.NotificationService;
+import in.nammacrew.payment.PaymentMath;
+import in.nammacrew.payment.PaymentMath.MemberAllocation;
+import in.nammacrew.payment.PaymentMath.SplitSpec;
+import in.nammacrew.payment.WageGuaranteeService;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,18 +33,56 @@ public class QuotationService {
   private final BookingService bookings;
   private final ServiceCoverage coverage;
   private final NotificationService notifications;
+  private final ObjectProvider<WageGuaranteeService> wageGuaranteeProvider;
+  private final ObjectProvider<FeatureFlagsProperties> flagsProvider;
+
   private static final String VIEW =
-      "SELECT q.*, b.id AS booking_id, b.status AS booking_status, u.display_name AS worker_name, c.name AS primary_trade, lr.title AS req_title FROM quotations q LEFT JOIN bookings b ON b.quotation_id=q.id JOIN labour_requirements lr ON q.requirement_id=lr.id JOIN users u ON q.worker_id=u.id JOIN worker_profiles wp ON wp.user_id=u.id LEFT JOIN labour_categories c ON wp.primary_trade_id=c.id ";
+      "SELECT q.*, b.id AS booking_id, b.status AS booking_status, u.display_name AS worker_name, "
+          + "c.name AS primary_trade, lr.title AS req_title, wt.name AS team_name "
+          + "FROM quotations q "
+          + "LEFT JOIN bookings b ON b.quotation_id=q.id "
+          + "JOIN labour_requirements lr ON q.requirement_id=lr.id "
+          + "JOIN users u ON q.worker_id=u.id "
+          + "JOIN worker_profiles wp ON wp.user_id=u.id "
+          + "LEFT JOIN labour_categories c ON wp.primary_trade_id=c.id "
+          + "LEFT JOIN worker_teams wt ON wt.id=q.team_id ";
 
   public QuotationService(
       JdbcTemplate sql,
       BookingService bookings,
       ServiceCoverage coverage,
       NotificationService notifications) {
+    this(sql, bookings, coverage, notifications, null, null);
+  }
+
+  public QuotationService(
+      JdbcTemplate sql,
+      BookingService bookings,
+      ServiceCoverage coverage,
+      NotificationService notifications,
+      ObjectProvider<WageGuaranteeService> wageGuaranteeProvider) {
+    this(sql, bookings, coverage, notifications, wageGuaranteeProvider, null);
+  }
+
+  @Autowired
+  public QuotationService(
+      JdbcTemplate sql,
+      BookingService bookings,
+      ServiceCoverage coverage,
+      NotificationService notifications,
+      ObjectProvider<WageGuaranteeService> wageGuaranteeProvider,
+      ObjectProvider<FeatureFlagsProperties> flagsProvider) {
     this.sql = sql;
     this.bookings = bookings;
     this.coverage = coverage;
     this.notifications = notifications;
+    this.wageGuaranteeProvider = wageGuaranteeProvider;
+    this.flagsProvider = flagsProvider;
+  }
+
+  private boolean isCrewLeadEnabled() {
+    FeatureFlagsProperties props = flagsProvider == null ? null : flagsProvider.getIfAvailable();
+    return props != null && props.getFeatures().isCrewLeadEnabled();
   }
 
   private void validate(SubmitQuoteRequest req) {
@@ -79,7 +130,48 @@ public class QuotationService {
   }
 
   private QuoteView view(UUID quote) {
-    return sql.queryForObject(VIEW + "WHERE q.id=? FOR UPDATE OF q", this::map, quote);
+    QuoteView base = sql.queryForObject(VIEW + "WHERE q.id=? FOR UPDATE OF q", this::map, quote);
+    return attachSplits(base);
+  }
+
+  private QuoteView attachSplits(QuoteView q) {
+    if (q == null || q.teamId() == null) {
+      return q;
+    }
+    List<QuoteMemberSplitView> splits =
+        sql.query(
+            "SELECT qms.worker_id, u.display_name, qms.split_bps, qms.role_label "
+                + "FROM quotation_member_splits qms JOIN users u ON u.id = qms.worker_id "
+                + "WHERE qms.quotation_id = ? "
+                + "ORDER BY (CASE WHEN qms.worker_id = ? THEN 0 ELSE 1 END), qms.split_bps DESC",
+            (rs, n) ->
+                new QuoteMemberSplitView(
+                    UUID.fromString(rs.getString("worker_id")),
+                    rs.getString("display_name"),
+                    rs.getInt("split_bps"),
+                    rs.getString("role_label")),
+            q.id(),
+            q.workerId());
+    return new QuoteView(
+        q.id(),
+        q.requirementId(),
+        q.workerId(),
+        q.amount(),
+        q.currency(),
+        q.pricingBasis(),
+        q.startsAt(),
+        q.durationDays(),
+        q.workerNote(),
+        q.status(),
+        q.createdAt(),
+        q.workerName(),
+        q.primaryTrade(),
+        q.requirementTitle(),
+        q.bookingId(),
+        q.bookingStatus(),
+        q.teamId(),
+        q.teamName(),
+        splits);
   }
 
   private QuoteView map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
@@ -99,12 +191,78 @@ public class QuotationService {
         rs.getString("primary_trade"),
         rs.getString("req_title"),
         rs.getObject("booking_id", UUID.class),
-        rs.getString("booking_status"));
+        rs.getString("booking_status"),
+        rs.getObject("team_id", UUID.class),
+        rs.getString("team_name"),
+        List.of());
   }
 
   private void submitted(QuoteView q) {
     if (!"SUBMITTED".equals(q.status()))
       throw new AuthFailure(409, "Quotation is no longer submitted.");
+  }
+
+  private List<MemberSplitInput> validateAndNormalizeCrewBid(
+      UUID leadWorkerId, UUID teamId, List<MemberSplitInput> splits, Instant startsAt, int days) {
+    if (!isCrewLeadEnabled()) {
+      throw new AuthFailure(404, "Crew Lead (Mestri) team bidding is currently disabled.");
+    }
+    var teamRows =
+        sql.queryForList("SELECT owner_id, active FROM worker_teams WHERE id = ?", teamId);
+    if (teamRows.isEmpty() || !Boolean.TRUE.equals(teamRows.getFirst().get("active"))) {
+      throw new AuthFailure(404, "Crew team not found.");
+    }
+    if (!leadWorkerId.equals(teamRows.getFirst().get("owner_id"))) {
+      throw new AuthFailure(403, "Only the Crew Lead owner can bid on behalf of this team.");
+    }
+    if (splits == null || splits.size() < 2) {
+      throw new AuthFailure(
+          400, "Crew bids require at least 2 consented active team members with wage splits.");
+    }
+    List<SplitSpec> specs =
+        splits.stream().map(s -> new SplitSpec(s.workerId(), s.splitBps())).toList();
+    try {
+      PaymentMath.validateCrewSplits(specs);
+    } catch (IllegalArgumentException ex) {
+      throw new AuthFailure(400, ex.getMessage());
+    }
+
+    Instant endsAt = startsAt.plus(days, ChronoUnit.DAYS);
+    for (MemberSplitInput item : splits) {
+      Boolean consentedMember =
+          sql.queryForObject(
+              "SELECT EXISTS("
+                  + "SELECT 1 FROM team_memberships tm "
+                  + "JOIN worker_profiles wp ON wp.user_id = tm.worker_id "
+                  + "JOIN users u ON u.id = tm.worker_id "
+                  + "WHERE tm.team_id = ? AND tm.worker_id = ? AND tm.status = 'ACTIVE' "
+                  + "AND u.status = 'ACTIVE' AND u.onboarding_state = 'COMPLETED' "
+                  + "AND wp.availability_status = 'AVAILABLE')",
+              Boolean.class,
+              teamId,
+              item.workerId());
+      if (!Boolean.TRUE.equals(consentedMember)) {
+        throw new AuthFailure(
+            403,
+            "All selected crew members must have accepted team membership and be active & available.");
+      }
+
+      Boolean overlapping =
+          sql.queryForObject(
+              "SELECT EXISTS("
+                  + "SELECT 1 FROM booking_workers busy "
+                  + "WHERE busy.worker_id = ? AND busy.reserved = true "
+                  + "AND busy.starts_at < ? AND busy.ends_at > ?)",
+              Boolean.class,
+              item.workerId(),
+              Timestamp.from(endsAt),
+              Timestamp.from(startsAt));
+      if (Boolean.TRUE.equals(overlapping)) {
+        throw new AuthFailure(
+            409, "A crew member already has a conflicting booking during the quoted dates.");
+      }
+    }
+    return splits;
   }
 
   @Transactional
@@ -121,17 +279,42 @@ public class QuotationService {
     if (!Boolean.TRUE.equals(eligible))
       throw new AuthFailure(
           403, "A completed active and available worker profile in the required trade is needed.");
+
+    List<MemberSplitInput> crewSplits = null;
+    if (req.teamId() != null) {
+      crewSplits =
+          validateAndNormalizeCrewBid(
+              worker, req.teamId(), req.memberSplits(), req.startsAt(), req.durationDays());
+    }
+
     UUID quoteId =
         sql.queryForObject(
-            "INSERT INTO quotations(requirement_id,worker_id,amount,pricing_basis,starts_at,duration_days,worker_note) VALUES (?,?,?,?,?,?,?) RETURNING id",
+            "INSERT INTO quotations(requirement_id,worker_id,team_id,amount,pricing_basis,starts_at,duration_days,worker_note) VALUES (?,?,?,?,?,?,?,?) RETURNING id",
             UUID.class,
             requirement,
             worker,
+            req.teamId(),
             req.amount(),
             req.pricingBasis(),
-            java.sql.Timestamp.from(req.startsAt()),
+            Timestamp.from(req.startsAt()),
             req.durationDays(),
             req.workerNote());
+
+    if (crewSplits != null) {
+      for (MemberSplitInput split : crewSplits) {
+        String roleLabel =
+            split.roleLabel() == null || split.roleLabel().isBlank()
+                ? (worker.equals(split.workerId()) ? "LEAD" : "HELPER")
+                : split.roleLabel().trim().toUpperCase();
+        sql.update(
+            "INSERT INTO quotation_member_splits(quotation_id, worker_id, split_bps, role_label) VALUES (?, ?, ?, ?)",
+            quoteId,
+            split.workerId(),
+            split.splitBps(),
+            roleLabel);
+      }
+    }
+
     try {
       var reqInfo =
           sql.queryForMap(
@@ -140,12 +323,14 @@ public class QuotationService {
       String reqTitle = (String) reqInfo.get("title");
       String workerName =
           sql.queryForObject("SELECT display_name FROM users WHERE id=?", String.class, worker);
+      String crewNote = crewSplits != null ? " (Crew of " + crewSplits.size() + " workers)" : "";
       notifications.sendNotification(
           customerId,
           "New Quote Received",
           (workerName != null ? workerName : "A worker")
               + " submitted a quote of ₹"
               + req.amount()
+              + crewNote
               + " for '"
               + reqTitle
               + "'.",
@@ -165,7 +350,19 @@ public class QuotationService {
       return sql.queryForObject("SELECT id FROM bookings WHERE quotation_id=?", UUID.class, quote);
     open(status);
     submitted(q);
-    coverage.lockWorker(q.workerId());
+
+    if (q.teamId() != null) {
+      List<UUID> sortedMembers =
+          q.memberSplits().stream()
+              .map(QuoteMemberSplitView::workerId)
+              .sorted(Comparator.naturalOrder())
+              .toList();
+      for (UUID wid : sortedMembers) {
+        coverage.lockWorker(wid);
+      }
+    } else {
+      coverage.lockWorker(q.workerId());
+    }
 
     Boolean eligible =
         sql.queryForObject(
@@ -176,9 +373,18 @@ public class QuotationService {
     if (!Boolean.TRUE.equals(eligible))
       throw new AuthFailure(403, "The worker is no longer eligible for this requirement.");
 
-    if (!q.startsAt().isAfter(java.time.Instant.now()))
+    if (!q.startsAt().isAfter(Instant.now()))
       throw new AuthFailure(403, "The quoted start time has already passed.");
     coverage.requireQuotation(q.workerId(), requirement, q.startsAt(), q.durationDays());
+
+    if (q.teamId() != null) {
+      List<MemberSplitInput> asInputs =
+          q.memberSplits().stream()
+              .map(s -> new MemberSplitInput(s.workerId(), s.splitBps(), s.roleLabel()))
+              .toList();
+      validateAndNormalizeCrewBid(
+          q.workerId(), q.teamId(), asInputs, q.startsAt(), q.durationDays());
+    }
 
     sql.update("UPDATE quotations SET status='ACCEPTED' WHERE id=?", quote);
     var losingWorkers =
@@ -196,14 +402,47 @@ public class QuotationService {
             q.amount(),
             q.currency(),
             q.pricingBasis(),
-            java.sql.Timestamp.from(q.startsAt()),
-            java.sql.Timestamp.from(q.startsAt()),
+            Timestamp.from(q.startsAt()),
+            Timestamp.from(q.startsAt()),
             q.durationDays());
-    sql.update(
-        "INSERT INTO booking_workers(booking_id,worker_id,starts_at,ends_at,reserved) SELECT id,?,starts_at,ends_at,false FROM bookings WHERE id=?",
-        q.workerId(),
-        booking);
-    bookings.transitionInternal(booking, BookingState.CONFIRMED);
+
+    if (q.teamId() != null) {
+      int memberCount = q.memberSplits().size();
+      long unitPaise = PaymentMath.rupeesToPaise(q.amount());
+      long totalGrossPaise =
+          PaymentMath.computeGrossPaise(unitPaise, q.pricingBasis(), q.durationDays(), memberCount);
+      List<SplitSpec> specs =
+          q.memberSplits().stream().map(s -> new SplitSpec(s.workerId(), s.splitBps())).toList();
+      List<MemberAllocation> allocs =
+          PaymentMath.allocateByBps(totalGrossPaise, q.workerId(), specs);
+      for (MemberAllocation alloc : allocs) {
+        sql.update(
+            "INSERT INTO booking_workers(booking_id,worker_id,starts_at,ends_at,reserved,split_bps,planned_amount_paise) "
+                + "SELECT id,?,starts_at,ends_at,false,?,? FROM bookings WHERE id=?",
+            alloc.workerId(),
+            alloc.splitBps(),
+            alloc.amountPaise(),
+            booking);
+      }
+    } else {
+      long unitPaise = PaymentMath.rupeesToPaise(q.amount());
+      long grossPaise =
+          PaymentMath.computeGrossPaise(unitPaise, q.pricingBasis(), q.durationDays(), 1);
+      sql.update(
+          "INSERT INTO booking_workers(booking_id,worker_id,starts_at,ends_at,reserved,split_bps,planned_amount_paise) SELECT id,?,starts_at,ends_at,false,10000,? FROM bookings WHERE id=?",
+          q.workerId(),
+          grossPaise,
+          booking);
+    }
+
+    WageGuaranteeService wg =
+        wageGuaranteeProvider == null ? null : wageGuaranteeProvider.getIfAvailable();
+    boolean paymentGated = wg != null && wg.isEnabled();
+    if (paymentGated) {
+      wg.ensurePendingContract(booking);
+    } else {
+      bookings.transitionInternal(booking, BookingState.CONFIRMED);
+    }
     for (UUID losingWorker : losingWorkers) {
       notifications.sendNotification(
           losingWorker,
@@ -213,16 +452,38 @@ public class QuotationService {
           requirement);
     }
     try {
-      notifications.sendNotification(
-          q.workerId(),
-          "Quote Accepted!",
-          "Your quote of ₹"
-              + q.amount()
-              + " for '"
-              + q.requirementTitle()
-              + "' was accepted. Booking confirmed!",
-          "QUOTE_ACCEPTED",
-          booking);
+      String acceptTitle = paymentGated ? "Quote Accepted — Awaiting Payment" : "Quote Accepted!";
+      String acceptBody =
+          paymentGated
+              ? "Your quote of ₹"
+                  + q.amount()
+                  + " for '"
+                  + q.requirementTitle()
+                  + "' was accepted. Booking confirms once customer completes Wage Guarantee payment."
+              : "Your quote of ₹"
+                  + q.amount()
+                  + " for '"
+                  + q.requirementTitle()
+                  + "' was accepted. Booking confirmed!";
+      if (q.teamId() != null) {
+        for (QuoteMemberSplitView member : q.memberSplits()) {
+          String msg =
+              member.workerId().equals(q.workerId())
+                  ? acceptBody
+                  : "Crew team booking confirmed under "
+                      + q.workerName()
+                      + " for '"
+                      + q.requirementTitle()
+                      + "' (your split: "
+                      + (member.splitBps() / 100)
+                      + "%).";
+          notifications.sendNotification(
+              member.workerId(), acceptTitle, msg, "QUOTE_ACCEPTED", booking);
+        }
+      } else {
+        notifications.sendNotification(
+            q.workerId(), acceptTitle, acceptBody, "QUOTE_ACCEPTED", booking);
+      }
     } catch (Exception ignored) {
     }
     return booking;
@@ -259,14 +520,39 @@ public class QuotationService {
     open(lockRequirement(requirement));
     coverage.requireQuotation(worker, requirement, req.startsAt(), req.durationDays());
     submitted(view(quote));
+
+    List<MemberSplitInput> crewSplits = null;
+    if (req.teamId() != null) {
+      crewSplits =
+          validateAndNormalizeCrewBid(
+              worker, req.teamId(), req.memberSplits(), req.startsAt(), req.durationDays());
+    }
+
     sql.update(
-        "UPDATE quotations SET amount=?,pricing_basis=?,starts_at=?,duration_days=?,worker_note=? WHERE id=?",
+        "UPDATE quotations SET team_id=?,amount=?,pricing_basis=?,starts_at=?,duration_days=?,worker_note=? WHERE id=?",
+        req.teamId(),
         req.amount(),
         req.pricingBasis(),
-        java.sql.Timestamp.from(req.startsAt()),
+        Timestamp.from(req.startsAt()),
         req.durationDays(),
         req.workerNote(),
         quote);
+
+    sql.update("DELETE FROM quotation_member_splits WHERE quotation_id = ?", quote);
+    if (crewSplits != null) {
+      for (MemberSplitInput split : crewSplits) {
+        String roleLabel =
+            split.roleLabel() == null || split.roleLabel().isBlank()
+                ? (worker.equals(split.workerId()) ? "LEAD" : "HELPER")
+                : split.roleLabel().trim().toUpperCase();
+        sql.update(
+            "INSERT INTO quotation_member_splits(quotation_id, worker_id, split_bps, role_label) VALUES (?, ?, ?, ?)",
+            quote,
+            split.workerId(),
+            split.splitBps(),
+            roleLabel);
+      }
+    }
   }
 
   public List<QuoteView> getRequirementQuotes(UUID customer, UUID requirement) {
@@ -276,11 +562,18 @@ public class QuotationService {
             Boolean.class,
             requirement,
             customer))) throw new AuthFailure(404, "Requirement not found.");
-    return sql.query(
-        VIEW + "WHERE q.requirement_id=? ORDER BY q.created_at DESC", this::map, requirement);
+    return sql
+        .query(VIEW + "WHERE q.requirement_id=? ORDER BY q.created_at DESC", this::map, requirement)
+        .stream()
+        .map(this::attachSplits)
+        .toList();
   }
 
   public List<QuoteView> getMyQuotes(UUID worker) {
-    return sql.query(VIEW + "WHERE q.worker_id=? ORDER BY q.created_at DESC", this::map, worker);
+    return sql
+        .query(VIEW + "WHERE q.worker_id=? ORDER BY q.created_at DESC", this::map, worker)
+        .stream()
+        .map(this::attachSplits)
+        .toList();
   }
 }

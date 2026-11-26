@@ -220,7 +220,8 @@ public class RequirementService {
     String query =
         """
             SELECT r.id, r.title, r.description, c.name as trade, r.worker_count, r.starts_at, r.ends_at, r.city, r.district, r.state_code, r.status, r.created_at,
-                   (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills
+                   (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills,
+                   (SELECT COUNT(*) FROM quotations q WHERE q.requirement_id = r.id AND q.status IN ('SUBMITTED', 'ACCEPTED')) as quote_count
             FROM labour_requirements r
             JOIN labour_categories c ON r.category_id = c.id
             WHERE r.customer_id = ?
@@ -247,7 +248,8 @@ public class RequirementService {
                   rs.getString("district"),
                   rs.getString("state_code"),
                   rs.getString("status"),
-                  rs.getTimestamp("created_at").toInstant());
+                  rs.getTimestamp("created_at").toInstant(),
+                  rs.getInt("quote_count"));
             },
             customerId,
             limit,
@@ -312,7 +314,8 @@ public class RequirementService {
     String query =
         """
             SELECT r.id, r.title, r.description, c.name as trade, r.worker_count, r.starts_at, r.ends_at, r.city, r.district, r.state_code, r.status, r.created_at,
-                   (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills
+                   (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills,
+                   (SELECT COUNT(*) FROM quotations q WHERE q.requirement_id = r.id AND q.status IN ('SUBMITTED', 'ACCEPTED')) as quote_count
             FROM labour_requirements r
             JOIN labour_categories c ON r.category_id = c.id
             WHERE r.id = ?
@@ -339,12 +342,51 @@ public class RequirementService {
                 rs.getString("district"),
                 rs.getString("state_code"),
                 rs.getString("status"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getInt("quote_count"));
           },
           requirementId,
           callerId);
     } catch (org.springframework.dao.EmptyResultDataAccessException e) {
       throw new AuthFailure(404, "Requirement not found or access denied.");
     }
+  }
+
+  @Transactional
+  public void inviteWorker(UUID requirementId, UUID customerId, UUID workerId) {
+    var rows =
+        sql.queryForList(
+            "SELECT r.title, r.city, r.status, c.name AS trade FROM labour_requirements r "
+                + "JOIN labour_categories c ON r.category_id = c.id "
+                + "WHERE r.id = ? AND r.customer_id = ?",
+            requirementId,
+            customerId);
+    if (rows.isEmpty()) {
+      throw new AuthFailure(404, "Requirement not found.");
+    }
+    if (!"OPEN".equals(rows.get(0).get("status"))) {
+      throw new AuthFailure(409, "Only open requirements can invite workers.");
+    }
+    Boolean workerExists =
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM worker_profiles WHERE user_id = ?)",
+            Boolean.class,
+            workerId);
+    if (!Boolean.TRUE.equals(workerExists)) {
+      throw new AuthFailure(404, "Worker profile not found.");
+    }
+
+    String title = (String) rows.get(0).get("title");
+    String city = (String) rows.get(0).get("city");
+    notifications.sendNotification(
+        workerId,
+        "Direct Job Invitation",
+        "A customer invited you to quote for '"
+            + title
+            + "'"
+            + (city != null && !city.isBlank() ? " in " + city : "")
+            + ". Open Find Jobs to send your rate.",
+        "WORK_AVAILABLE",
+        requirementId);
   }
 }

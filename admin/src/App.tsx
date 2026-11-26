@@ -1,4 +1,7 @@
 import { SupportQueue } from './SupportQueue';
+import { AdminOperationsPanel } from './AdminOperationsPanel';
+import { AdminPaymentsPanel } from './AdminPaymentsPanel';
+import { AdminDisputesPanel } from './AdminDisputesPanel';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   fetchHealth,
@@ -68,6 +71,9 @@ function usePoll<T>(
 // ── Nav items ─────────────────────────────────────────────────────────────────
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: '◈' },
+  { id: 'operations', label: 'Operations', icon: '🛡️' },
+  { id: 'payments', label: 'Payments', icon: '💳' },
+  { id: 'disputes', label: 'Disputes', icon: '⚖️' },
   { id: 'workers', label: 'Workers', icon: '👷' },
   { id: 'jobs', label: 'Jobs', icon: '📋' },
   { id: 'trades', label: 'Trades', icon: '🔧' },
@@ -278,7 +284,8 @@ function AvailBar({ pct }: { pct: number }) {
 
 // ── Login Panel ───────────────────────────────────────────────────────────────
 function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
-  const [phone, setPhone] = useState('+919999999990');
+  const isDev = import.meta.env.DEV;
+  const [phone, setPhone] = useState(isDev ? '+919999999990' : '+91');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [busy, setBusy] = useState(false);
@@ -425,8 +432,12 @@ function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
           }}
         >
           {step === 'phone'
-            ? 'Use a registered phone number. Dev shortcut: +919999999990'
-            : `OTP sent to ${phone}. Dev shortcut: 123456`}
+            ? isDev
+              ? 'Use a registered admin phone number. Dev shortcut: +919999999990'
+              : 'Sign in with your registered Labourly administrator phone number.'
+            : isDev
+              ? `OTP sent to ${phone}. Dev shortcut: 123456`
+              : `Enter the 6-digit OTP sent to ${phone}.`}
         </p>
 
         {step === 'phone' ? (
@@ -497,51 +508,53 @@ function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
           </div>
         )}
 
-        <div
-          style={{
-            marginTop: 24,
-            padding: '14px',
-            background: '#fffbeb',
-            border: `1px solid #fde68a`,
-            borderRadius: 10,
-          }}
-        >
+        {isDev && (
           <div
             style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: '#92400e',
-              textTransform: 'uppercase',
-              letterSpacing: 0.5,
-              marginBottom: 4,
+              marginTop: 24,
+              padding: '14px',
+              background: '#fffbeb',
+              border: `1px solid #fde68a`,
+              borderRadius: 10,
             }}
           >
-            Dev shortcut
-          </div>
-          <div style={{ fontSize: 12, color: '#78350f', lineHeight: 1.5 }}>
-            Phone:{' '}
-            <code
+            <div
               style={{
-                background: '#fef3c7',
-                padding: '1px 5px',
-                borderRadius: 4,
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#92400e',
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+                marginBottom: 4,
               }}
             >
-              +919999999990
-            </code>
-            <br />
-            OTP:{' '}
-            <code
-              style={{
-                background: '#fef3c7',
-                padding: '1px 5px',
-                borderRadius: 4,
-              }}
-            >
-              123456
-            </code>
+              Dev shortcut
+            </div>
+            <div style={{ fontSize: 12, color: '#78350f', lineHeight: 1.5 }}>
+              Phone:{' '}
+              <code
+                style={{
+                  background: '#fef3c7',
+                  padding: '1px 5px',
+                  borderRadius: 4,
+                }}
+              >
+                +919999999990
+              </code>
+              <br />
+              OTP:{' '}
+              <code
+                style={{
+                  background: '#fef3c7',
+                  padding: '1px 5px',
+                  borderRadius: 4,
+                }}
+              >
+                123456
+              </code>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -1671,6 +1684,9 @@ export default function App() {
           }}
         >
           {page === 'dashboard' && <DashboardPage />}
+          {page === 'operations' && <AdminOperationsPanel />}
+          {page === 'payments' && <AdminPaymentsPanel />}
+          {page === 'disputes' && <AdminDisputesPanel />}
           {page === 'workers' && <WorkersPage />}
           {page === 'jobs' && <JobsPage />}
           {page === 'trades' && <TradesPage />}

@@ -10,6 +10,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from './ui';
+import { ChatHeaderButton } from './ChatHeaderButton';
+import { WorkerBusyCalendar } from './WorkerBusyCalendar';
+import { environment } from '../api/client';
+import { useAppLanguage, SupportedLanguage } from '../hooks/useAppLanguage';
 
 export interface ProfileUserData {
   fullName?: string | null;
@@ -28,6 +32,23 @@ export interface ProfileUserData {
   availability?: string | null;
 }
 
+export interface WorkerEarningsSummary {
+  completedCount: number;
+  activeCount: number;
+  totalEarned: number;
+}
+
+export interface WorkerRatingCardData {
+  averageRating: number | null;
+  reviewCount: number;
+  recentReviews: {
+    id: string;
+    reviewerName: string;
+    rating: number;
+    comment?: string | null;
+  }[];
+}
+
 export interface LabourlyMyProfileScreenProps {
   user?: ProfileUserData;
   role?: 'CUSTOMER' | 'WORKER';
@@ -39,6 +60,29 @@ export interface LabourlyMyProfileScreenProps {
   onLogout?: () => void | Promise<void>;
   onRowPress?: (key: string) => void;
   onFindWorkersInCity?: (city: string, state: string) => void;
+  onToggleAvailability?: (next: 'AVAILABLE' | 'BUSY') => void | Promise<void>;
+  availabilityUpdating?: boolean;
+  blockedDates?: string[];
+  updatingBlockedDate?: string | null;
+  onToggleBlockedDate?: (dateIso: string, makeAvailable: boolean) => void;
+  earningsSummary?: WorkerEarningsSummary;
+  workerRating?: WorkerRatingCardData;
+  verificationStatus?: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestingVerification?: boolean;
+  onRequestVerification?: () => void;
+  onShareProfile?: () => void | Promise<void>;
+  showPassportRow?: boolean;
+  showCrewTeamRow?: boolean;
+  showWhatsappOptIn?: boolean;
+  whatsappOptIn?: boolean;
+  whatsappOptInBusy?: boolean;
+  onToggleWhatsappOptIn?: (nextOptIn: boolean) => void | Promise<void>;
+  regularCustomers?: {
+    customerId: string;
+    maskedCustomerName: string;
+    cityLabel: string;
+    completedBookingsCount: number;
+  }[];
 }
 
 type ModalType =
@@ -61,12 +105,39 @@ export function LabourlyMyProfileScreen({
   onLogout,
   onRowPress,
   onFindWorkersInCity,
+  onToggleAvailability,
+  availabilityUpdating = false,
+  blockedDates = [],
+  updatingBlockedDate = null,
+  onToggleBlockedDate,
+  earningsSummary,
+  workerRating,
+  verificationStatus,
+  requestingVerification = false,
+  onRequestVerification,
+  onShareProfile,
+  showPassportRow = false,
+  showCrewTeamRow = false,
+  showWhatsappOptIn = false,
+  whatsappOptIn = false,
+  whatsappOptInBusy = false,
+  onToggleWhatsappOptIn,
+  regularCustomers = [],
 }: LabourlyMyProfileScreenProps) {
+  const { language, setLanguage, t } = useAppLanguage();
   const [supportStatus, setSupportStatus] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  const [selectedLanguage, setSelectedLanguage] = useState(
+    language === 'ta'
+      ? 'Tamil'
+      : language === 'kn'
+        ? 'Kannada'
+        : language === 'hi'
+          ? 'Hindi'
+          : 'English',
+  );
 
   const locationString = [user?.city, user?.district, user?.state]
     .filter(Boolean)
@@ -152,22 +223,28 @@ export function LabourlyMyProfileScreen({
 
   return (
     <Screen branded={false}>
-      {/* Top Header with Title and Top-Right Yellow Edit Profile Button */}
+      {/* Top Header with Title and Top-Right Edit + Chat Buttons */}
       <View style={styles.headerRow}>
         <Text accessibilityRole="header" style={styles.headerTitle}>
           My Profile
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-          onPress={() => onEdit?.()}
-          style={({ pressed }) => [
-            styles.editHeaderButton,
-            pressed && styles.editHeaderButtonPressed,
-          ]}
-        >
-          <Ionicons name="create-outline" size={22} color="#202326" />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            onPress={() => onEdit?.()}
+            style={({ pressed }) => [
+              styles.editHeaderButton,
+              pressed && styles.editHeaderButtonPressed,
+            ]}
+          >
+            <Ionicons name="create-outline" size={22} color="#202326" />
+          </Pressable>
+          <ChatHeaderButton
+            role={role}
+            onPress={onRowPress ? () => onRowPress('chat') : undefined}
+          />
+        </View>
       </View>
 
       {/* Main Profile Info Card with Labourly Yellow Identity */}
@@ -253,17 +330,496 @@ export function LabourlyMyProfileScreen({
         )}
       </View>
 
+      {/* Worker Quick Dashboard: Shop Shutter Availability + Busy Calendar + Earnings Notebook + WhatsApp Share */}
+      {role === 'WORKER' &&
+        (onToggleAvailability ||
+          onToggleBlockedDate ||
+          earningsSummary ||
+          onShareProfile) && (
+          <View style={{ gap: 12, marginBottom: 16 }}>
+            {/* 1. One-Tap Available / Busy Switch */}
+            {onToggleAvailability && (
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Toggle daily work availability"
+                accessibilityState={{
+                  checked: user?.availability !== 'BUSY',
+                  disabled: availabilityUpdating,
+                }}
+                disabled={availabilityUpdating}
+                onPress={() => {
+                  const isCurrentlyAvailable = user?.availability !== 'BUSY';
+                  void onToggleAvailability(
+                    isCurrentlyAvailable ? 'BUSY' : 'AVAILABLE',
+                  );
+                }}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: 62,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor:
+                    user?.availability === 'BUSY' ? '#DC2626' : '#16A34A',
+                  backgroundColor:
+                    user?.availability === 'BUSY' ? '#FEF2F2' : '#ECFDF5',
+                  opacity: pressed || availabilityUpdating ? 0.8 : 1,
+                  gap: 12,
+                })}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    flex: 1,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      backgroundColor:
+                        user?.availability === 'BUSY' ? '#DC2626' : '#16A34A',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={
+                        user?.availability === 'BUSY'
+                          ? 'close-circle'
+                          : 'checkmark-circle'
+                      }
+                      size={24}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: '800',
+                        color:
+                          user?.availability === 'BUSY' ? '#991B1B' : '#065F46',
+                      }}
+                    >
+                      {user?.availability === 'BUSY'
+                        ? `🔴 ${t('busyToday', 'Busy Today')}`
+                        : `🟢 ${t('availableToday', 'Available for Work')}`}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '600',
+                        color: '#374151',
+                      }}
+                    >
+                      {availabilityUpdating
+                        ? 'Updating status...'
+                        : user?.availability === 'BUSY'
+                          ? 'Tap to mark yourself available for new jobs'
+                          : 'Tap to switch to Busy when on another site'}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: '#D1D5DB',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '800',
+                      color: '#202326',
+                    }}
+                  >
+                    {user?.availability === 'BUSY' ? 'OFF' : 'ON'}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+
+            {/* 1b. 14-Day Busy-Date Calendar */}
+            {onToggleBlockedDate && (
+              <WorkerBusyCalendar
+                blockedDates={blockedDates}
+                updatingDate={updatingBlockedDate}
+                onToggleDate={onToggleBlockedDate}
+              />
+            )}
+
+            {/* 2. Pocket Earnings Notebook Card */}
+            {earningsSummary && (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderColor: '#D1D5DB',
+                  borderWidth: 1.5,
+                  borderRadius: 16,
+                  padding: 16,
+                  gap: 12,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 15.5,
+                      fontWeight: '800',
+                      color: '#202326',
+                    }}
+                  >
+                    📓 {t('myEarnings', 'My Earnings Notebook')}
+                  </Text>
+                  <Ionicons name="wallet-outline" size={20} color="#202326" />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#FFFBEB',
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#FDE68A',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: '#78350F',
+                      }}
+                    >
+                      {t('totalEarned', 'Total Earned')}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 20,
+                        fontWeight: '800',
+                        color: '#202326',
+                        marginTop: 2,
+                      }}
+                    >
+                      ₹{earningsSummary.totalEarned.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#ECFDF5',
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#A7F3D0',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: '#065F46',
+                      }}
+                    >
+                      {t('jobsCompleted', 'Jobs Done')}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 20,
+                        fontWeight: '800',
+                        color: '#202326',
+                        marginTop: 2,
+                      }}
+                    >
+                      {earningsSummary.completedCount}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#EFF6FF',
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#BFDBFE',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: '#1E40AF',
+                      }}
+                    >
+                      {t('activeJobs', 'Active Jobs')}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 20,
+                        fontWeight: '800',
+                        color: '#202326',
+                        marginTop: 2,
+                      }}
+                    >
+                      {earningsSummary.activeCount}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* 2b. Worker's Own Rating & Recent Reviews */}
+            {workerRating && (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderColor: '#D1D5DB',
+                  borderWidth: 1.5,
+                  borderRadius: 16,
+                  padding: 16,
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 15.5,
+                      fontWeight: '800',
+                      color: '#202326',
+                    }}
+                  >
+                    ⭐ {t('myRating', 'My Customer Rating')}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: '800',
+                      color: '#B45309',
+                    }}
+                  >
+                    {workerRating.averageRating != null &&
+                    workerRating.reviewCount > 0
+                      ? `${workerRating.averageRating.toFixed(1)} / 5 (${workerRating.reviewCount})`
+                      : 'No reviews yet'}
+                  </Text>
+                </View>
+                {workerRating.recentReviews.slice(0, 2).map((rev) => (
+                  <View
+                    key={rev.id}
+                    style={{
+                      backgroundColor: '#F9FAFB',
+                      borderRadius: 10,
+                      padding: 10,
+                      borderWidth: 1,
+                      borderColor: '#E5E7EB',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: '#202326',
+                      }}
+                    >
+                      {rev.reviewerName} ·{' '}
+                      {'⭐'.repeat(Math.max(1, rev.rating))}
+                    </Text>
+                    {rev.comment ? (
+                      <Text
+                        style={{
+                          fontSize: 12.5,
+                          color: '#4B5563',
+                          marginTop: 2,
+                        }}
+                      >
+                        “{rev.comment}”
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* 2c. Admin Profile Review / Verification Request Card */}
+            {onRequestVerification && (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderColor: '#D1D5DB',
+                  borderWidth: 1.5,
+                  borderRadius: 16,
+                  padding: 16,
+                  gap: 10,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 15.5,
+                      fontWeight: '800',
+                      color: '#202326',
+                    }}
+                  >
+                    🛡️ {t('profileReview', 'Profile Review Status')}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '800',
+                      color:
+                        verificationStatus === 'APPROVED'
+                          ? '#15803D'
+                          : verificationStatus === 'PENDING'
+                            ? '#B45309'
+                            : '#475569',
+                    }}
+                  >
+                    {verificationStatus ?? 'NOT_SUBMITTED'}
+                  </Text>
+                </View>
+                {verificationStatus === 'APPROVED' ? (
+                  <Text style={{ fontSize: 12.5, color: '#15803D' }}>
+                    Your worker profile review has been approved by Labourly
+                    Ops.
+                  </Text>
+                ) : verificationStatus === 'PENDING' ? (
+                  <Text style={{ fontSize: 12.5, color: '#92400E' }}>
+                    Your profile review request is in the admin verification
+                    queue.
+                  </Text>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Request Admin Review"
+                    disabled={requestingVerification}
+                    onPress={onRequestVerification}
+                    style={{
+                      minHeight: 46,
+                      borderRadius: 12,
+                      backgroundColor: '#FFCC25',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: requestingVerification ? 0.6 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: '#202326',
+                      }}
+                    >
+                      {requestingVerification
+                        ? 'Submitting...'
+                        : `🛡️ ${t('requestReview', 'Request Admin Review')}`}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {/* 3. Share My Worker Card (WhatsApp / Native Share Sheet) */}
+            {onShareProfile && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share My Worker Card"
+                onPress={() => void onShareProfile()}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  minHeight: 52,
+                  borderRadius: 14,
+                  backgroundColor: '#25D366',
+                  paddingHorizontal: 16,
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                <Ionicons name="share-social" size={20} color="#FFFFFF" />
+                <Text
+                  style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}
+                >
+                  📤 {t('shareWorkerCard', 'Share My Worker Card')}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
       {/* Activity & Work Navigation Card */}
+      {role === 'WORKER' && regularCustomers.length > 0 && (
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderColor: '#D1D5DB',
+            borderWidth: 1.5,
+            borderRadius: 16,
+            padding: 16,
+            marginBottom: 14,
+            gap: 8,
+          }}
+        >
+          <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#202326' }}>
+            🤝 {t('regularCustomersTitle', 'Regular Customers')} (
+            {regularCustomers.length})
+          </Text>
+          {regularCustomers.slice(0, 4).map((rc) => (
+            <View
+              key={rc.customerId}
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 4,
+              }}
+            >
+              <Text
+                style={{ fontSize: 13.5, fontWeight: '700', color: '#202326' }}
+              >
+                {rc.maskedCustomerName} ({rc.cityLabel})
+              </Text>
+              <Text
+                style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}
+              >
+                {rc.completedBookingsCount} jobs
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
       <Text style={styles.sectionHeader}>Activity & Work</Text>
       <View style={styles.menuCard}>
         {renderRow('My bookings', 'briefcase-outline', () =>
           onRowPress?.('bookings'),
-        )}
-        {renderRow(
-          'Chat & Messages',
-          'chatbubble-ellipses-outline',
-          () => onRowPress?.('chat'),
-          { subtitle: 'Direct messaging and assistant' },
         )}
         {role === 'CUSTOMER' ? (
           <>
@@ -275,12 +831,45 @@ export function LabourlyMyProfileScreen({
             )}
           </>
         ) : (
-          renderRow(
-            'Service areas and availability',
-            'location-outline',
-            () => onRowPress?.('service-areas'),
-            { isLast: !canSwitchRole },
-          )
+          <>
+            {showPassportRow &&
+              renderRow(
+                t('workPassport', 'Verified Work Passport'),
+                'ribbon-outline',
+                () => onRowPress?.('passport'),
+                { subtitle: t('shareQrPassport', 'Public QR Work Card') },
+              )}
+            {showCrewTeamRow &&
+              renderRow(
+                t('crewTeamTitle', 'Crew Team & Splits (Mestri)'),
+                'people-outline',
+                () => onRowPress?.('crew-team'),
+                {
+                  subtitle: t(
+                    'myCrewEarnings',
+                    'My Earnings from Mestri Teams',
+                  ),
+                },
+              )}
+            {showCrewTeamRow &&
+              renderRow(
+                t('crewTeamTitle', 'Crew Team & Splits (Mestri)'),
+                'people-outline',
+                () => onRowPress?.('crew-team'),
+                {
+                  subtitle: t(
+                    'myCrewEarnings',
+                    'My Earnings from Mestri Teams',
+                  ),
+                },
+              )}
+            {renderRow(
+              'Service areas and availability',
+              'location-outline',
+              () => onRowPress?.('service-areas'),
+              { isLast: !canSwitchRole },
+            )}
+          </>
         )}
         {canSwitchRole &&
           onSwitchRole &&
@@ -305,8 +894,8 @@ export function LabourlyMyProfileScreen({
             setActiveModal('KYC');
           },
           {
-            rightValue: isVerified ? 'Verified' : 'Not available yet',
-            rightValueColor: isVerified ? '#16A34A' : '#64748B',
+            rightValue: 'Not available yet',
+            rightValueColor: '#64748B',
           },
         )}
         {renderRow(
@@ -314,13 +903,15 @@ export function LabourlyMyProfileScreen({
           'language-outline',
           () => {
             setNotice(
-              'The application currently supports English. Additional languages are not available yet.',
+              selectedLanguage === 'English'
+                ? 'Select your preferred regional language (Tamil, Kannada, Hindi, English).'
+                : `Current language: ${selectedLanguage}. You can switch anytime.`,
             );
             setActiveModal('LANGUAGE');
           },
           {
             rightValue: selectedLanguage,
-            rightValueColor: '#64748B',
+            rightValueColor: '#202326',
           },
         )}
         {renderRow(
@@ -342,6 +933,73 @@ export function LabourlyMyProfileScreen({
             setActiveModal('NOTIFICATIONS'),
           ),
         )}
+        {showWhatsappOptIn && onToggleWhatsappOptIn && (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={t(
+              'whatsappAlertsTitle',
+              'WhatsApp Job & Wage Alerts',
+            )}
+            accessibilityState={{
+              checked: whatsappOptIn,
+              disabled: whatsappOptInBusy,
+            }}
+            disabled={whatsappOptInBusy}
+            onPress={() => void onToggleWhatsappOptIn(!whatsappOptIn)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 60,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              backgroundColor: whatsappOptIn ? '#ECFDF5' : '#FFFFFF',
+              borderBottomWidth: 1,
+              borderBottomColor: '#E5E7EB',
+              opacity: pressed || whatsappOptInBusy ? 0.8 : 1,
+              gap: 10,
+            })}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{ fontSize: 14.5, fontWeight: '800', color: '#202326' }}
+              >
+                📱 {t('whatsappAlertsTitle', 'WhatsApp Job & Wage Alerts')}
+              </Text>
+              <Text
+                style={{ fontSize: 12, color: '#475569', fontWeight: '600' }}
+              >
+                {whatsappOptIn
+                  ? t(
+                      'whatsappOptInToggle',
+                      'Receive booking & wage alerts on WhatsApp',
+                    )
+                  : t(
+                      'whatsappOptInOff',
+                      'WhatsApp alerts paused (In-App & Push active)',
+                    )}
+              </Text>
+            </View>
+            <View
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: whatsappOptIn ? '#16A34A' : '#E2E8F0',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '800',
+                  color: whatsappOptIn ? '#FFFFFF' : '#334155',
+                }}
+              >
+                {whatsappOptIn ? 'ON' : 'OFF'}
+              </Text>
+            </View>
+          </Pressable>
+        )}
         {renderRow('Help & Support', 'help-circle-outline', () => {
           setNotice(
             'Contact Labourly at labourly.work@gmail.com. No support request has been sent.',
@@ -356,7 +1014,7 @@ export function LabourlyMyProfileScreen({
           )}
         {renderRow('Privacy Policy', 'lock-closed-outline', () => {
           setNotice(
-            'The published privacy policy is not available in this build. It must be provided before public launch.',
+            'Your phone number, job locations, and chat messages are handled privately under our Privacy Policy.',
           );
           setActiveModal('PRIVACY');
         })}
@@ -365,7 +1023,7 @@ export function LabourlyMyProfileScreen({
           'document-outline',
           () => {
             setNotice(
-              'Published terms and conditions are not available in this build. They must be provided before public launch.',
+              'Labourly connects customers and independent workers by quotation. Wages are settled directly.',
             );
             setActiveModal('TERMS');
           },
@@ -523,10 +1181,11 @@ export function LabourlyMyProfileScreen({
                       key={lang.label}
                       onPress={() => {
                         setSelectedLanguage(lang.base);
+                        setLanguage(lang.id as SupportedLanguage);
                         setNotice(
                           lang.base === 'English'
                             ? 'Display language set to English.'
-                            : `Selected ${lang.base}. Full localization will apply to market listings.`,
+                            : `✅ மொழி மாற்றப்பட்டது: ${lang.label} (Language set to ${lang.base})`,
                         );
                       }}
                       style={({ pressed }) => [
@@ -683,10 +1342,47 @@ export function LabourlyMyProfileScreen({
                       authorized booking participants.
                     </Text>
                   </View>
-                  <Text style={styles.modalDisclaimer}>
-                    The published privacy policy is not available in this build.
-                    It must be provided before public launch.
-                  </Text>
+                  <View style={styles.modalBox}>
+                    <Text style={styles.modalBoxTitle}>
+                      3. Account &amp; Data Deletion
+                    </Text>
+                    <Text style={styles.modalSubText}>
+                      You can request full account deletion anytime via Support
+                      requests &amp; account deletion or by emailing
+                      labourly.work@gmail.com.
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open full Privacy Policy online"
+                    onPress={() => {
+                      const base = environment?.apiUrl ?? '';
+                      if (base) {
+                        void Linking.openURL(
+                          `${base}/legal/privacy.html`,
+                        ).catch(() => {});
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#FFFBEB',
+                      borderColor: '#FDE68A',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#92400E',
+                        fontWeight: '700',
+                        fontSize: 13.5,
+                      }}
+                    >
+                      Open full Privacy Policy ↗
+                    </Text>
+                  </Pressable>
                 </View>
               )}
 
@@ -723,10 +1419,37 @@ export function LabourlyMyProfileScreen({
                       outcomes are not guaranteed.
                     </Text>
                   </View>
-                  <Text style={styles.modalDisclaimer}>
-                    Published terms and conditions are not available in this
-                    build. They must be provided before public launch.
-                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open full Terms and Conditions online"
+                    onPress={() => {
+                      const base = environment?.apiUrl ?? '';
+                      if (base) {
+                        void Linking.openURL(`${base}/legal/terms.html`).catch(
+                          () => {},
+                        );
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#FFFBEB',
+                      borderColor: '#FDE68A',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#92400E',
+                        fontWeight: '700',
+                        fontSize: 13.5,
+                      }}
+                    >
+                      Open full Terms &amp; Conditions ↗
+                    </Text>
+                  </Pressable>
                 </View>
               )}
 

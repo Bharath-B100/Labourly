@@ -1,0 +1,18 @@
+-- Rollback guide for V28__crew_leads_and_team_splits.sql
+-- Prefer FEATURE_CREW_LEAD=false in production to disable runtime access without schema churn.
+-- Pre-traffic / empty-table manual rollback only (also restore V7 guard_booking/guard_booking_worker if needed):
+-- DROP TRIGGER IF EXISTS crew_ledger_splits_immutable ON crew_ledger_splits;
+-- DROP TABLE IF EXISTS crew_ledger_splits;
+-- ALTER TABLE booking_payment_contracts DROP COLUMN IF EXISTS team_id;
+-- ALTER TABLE booking_attendance_logs DROP CONSTRAINT IF EXISTS booking_attendance_unique_booking_date_worker;
+-- ALTER TABLE booking_attendance_logs DROP COLUMN IF EXISTS worker_id;
+-- ALTER TABLE booking_attendance_logs ADD CONSTRAINT booking_attendance_logs_booking_id_work_date_key UNIQUE (booking_id, work_date);
+-- ALTER TABLE booking_workers DROP COLUMN IF EXISTS planned_amount_paise, DROP COLUMN IF EXISTS split_bps;
+-- DROP TABLE IF EXISTS quotation_member_splits;
+-- ALTER TABLE quotations DROP COLUMN IF EXISTS team_id;
+-- ALTER TABLE team_memberships DROP COLUMN IF EXISTS responded_at, DROP COLUMN IF EXISTS invited_by, DROP COLUMN IF EXISTS default_split_bps, DROP COLUMN IF EXISTS role_label, DROP COLUMN IF EXISTS status;
+-- ALTER TABLE worker_teams DROP COLUMN IF EXISTS state_code, DROP COLUMN IF EXISTS district, DROP COLUMN IF EXISTS city, DROP COLUMN IF EXISTS primary_trade_id;
+-- DROP INDEX IF EXISTS booking_reschedule_resulting_idx;
+-- ALTER TABLE booking_reschedule_requests DROP COLUMN IF EXISTS resulting_booking_id;
+-- DELETE FROM user_roles WHERE role_code = 'CREW_LEAD';
+-- DELETE FROM roles WHERE code = 'CREW_LEAD';

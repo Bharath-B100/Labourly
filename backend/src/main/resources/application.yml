@@ -1,6 +1,10 @@
 spring:
   application:
     name: nammacrew
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 10MB
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -35,3 +39,51 @@ springdoc:
     enabled: ${OPENAPI_ENABLED:false}
 jwt:
   secret: ${JWT_SECRET:}
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+otp:
+  provider: ${OTP_PROVIDER:none}
+  msg91:
+    auth-key: ${MSG91_AUTH_KEY:}
+    template-id: ${MSG91_TEMPLATE_ID:}
+  fast2sms:
+    api-key: ${FAST2SMS_API_KEY:}
+  webhook:
+    url: ${OTP_WEBHOOK_URL:}
+    secret: ${OTP_WEBHOOK_SECRET:}
+push:
+  expo:
+    enabled: ${EXPO_PUSH_ENABLED:false}
+payments:
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    route-enabled: ${RAZORPAY_ROUTE_ENABLED:true}
+labourly:
+  launch:
+    pilot-state-code: ${LAUNCH_STATE_CODE:TN}
+    pilot-city: ${LAUNCH_CITY:Coimbatore}
+    enabled-trade-codes: ${LAUNCH_TRADE_CODES:ELECTRICIAN,CARPENTER}
+    restrict-discovery-to-pilot: ${FEATURE_LAUNCH_SCOPE_RESTRICTED:false}
+  features:
+    wage-guarantee-enabled: ${FEATURE_WAGE_GUARANTEE:false}
+    disputes-enabled: ${FEATURE_DISPUTES:false}
+    work-passport-enabled: ${FEATURE_WORK_PASSPORT:false}
+    my-crew-enabled: ${FEATURE_MY_CREW:false}
+    crew-lead-enabled: ${FEATURE_CREW_LEAD:false}
+    voice-ux-enabled: ${FEATURE_VOICE_UX:false}
+    whatsapp-notifications-enabled: ${FEATURE_WHATSAPP:false}
+    financial-partner-export-enabled: ${FEATURE_FINANCIAL_EXPORT:false}
+  whatsapp:
+    meta:
+      access-token: ${WHATSAPP_ACCESS_TOKEN:}
+      phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+      api-version: ${WHATSAPP_API_VERSION:v21.0}
+  voice:
+    stt:
+      google-api-key: ${GOOGLE_STT_API_KEY:}
+  passport:
+    public-base-url: ${PASSPORT_PUBLIC_BASE_URL:https://labourly.in}
+    export-signing-secret: ${FINANCIAL_EXPORT_SIGNING_SECRET:}
+    # TODO(LEGAL): Enable FEATURE_FINANCIAL_EXPORT only after DPDP Act consent & partner agreements.

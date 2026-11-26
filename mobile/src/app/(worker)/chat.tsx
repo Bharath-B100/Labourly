@@ -6,6 +6,11 @@ export default function WorkerChat() {
   return (
     <LabourlyLiveChat
       initialBookingId={bookingId}
+      onBack={() =>
+        router.canGoBack?.()
+          ? router.back()
+          : router.replace('/(worker)/opportunities')
+      }
       onGoToJobs={() => router.push('/(worker)/bookings')}
       onGoToWorkers={() => router.push('/(worker)/opportunities')}
     />

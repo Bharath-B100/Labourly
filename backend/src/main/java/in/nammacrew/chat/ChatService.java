@@ -20,6 +20,7 @@ public class ChatService {
   private final BookingQueryService bookingQuery;
   private final UserRepository users;
   private final JdbcTemplate sql;
+  private final ChatStreamService stream;
 
   public ChatService(
       ChatThreadRepository threads,
@@ -27,11 +28,23 @@ public class ChatService {
       BookingQueryService bookingQuery,
       UserRepository users,
       JdbcTemplate sql) {
+    this(threads, messages, bookingQuery, users, sql, new ChatStreamService());
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public ChatService(
+      ChatThreadRepository threads,
+      ChatMessageRepository messages,
+      BookingQueryService bookingQuery,
+      UserRepository users,
+      JdbcTemplate sql,
+      ChatStreamService stream) {
     this.threads = threads;
     this.messages = messages;
     this.bookingQuery = bookingQuery;
     this.users = users;
     this.sql = sql;
+    this.stream = stream;
   }
 
   private record WorkerTeamInfo(
@@ -308,7 +321,12 @@ public class ChatService {
     msg.setClientMessageId(clientMessageId);
     msg = messages.save(msg);
 
-    return new ChatDTOs.MessageView(
-        msg.getId(), senderId, senderName, msg.getBody(), msg.getSentAt(), true);
+    var view =
+        new ChatDTOs.MessageView(
+            msg.getId(), senderId, senderName, msg.getBody(), msg.getSentAt(), true);
+    UUID recipientId =
+        thread.getCustomerId().equals(senderId) ? thread.getWorkerId() : thread.getCustomerId();
+    stream.publishMessage(recipientId, threadId, view);
+    return view;
   }
 }

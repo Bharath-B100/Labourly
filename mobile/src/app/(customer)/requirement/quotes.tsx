@@ -1,16 +1,27 @@
 import { GlassBackdrop } from '../../../components/theme';
 import { Action } from '../../../components/ui';
+import { FriendlyErrorBanner } from '../../../components/FriendlyErrorBanner';
+import { ChatHeaderButton } from '../../../components/ChatHeaderButton';
 import { useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router';
 import {
   getRequirementQuotes,
   acceptQuote,
   rejectQuote,
   QuoteView,
 } from '../../../api/quotations';
+import { formatPaiseInr, getQuotePaymentPreview } from '../../../api/payments';
+import { useAppConfig } from '../../../hooks/useAppConfig';
 
 const PRICING_LABEL: Record<string, string> = {
   FIXED_TOTAL: 'Fixed total',
@@ -18,24 +29,37 @@ const PRICING_LABEL: Record<string, string> = {
   PER_WORKER_PER_DAY: 'Per worker/day',
 };
 
-const STATUS_COLOR: Record<string, string> = {
-  SUBMITTED: '#202326',
-  ACCEPTED: '#202326',
-  REJECTED: '#202326',
-  WITHDRAWN: '#202326',
+const STATUS_STYLE: Record<
+  string,
+  { color: string; bg: string; icon: string }
+> = {
+  SUBMITTED: { color: '#B45309', bg: '#FEF3C7', icon: '⏳' },
+  ACCEPTED: { color: '#15803D', bg: '#DCFCE7', icon: '✅' },
+  REJECTED: { color: '#B91C1C', bg: '#FEE2E2', icon: '❌' },
+  WITHDRAWN: { color: '#475569', bg: '#F1F5F9', icon: '↩️' },
 };
 
 function QuoteCard({
   quote,
+  isBestPrice,
   onAccept,
   onReject,
+  onOpenChat,
 }: {
   quote: QuoteView;
+  isBestPrice: boolean;
   onAccept: (id: string) => void;
   onReject: (id: string) => void;
+  onOpenChat: (bookingId?: string | null) => void;
 }) {
-  const color = STATUS_COLOR[quote.status] ?? '#202326';
+  const style = STATUS_STYLE[quote.status] ?? {
+    color: '#202326',
+    bg: '#F3F4F6',
+    icon: '•',
+  };
   const isSubmitted = quote.status === 'SUBMITTED';
+  const isAccepted = quote.status === 'ACCEPTED';
+  const hasVoiceNote = Boolean(quote.workerNote?.includes('🎙️'));
   const starts = new Date(quote.startsAt).toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
@@ -43,35 +67,144 @@ function QuoteCard({
   });
 
   return (
-    <View className="bg-surface rounded-2xl border border-outline p-4 mb-3 shadow-sm">
+    <View
+      className="bg-surface rounded-2xl border border-outline p-4 mb-4 shadow-sm"
+      style={{
+        borderWidth: 1.5,
+        borderColor: isAccepted
+          ? '#16A34A'
+          : isBestPrice
+            ? '#F59E0B'
+            : '#D1D5DB',
+      }}
+    >
       {/* Header */}
       <View className="flex-row items-start justify-between mb-3">
-        <View className="flex-1">
-          <Text className="text-ink font-semibold text-base">
-            {quote.workerName}
-          </Text>
+        <View className="flex-1 mr-2">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Text
+              className="text-ink font-semibold text-base"
+              style={{ fontSize: 17, fontWeight: '800', color: '#202326' }}
+            >
+              {quote.workerName}
+            </Text>
+            {quote.teamId && (
+              <View
+                style={{
+                  backgroundColor: '#EFF6FF',
+                  borderColor: '#3B82F6',
+                  borderWidth: 1,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 10,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}
+                >
+                  👷 {quote.teamName || 'Crew Team'} (
+                  {quote.memberSplits?.length ?? 2} workers)
+                </Text>
+              </View>
+            )}
+            {isBestPrice && (
+              <View
+                style={{
+                  backgroundColor: '#FFCC25',
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 10,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 11, fontWeight: '800', color: '#202326' }}
+                >
+                  ⭐ Best Price
+                </Text>
+              </View>
+            )}
+          </View>
           <Text className="text-muted text-xs mt-0.5">
             Submitted {new Date(quote.createdAt).toLocaleDateString('en-IN')}
           </Text>
         </View>
         <View
-          style={{ backgroundColor: color + '20', borderColor: color }}
-          className="px-2.5 py-0.5 rounded-full border"
+          style={{
+            backgroundColor: style.bg,
+            borderColor: style.color,
+            borderWidth: 1.5,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+          }}
+          className="px-2.5 py-1 rounded-full"
         >
-          <Text style={{ color }} className="text-xs font-bold">
+          <Text className="text-xs">{style.icon}</Text>
+          <Text
+            style={{ color: style.color, fontWeight: '800' }}
+            className="text-xs"
+          >
             {quote.status}
           </Text>
         </View>
       </View>
 
+      {quote.teamId && quote.memberSplits && quote.memberSplits.length > 0 && (
+        <View
+          style={{
+            backgroundColor: '#EFF6FF',
+            borderColor: '#BFDBFE',
+            borderWidth: 1,
+            borderRadius: 12,
+            padding: 10,
+            marginBottom: 10,
+            gap: 4,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E40AF' }}>
+            Transparent Crew Split ({quote.memberSplits.length} members)
+          </Text>
+          {quote.memberSplits.map((ms) => (
+            <View
+              key={ms.workerId}
+              style={{ flexDirection: 'row', justifyContent: 'space-between' }}
+            >
+              <Text
+                style={{ fontSize: 12.5, color: '#1E293B', fontWeight: '600' }}
+              >
+                {ms.workerName} ({ms.roleLabel})
+              </Text>
+              <Text
+                style={{ fontSize: 12.5, color: '#1D4ED8', fontWeight: '800' }}
+              >
+                {(ms.splitBps / 100).toFixed(0)}%
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
       {/* Amount */}
       <View className="bg-tinted rounded-xl p-3 mb-3 flex-row items-center">
-        <Ionicons name="cash-outline" size={20} color="#202326" />
-        <View className="ml-2">
-          <Text className="text-accent font-bold text-lg">
+        <Ionicons name="cash" size={22} color="#16A34A" />
+        <View className="ml-2.5">
+          <Text
+            className="text-accent font-bold text-lg"
+            style={{ fontSize: 20, fontWeight: '800', color: '#202326' }}
+          >
             ₹{Number(quote.amount).toLocaleString('en-IN')}
           </Text>
-          <Text className="text-accent text-xs">
+          <Text
+            className="text-accent text-xs"
+            style={{ fontSize: 13, fontWeight: '600', color: '#374151' }}
+          >
             {PRICING_LABEL[quote.pricingBasis] ?? quote.pricingBasis}
           </Text>
         </View>
@@ -80,22 +213,49 @@ function QuoteCard({
       {/* Schedule */}
       <View className="flex-row gap-4 mb-3">
         <View className="flex-row items-center">
-          <Ionicons name="calendar-outline" size={14} color="#202326" />
-          <Text className="text-muted text-sm ml-1">From {starts}</Text>
+          <Ionicons name="calendar" size={15} color="#202326" />
+          <Text
+            className="text-muted text-sm ml-1.5"
+            style={{ fontSize: 14, fontWeight: '600', color: '#202326' }}
+          >
+            From {starts}
+          </Text>
         </View>
         <View className="flex-row items-center">
-          <Ionicons name="time-outline" size={14} color="#202326" />
-          <Text className="text-muted text-sm ml-1">{quote.durationDays}d</Text>
+          <Ionicons name="time" size={15} color="#202326" />
+          <Text
+            className="text-muted text-sm ml-1.5"
+            style={{ fontSize: 14, fontWeight: '600', color: '#202326' }}
+          >
+            {quote.durationDays}d
+          </Text>
         </View>
       </View>
 
-      {/* Worker note */}
+      {/* Worker note / Voice note highlight */}
       {quote.workerNote ? (
-        <View className="bg-surface rounded-lg p-2 mb-3 border border-outline">
-          <Text className="text-muted text-xs font-semibold mb-0.5">
-            Worker note
+        <View
+          className="rounded-xl p-3 mb-3 border"
+          style={{
+            backgroundColor: hasVoiceNote ? '#ECFDF5' : '#F8FAFC',
+            borderColor: hasVoiceNote ? '#10B981' : '#E2E8F0',
+          }}
+        >
+          <Text
+            className="text-xs font-semibold mb-1"
+            style={{
+              color: hasVoiceNote ? '#065F46' : '#475569',
+              fontWeight: '800',
+            }}
+          >
+            {hasVoiceNote ? '🎙️ Worker Voice Note & Message' : 'Worker note'}
           </Text>
-          <Text className="text-ink text-sm">{quote.workerNote}</Text>
+          <Text
+            className="text-ink text-sm"
+            style={{ fontSize: 14, color: '#202326', lineHeight: 20 }}
+          >
+            {quote.workerNote}
+          </Text>
         </View>
       ) : null}
 
@@ -118,11 +278,36 @@ function QuoteCard({
           </View>
         </View>
       )}
+
+      {isAccepted && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Chat with ${quote.workerName}`}
+          onPress={() => onOpenChat(quote.bookingId)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            minHeight: 50,
+            borderRadius: 12,
+            backgroundColor: '#16A34A',
+            marginTop: 4,
+          }}
+        >
+          <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>
+            Chat & Call {quote.workerName}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 export default function RequirementQuotesScreen() {
+  const router = useRouter();
+  const { features } = useAppConfig();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [quotes, setQuotes] = useState<QuoteView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -158,7 +343,53 @@ export default function RequirementQuotesScreen() {
     }, [fetchQuotes]),
   );
 
-  const handleAccept = (quoteId: string) => {
+  const handleAccept = async (quoteId: string) => {
+    if (features.wageGuaranteeEnabled) {
+      try {
+        setActing(true);
+        const preview = await getQuotePaymentPreview(quoteId);
+        const feePct = (preview.platformFeeBps / 100).toFixed(
+          preview.platformFeeBps % 100 === 0 ? 0 : 1,
+        );
+        const title = 'Review Wage Guarantee & Hire';
+        const message =
+          `Total Wage: ${formatPaiseInr(preview.grossAmountPaise)}\n` +
+          `Service Fee (${feePct}%${preview.isRepeatPair ? ' Repeat Discount' : ''}): ${formatPaiseInr(preview.platformFeePaise)}\n` +
+          `Worker Receives: ${formatPaiseInr(preview.netWorkerPaise)}\n\n` +
+          `${preview.cancellationPolicySummary}\n\n` +
+          `Proceed to UPI Wage Guarantee checkout?`;
+        Alert.alert(title, message, [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Hire & Pay via UPI',
+            onPress: async () => {
+              if (mutationPending.current) return;
+              mutationPending.current = true;
+              try {
+                setActing(true);
+                const bookingId = await acceptQuote(quoteId);
+                router.push(`/(customer)/booking/${bookingId}`);
+              } catch (e: any) {
+                Alert.alert('Error', e.message ?? 'Failed to accept quote');
+              } finally {
+                mutationPending.current = false;
+                setActing(false);
+              }
+            },
+          },
+        ]);
+        return;
+      } catch (e: any) {
+        Alert.alert(
+          'Fee Preview Unavailable',
+          e.message ?? 'Please try again.',
+        );
+        return;
+      } finally {
+        setActing(false);
+      }
+    }
+
     Alert.alert('Accept Quote', 'Hire this worker and create a booking?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -206,28 +437,51 @@ export default function RequirementQuotesScreen() {
     ]);
   };
 
+  const handleOpenChat = (bookingId?: string | null) => {
+    if (bookingId) {
+      router.push({
+        pathname: '/(customer)/chat',
+        params: { bookingId },
+      });
+    } else {
+      router.push('/(customer)/chat');
+    }
+  };
+
+  const submittedQuotes = quotes.filter((q) => q.status === 'SUBMITTED');
+  const lowestAmount =
+    submittedQuotes.length >= 2
+      ? Math.min(...submittedQuotes.map((q) => Number(q.amount) || Infinity))
+      : null;
+
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       <GlassBackdrop />
-      <View className="px-4 pt-4 pb-2 bg-surface border-b border-outline shadow-sm z-10">
-        <Text className="text-xl font-bold text-ink">Quotes Received</Text>
-        <Text className="text-muted text-sm mt-0.5">
-          Review and hire from submitted quotes
-        </Text>
+      <View
+        className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text className="text-xl font-bold text-ink">Quotes Received</Text>
+          <Text className="text-muted text-sm mt-0.5">
+            Review and hire from submitted quotes
+          </Text>
+        </View>
+        <ChatHeaderButton role="CUSTOMER" />
       </View>
 
       <ScrollView className="flex-1 p-4">
         {error ? (
-          <View className="items-center mt-8">
-            <Text className="text-ink text-center mb-4">{error}</Text>
-            <Action
-              label="Retry"
-              variant="secondary"
-              onPress={() => {
-                void fetchQuotes({ current: true });
-              }}
-            />
-          </View>
+          <FriendlyErrorBanner
+            error={error}
+            onRetry={() => {
+              void fetchQuotes({ current: true });
+            }}
+          />
         ) : loading || acting ? (
           <ActivityIndicator className="mt-8" size="large" color="#202326" />
         ) : quotes.length === 0 ? (
@@ -245,8 +499,14 @@ export default function RequirementQuotesScreen() {
             <QuoteCard
               key={q.id}
               quote={q}
+              isBestPrice={
+                q.status === 'SUBMITTED' &&
+                lowestAmount !== null &&
+                Number(q.amount) === lowestAmount
+              }
               onAccept={handleAccept}
               onReject={handleReject}
+              onOpenChat={handleOpenChat}
             />
           ))
         )}

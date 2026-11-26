@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { getMyBookings, BookingView } from '../../api/quotations';
+import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 
 const STATUS_COLOR: Record<string, string> = {
   PENDING: '#FFCC25',
@@ -191,6 +192,7 @@ export default function BookingsScreen() {
       <PageHeading
         title="My projects"
         subtitle="Bookings, schedules and your crew"
+        right={<ChatHeaderButton role="CUSTOMER" />}
       />
       <View
         style={{

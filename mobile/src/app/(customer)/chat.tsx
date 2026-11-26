@@ -9,6 +9,11 @@ export default function ChatScreen() {
   return (
     <LabourlyLiveChat
       initialBookingId={bookingId}
+      onBack={() =>
+        router.canGoBack?.()
+          ? router.back()
+          : router.replace('/(customer)/home')
+      }
       onGoToJobs={() => router.push('/(customer)/requirements')}
       onGoToWorkers={() => router.push('/(customer)/discover')}
     />

@@ -2,6 +2,19 @@ import { apiJson } from './client';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+export interface MemberSplitInput {
+  workerId: string;
+  splitBps: number;
+  roleLabel?: string;
+}
+
+export interface QuoteMemberSplitView {
+  workerId: string;
+  workerName: string;
+  splitBps: number;
+  roleLabel: string;
+}
+
 export interface QuoteView {
   id: string;
   requirementId: string;
@@ -18,6 +31,9 @@ export interface QuoteView {
   createdAt: string;
   bookingId?: string | null;
   bookingStatus?: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  memberSplits?: QuoteMemberSplitView[];
 }
 
 export interface BookingView {
@@ -36,6 +52,18 @@ export interface BookingView {
   cancelledByName?: string | null;
   cancelledByRole?: 'CUSTOMER' | 'WORKER' | null;
   cancelledAt?: string | null;
+  customerId?: string | null;
+  city?: string | null;
+  district?: string | null;
+  state?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  customerName?: string | null;
+  workerPhone?: string | null;
+  customerPhone?: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  crewMemberCount?: number | null;
 }
 
 export interface SubmitQuotePayload {
@@ -44,6 +72,8 @@ export interface SubmitQuotePayload {
   startsAt: string; // ISO-8601
   durationDays: number;
   workerNote?: string;
+  teamId?: string;
+  memberSplits?: MemberSplitInput[];
 }
 
 // ── Quotation endpoints ───────────────────────────────────────────────────────

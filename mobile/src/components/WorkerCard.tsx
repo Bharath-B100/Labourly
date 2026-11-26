@@ -34,6 +34,30 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
         )}
         <View style={styles.details}>
           <Text style={styles.name}>{worker.name}</Text>
+          {worker.passportTier && worker.passportTier !== 'STARTER' && (
+            <View style={styles.passportBadge}>
+              <Text style={styles.passportBadgeText}>
+                {worker.passportTier === 'GOLD'
+                  ? '🥇'
+                  : worker.passportTier === 'SILVER'
+                    ? '🥈'
+                    : '🥉'}{' '}
+                {worker.passportTier} Passport
+                {typeof worker.verifiedDays === 'number' &&
+                worker.verifiedDays > 0
+                  ? ` · ${worker.verifiedDays} verified days`
+                  : ''}
+              </Text>
+            </View>
+          )}
+          {worker.averageRating != null && (worker.reviewCount ?? 0) > 0 && (
+            <View style={styles.ratingBadge}>
+              <Text style={styles.ratingText}>
+                ⭐ {worker.averageRating.toFixed(1)} ({worker.reviewCount}{' '}
+                {worker.reviewCount === 1 ? 'review' : 'reviews'})
+              </Text>
+            </View>
+          )}
           <Text style={styles.text}>
             {worker.trade} · {worker.experienceYears} years experience
           </Text>
@@ -95,5 +119,33 @@ const styles = StyleSheet.create({
     backgroundColor: palette.yellow,
     borderRadius: 6,
     paddingHorizontal: 6,
+  },
+  ratingBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  ratingText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  passportBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#ECFDF5',
+    borderColor: '#10B981',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  passportBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#065F46',
   },
 });

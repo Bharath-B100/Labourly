@@ -17,3 +17,4 @@ mobile/ios/
 mobile/modules/**/android/build/
 mobile/modules/**/android/.cxx/
 mobile/modules/**/android/.gradle/
+backend/uploads/

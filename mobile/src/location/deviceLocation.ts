@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import { currentSearchLocation } from './currentSearchLocation';
 import indiaCitiesData from './india-cities.json';
 import canonicalData from './canonical-locations.json';
@@ -130,26 +131,59 @@ export function findNearestIndianCityWithDistrict(
   };
 }
 
-/**
- * Reads OS-provided coordinates after permission. This does not establish
- * administrative boundaries; profile location remains explicit manual input.
- */
+/** Resolve address fields from the OS geocoder, never from nearest-city guesses. */
 export async function detectDeviceLocation(): Promise<DeviceLocationResult> {
   try {
     const { latitude, longitude } = await currentSearchLocation();
-    // Catalogue points are not administrative boundary polygons. Never infer
-    // a user's district/state from proximity, including when geocoding fails.
-    return {
+    const fallback = {
       granted: true,
       latitude,
       longitude,
       error:
-        'GPS coordinates detected. State and district have not been geographically verified. Please enter your state, district and city manually.',
+        'GPS found your position, but the address could not be resolved. Retry or enter the missing state, district and city fields manually.',
     };
-  } catch (err: any) {
+    try {
+      const [address] = await Location.reverseGeocodeAsync({
+        latitude,
+        longitude,
+      });
+      if (!address || address.isoCountryCode?.toUpperCase() !== 'IN')
+        return fallback;
+      const region = address.region?.trim() || '';
+      const state = canonicalData.states.find(
+        (s) =>
+          s.name.toLowerCase() === region.toLowerCase() ||
+          s.applicationStateCode.toLowerCase() === region.toLowerCase(),
+      );
+      const city = address.city?.trim() || undefined;
+      // subregion is the administrative subdivision; district can be a neighbourhood.
+      const district = address.subregion?.trim() || undefined;
+      const postalCode = /^\d{6}$/.test(address.postalCode || '')
+        ? address.postalCode!
+        : undefined;
+      return {
+        granted: true,
+        latitude,
+        longitude,
+        city,
+        district,
+        postalCode,
+        stateCode: state?.applicationStateCode,
+        stateName: state?.name,
+        exactVillageOrLocality: address.district || undefined,
+        error:
+          state && city && district && postalCode ? undefined : fallback.error,
+      };
+    } catch {
+      return fallback;
+    }
+  } catch (err: unknown) {
     return {
       granted: false,
-      error: err?.message || 'Could not determine device location.',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Could not determine device location.',
     };
   }
 }

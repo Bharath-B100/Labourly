@@ -25,20 +25,23 @@ public class BookingController {
     if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"))) {
       return queries.getCustomerBookings(UUID.fromString(auth.getName()));
     } else if (auth.getAuthorities().stream()
-        .anyMatch(a -> a.getAuthority().equals("ROLE_WORKER"))) {
+        .anyMatch(
+            a ->
+                a.getAuthority().equals("ROLE_WORKER")
+                    || a.getAuthority().equals("ROLE_CREW_LEAD"))) {
       return queries.getWorkerBookings(UUID.fromString(auth.getName()));
     }
     throw new IllegalArgumentException("Unknown role");
   }
 
   @GetMapping("/bookings/{id}")
-  @PreAuthorize("hasAnyRole('CUSTOMER', 'WORKER')")
+  @PreAuthorize("hasAnyRole('CUSTOMER', 'WORKER', 'CREW_LEAD')")
   public BookingView getBookingDetails(Authentication auth, @PathVariable UUID id) {
     return queries.getBookingDetails(UUID.fromString(auth.getName()), id);
   }
 
   @PostMapping("/bookings/{id}/cancel")
-  @PreAuthorize("hasAnyRole('CUSTOMER', 'WORKER')")
+  @PreAuthorize("hasAnyRole('CUSTOMER', 'WORKER', 'CREW_LEAD')")
   @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
   public void cancelBooking(
       Authentication auth,

@@ -70,7 +70,7 @@ export function Action({
   };
   const blocked = disabled || loading;
   const background = variant === 'primary' ? '#FFCC25' : '#FFFFFF';
-  const foreground = '#202326';
+  const foreground = variant === 'danger' ? '#B91C1C' : '#202326';
   const showArrow = withArrow ?? false;
   return (
     <Animated.View style={[{ transform: [{ scale }] }, { width: '100%' }]}>
@@ -96,7 +96,12 @@ export function Action({
           gap: 10,
           backgroundColor: background,
           borderWidth: variant === 'quiet' ? 0 : 1,
-          borderColor: variant === 'primary' ? '#FFCC25' : '#E5E7EB',
+          borderColor:
+            variant === 'danger'
+              ? '#B91C1C'
+              : variant === 'primary'
+                ? '#FFCC25'
+                : '#E5E7EB',
           opacity: blocked ? 0.55 : 1,
         }}
       >

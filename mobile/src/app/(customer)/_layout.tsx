@@ -13,12 +13,14 @@ import {
   DraftNavigationGuard,
   type DraftExitGuard,
 } from '../../navigation/DraftNavigationGuard';
+import { useAppLanguage } from '../../hooks/useAppLanguage';
 
 export default function CustomerLayout() {
   const guard: DraftExitGuard = useContext(DraftNavigationGuard);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
+  const { t } = useAppLanguage();
   return (
     <DraftNavigationGuard.Provider value={guard}>
       <Tabs
@@ -51,7 +53,7 @@ export default function CustomerLayout() {
           tabBarButton: (props) => <GlassTabButton {...props} />,
           tabBarActiveBackgroundColor: '#FFCC25',
           tabBarInactiveBackgroundColor: '#FFFFFF',
-          tabBarBackground: () => <GlassTabBackground count={5} />,
+          tabBarBackground: () => <GlassTabBackground count={4} />,
           tabBarItemStyle: {
             borderRadius: 0,
             marginHorizontal: 0,
@@ -77,7 +79,9 @@ export default function CustomerLayout() {
           options={{
             title: 'Home',
             tabBarAccessibilityLabel: 'Home',
-            tabBarLabel: () => <CustomerTabLabel label="Home" />,
+            tabBarLabel: () => (
+              <CustomerTabLabel label={t('tabHome', 'Home')} />
+            ),
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="home-outline" color={color} focused={focused} />
             ),
@@ -88,7 +92,9 @@ export default function CustomerLayout() {
           options={{
             title: 'Workers',
             tabBarAccessibilityLabel: 'Workers',
-            tabBarLabel: () => <CustomerTabLabel label="Workers" />,
+            tabBarLabel: () => (
+              <CustomerTabLabel label={t('tabWorkers', 'Workers')} />
+            ),
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="search" color={color} focused={focused} />
             ),
@@ -99,7 +105,9 @@ export default function CustomerLayout() {
           options={{
             title: 'My Requirements',
             tabBarAccessibilityLabel: 'My Requirements',
-            tabBarLabel: () => <CustomerTabLabel label="Jobs" />,
+            tabBarLabel: () => (
+              <CustomerTabLabel label={t('tabJobs', 'Jobs')} />
+            ),
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="list" color={color} focused={focused} />
             ),
@@ -108,16 +116,8 @@ export default function CustomerLayout() {
         <Tabs.Screen
           name="chat"
           options={{
+            href: null,
             title: 'Chat',
-            tabBarLabel: () => <CustomerTabLabel label="Chat" />,
-            tabBarAccessibilityLabel: 'Chat',
-            tabBarIcon: ({ color, focused }) => (
-              <TabIcon
-                name="chatbubble-outline"
-                color={color}
-                focused={focused}
-              />
-            ),
           }}
         />
         <Tabs.Screen
@@ -133,7 +133,9 @@ export default function CustomerLayout() {
           options={{
             title: 'Profile',
             tabBarAccessibilityLabel: 'Profile',
-            tabBarLabel: () => <CustomerTabLabel label="Profile" />,
+            tabBarLabel: () => (
+              <CustomerTabLabel label={t('tabProfile', 'Profile')} />
+            ),
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="person-outline" color={color} focused={focused} />
             ),
@@ -233,6 +235,29 @@ export default function CustomerLayout() {
         />
         <Tabs.Screen name="wallet" options={{ href: null }} />
         <Tabs.Screen name="saved-workers" options={{ href: null }} />
+        <Tabs.Screen
+          name="dispute/[bookingId]"
+          options={{
+            href: null,
+            headerShown: true,
+            title: 'Dispute & Rework',
+            headerLeft: () => (
+              <Pressable
+                onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                style={{
+                  marginLeft: 8,
+                  padding: 12,
+                  minWidth: 48,
+                  minHeight: 48,
+                }}
+              >
+                <Ionicons name="arrow-back" size={24} color="#202326" />
+              </Pressable>
+            ),
+          }}
+        />
       </Tabs>
     </DraftNavigationGuard.Provider>
   );
