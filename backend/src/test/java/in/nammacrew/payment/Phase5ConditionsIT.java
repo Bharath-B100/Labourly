@@ -172,8 +172,8 @@ class Phase5ConditionsIT {
         leadId, team.id(), new InviteMemberRequest("+919600000003", null, "HELPER", null));
     teams.inviteMember(
         leadId, team.id(), new InviteMemberRequest("+919600000004", null, "HELPER", null));
-    teams.respondToInvite(helper1Id, team.id(), "ACCEPTED");
-    teams.respondToInvite(helper2Id, team.id(), "ACCEPTED");
+    teams.respondToInvite(helper1Id, team.id(), "ACCEPT");
+    teams.respondToInvite(helper2Id, team.id(), "ACCEPT");
     return team.id();
   }
 
