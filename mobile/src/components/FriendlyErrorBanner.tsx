@@ -2,20 +2,10 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Action } from './ui';
 import { useAppLanguage } from '../hooks/useAppLanguage';
-
-function isConnectivityError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return (
-    lower.includes('network') ||
-    lower.includes('offline') ||
-    lower.includes('fetch') ||
-    lower.includes('timeout') ||
-    lower.includes('timed out') ||
-    lower.includes('connect') ||
-    lower.includes('502') ||
-    lower.includes('503')
-  );
-}
+import {
+  formatNetworkError,
+  isConnectivityFailure,
+} from '../utils/networkError';
 
 export function FriendlyErrorBanner({
   error,
@@ -27,7 +17,8 @@ export function FriendlyErrorBanner({
   retryLabel?: string;
 }) {
   const { t } = useAppLanguage();
-  const isNetwork = isConnectivityError(error);
+  const isNetwork = isConnectivityFailure(error);
+  const formattedError = formatNetworkError(error);
 
   return (
     <View
@@ -84,7 +75,7 @@ export function FriendlyErrorBanner({
           fontWeight: '600',
         }}
       >
-        {error}
+        {formattedError}
       </Text>
       {onRetry && (
         <View style={{ width: '100%', marginTop: 4 }}>
@@ -92,5 +83,51 @@ export function FriendlyErrorBanner({
         </View>
       )}
     </View>
+  );
+}
+
+/** Shows a non-blocking hint during Render free-tier cold-start requests. */
+export function RequestProgressHint({
+  visible,
+  message = 'Connecting to Labourly server… First startup can take up to 45 seconds.',
+}: {
+  visible: boolean;
+  message?: string;
+}) {
+  if (!visible) return null;
+  return (
+    <Text
+      accessibilityLiveRegion="polite"
+      style={{ color: '#4B5563', fontSize: 13.5, lineHeight: 20 }}
+    >
+      {message}
+    </Text>
+  );
+}
+
+/** Displays connectivity/cold-start errors with Retry, or validation alerts inline. */
+export function AuthErrorFeedback({
+  error,
+  prefix,
+  onRetry,
+}: {
+  error: unknown;
+  prefix?: string;
+  onRetry: () => void;
+}) {
+  const formatted = formatNetworkError(error);
+  if (isConnectivityFailure(error)) {
+    return (
+      <FriendlyErrorBanner
+        error={formatted}
+        retryLabel="Try again"
+        onRetry={onRetry}
+      />
+    );
+  }
+  return (
+    <Text accessibilityRole="alert" style={{ color: '#1F2937' }}>
+      {prefix ? `${prefix} ${formatted}` : formatted}
+    </Text>
   );
 }

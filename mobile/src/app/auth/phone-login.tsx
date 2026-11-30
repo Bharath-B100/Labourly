@@ -3,6 +3,10 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Action, Input, Screen } from '../../components/ui';
+import {
+  AuthErrorFeedback,
+  RequestProgressHint,
+} from '../../components/FriendlyErrorBanner';
 import { GlassCard, palette } from '../../components/theme';
 import { publicJson } from '../../api/client';
 import { normalizePhone } from '../../auth/validation';
@@ -69,15 +73,18 @@ export default function LoginScreen() {
         editable={!mutation.isPending}
       />
       {mutation.isError && (
-        <Text accessibilityRole="alert" style={{ color: palette.ink }}>
-          Unable to send code. {mutation.error.message}
-        </Text>
+        <AuthErrorFeedback
+          error={mutation.error}
+          prefix="Unable to send code."
+          onRetry={() => mutation.mutate()}
+        />
       )}
       <Action
         label={mutation.isPending ? 'Sending code…' : 'Send code'}
         loading={mutation.isPending}
         onPress={() => mutation.mutate()}
       />
+      <RequestProgressHint visible={mutation.isPending} />
       <GlassCard style={{ gap: 8 }}>
         <Text style={{ color: palette.ink, fontWeight: '700' }}>
           One account, your way of working

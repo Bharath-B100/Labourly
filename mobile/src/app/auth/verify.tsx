@@ -3,6 +3,10 @@ import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Action, Input, Screen } from '../../components/ui';
+import {
+  AuthErrorFeedback,
+  RequestProgressHint,
+} from '../../components/FriendlyErrorBanner';
 import { publicJson } from '../../api/client';
 import { credentialsSchema } from '../../auth/credentials';
 import { normalizePhone, validateOtp } from '../../auth/validation';
@@ -76,15 +80,14 @@ export default function VerifyScreen() {
           editable={!verify.isPending}
         />
         {verify.isError && (
-          <Text accessibilityRole="alert" className="text-ink">
-            {verify.error.message}
-          </Text>
+          <AuthErrorFeedback error={verify.error} onRetry={handleVerify} />
         )}
         <Action
           label={verify.isPending ? 'Verifying…' : 'Verify and continue'}
           loading={verify.isPending}
           onPress={handleVerify}
         />
+        <RequestProgressHint visible={verify.isPending || resend.isPending} />
         <Action
           label="Resend code"
           variant="secondary"
@@ -93,9 +96,10 @@ export default function VerifyScreen() {
         />
         {resend.isSuccess && <Text className="text-ink">New code sent.</Text>}
         {resend.isError && (
-          <Text accessibilityRole="alert" className="text-ink">
-            {resend.error.message}
-          </Text>
+          <AuthErrorFeedback
+            error={resend.error}
+            onRetry={() => resend.mutate()}
+          />
         )}
       </View>
     </Screen>

@@ -3,6 +3,10 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Action, Screen } from '../../components/ui';
+import {
+  AuthErrorFeedback,
+  RequestProgressHint,
+} from '../../components/FriendlyErrorBanner';
 import { palette } from '../../components/theme';
 import { googleCredentials } from '../../auth/google';
 import { useSession } from '../../auth/session';
@@ -94,15 +98,18 @@ export default function LoginScreen() {
         loading={login.isPending}
         onPress={() => login.mutate()}
       />
+      <RequestProgressHint visible={login.isPending} />
       {cancelled && (
         <Text accessibilityRole="alert">
           Sign-in cancelled. You can try again when ready.
         </Text>
       )}
       {login.isError && (
-        <Text accessibilityRole="alert">
-          Unable to sign in. {login.error.message}
-        </Text>
+        <AuthErrorFeedback
+          error={login.error}
+          prefix="Unable to sign in."
+          onRetry={() => login.mutate()}
+        />
       )}
 
       <View

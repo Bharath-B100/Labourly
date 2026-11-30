@@ -3,6 +3,7 @@ import { homeRoute, useSession } from '../auth/session';
 import { LaunchScreen } from '../components/LaunchScreen';
 import { Action, EmptyState, Screen } from '../components/ui';
 import { IntroCarousel } from '../components/IntroCarousel';
+import { formatNetworkError } from '../utils/networkError';
 export default function Welcome() {
   const session = useSession((state) => state.session);
   const router = useRouter();
@@ -11,7 +12,10 @@ export default function Welcome() {
   if (error)
     return (
       <Screen>
-        <EmptyState title="Connection unavailable" description={error} />
+        <EmptyState
+          title="Connection unavailable"
+          description={formatNetworkError(error)}
+        />
         <Action label="Try again" onPress={() => void loadSession()} />
         <Action
           label="Sign out"
