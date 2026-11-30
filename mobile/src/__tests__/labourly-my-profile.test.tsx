@@ -165,3 +165,26 @@ test('profile exposes Delete Account row and legal links without misleading encr
     expect.stringMatching(/\/legal\/delete-account\.html$/),
   );
 });
+
+test('worker profile renders Crew Team & Splits row once without duplicate keys', async () => {
+  const action = jest.fn();
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await render(
+      <LabourlyMyProfileScreen
+        role="WORKER"
+        showCrewTeamRow
+        onRowPress={action}
+      />,
+    );
+    const matches = screen.getAllByRole('button', {
+      name: 'Crew Team & Splits (Mestri)',
+    });
+    expect(matches).toHaveLength(1);
+    await fireEvent.press(matches[0]!);
+    expect(action).toHaveBeenCalledWith('crew-team');
+    expect(spy).not.toHaveBeenCalled();
+  } finally {
+    spy.mockRestore();
+  }
+});

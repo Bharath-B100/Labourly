@@ -851,18 +851,6 @@ export function LabourlyMyProfileScreen({
                   ),
                 },
               )}
-            {showCrewTeamRow &&
-              renderRow(
-                t('crewTeamTitle', 'Crew Team & Splits (Mestri)'),
-                'people-outline',
-                () => onRowPress?.('crew-team'),
-                {
-                  subtitle: t(
-                    'myCrewEarnings',
-                    'My Earnings from Mestri Teams',
-                  ),
-                },
-              )}
             {renderRow(
               'Service areas and availability',
               'location-outline',
