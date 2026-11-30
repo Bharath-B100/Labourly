@@ -90,27 +90,29 @@ export function IntroCarousel({ onContinue }: { onContinue: () => void }) {
       </View>
 
       {/* Navigation Actions */}
-      <Action
-        label={page === slides.length - 1 ? 'Get started' : 'Continue'}
-        withArrow
-        onPress={() =>
-          page === slides.length - 1 ? onContinue() : setPage(page + 1)
-        }
-      />
-
-      {page > 0 && (
+      <View style={{ gap: 6, marginTop: -8 }}>
         <Action
-          label="Previous"
-          variant="quiet"
-          onPress={() => setPage(page - 1)}
+          label={page === slides.length - 1 ? 'Get started' : 'Continue'}
+          withArrow
+          onPress={() =>
+            page === slides.length - 1 ? onContinue() : setPage(page + 1)
+          }
         />
-      )}
 
-      <Action
-        label="Sign in or skip introduction"
-        variant="quiet"
-        onPress={onContinue}
-      />
+        {page > 0 && (
+          <Action
+            label="Previous"
+            variant="quiet"
+            onPress={() => setPage(page - 1)}
+          />
+        )}
+
+        <Action
+          label="Sign in or skip introduction"
+          variant="quiet"
+          onPress={onContinue}
+        />
+      </View>
     </Screen>
   );
 }
