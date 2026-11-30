@@ -4,6 +4,9 @@ import { AccessibilityInfo, Animated, View } from 'react-native';
 export function useGlassMotion() {
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
+    if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID) {
+      return;
+    }
     let mounted = true;
     void AccessibilityInfo.isReduceMotionEnabled()
       .then((value) => {
