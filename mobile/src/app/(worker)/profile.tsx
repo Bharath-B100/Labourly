@@ -303,6 +303,13 @@ export default function WorkerProfile() {
           router.push('/support');
           return;
         }
+        if (key === 'delete-account') {
+          router.push({
+            pathname: '/support',
+            params: { kind: 'ACCOUNT_DELETION' },
+          });
+          return;
+        }
         if (key === 'service-areas') {
           router.push({
             pathname: '/edit-profile',

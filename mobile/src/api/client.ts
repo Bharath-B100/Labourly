@@ -14,11 +14,15 @@ async function refresh(previous: Credentials): Promise<Credentials> {
   if (flight?.refreshToken === previous.refreshToken) return flight.promise;
   const promise = (async () => {
     try {
-      const response = await request('/api/v1/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: previous.refreshToken }),
-      });
+      const response = await request(
+        '/api/v1/auth/refresh',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: previous.refreshToken }),
+        },
+        60_000,
+      );
       const next = credentialsSchema.parse(
         await responseJson<unknown>(response),
       );
@@ -49,6 +53,7 @@ function authorized(options: RequestInit, token?: string): RequestInit {
 export async function apiFetch(
   endpoint: string,
   options: RequestInit = {},
+  timeoutMs?: number,
 ): Promise<Response> {
   const epoch = credentialEpoch();
   const previous = await readCredentials();
@@ -56,6 +61,7 @@ export async function apiFetch(
   const response = await request(
     endpoint,
     authorized(options, previous?.accessToken),
+    timeoutMs,
   );
   if (epoch !== credentialEpoch()) throw new ApiError(401, 'Session changed.');
   if (
@@ -76,6 +82,7 @@ export async function apiFetch(
   const retried = await request(
     endpoint,
     authorized(options, next.accessToken),
+    timeoutMs,
   );
   if (epoch !== credentialEpoch()) throw new ApiError(401, 'Session changed.');
   if (retried.status === 401) await storeCredentials(null, next.refreshToken);
@@ -84,16 +91,19 @@ export async function apiFetch(
 export async function apiJson<T>(
   endpoint: string,
   options: RequestInit = {},
+  timeoutMs?: number,
 ): Promise<T> {
   const epoch = credentialEpoch();
-  const data = await responseJson<T>(await apiFetch(endpoint, options));
+  const data = await responseJson<T>(
+    await apiFetch(endpoint, options, timeoutMs),
+  );
   if (epoch !== credentialEpoch()) throw new ApiError(401, 'Session changed.');
   return data;
 }
 export async function publicJson<T>(
   endpoint: string,
   body: unknown,
-  timeoutMs?: number,
+  timeoutMs = 60_000,
 ): Promise<T> {
   return responseJson<T>(
     await request(
@@ -117,4 +127,10 @@ export async function getHealth(
         await request('/actuator/health', { signal }),
       ),
     );
+}
+/** Best-effort warm-up ping on app start so sleeping backends wake early. */
+export function wakeBackend(): void {
+  void request('/actuator/health', {}, 60_000).catch(() => {
+    // Non-blocking warm-up; subsequent API calls report real failures.
+  });
 }

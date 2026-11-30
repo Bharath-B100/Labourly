@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Screen } from './ui';
 import { ChatHeaderButton } from './ChatHeaderButton';
 import { WorkerBusyCalendar } from './WorkerBusyCalendar';
-import { environment } from '../api/client';
+import { openLegalDocument } from '../utils/legalLinks';
 import { useAppLanguage, SupportedLanguage } from '../hooks/useAppLanguage';
 
 export interface ProfileUserData {
@@ -1012,6 +1012,15 @@ export function LabourlyMyProfileScreen({
             'help-circle-outline',
             () => onRowPress('support'),
           )}
+        {onRowPress &&
+          renderRow(
+            'Delete Account',
+            'trash-outline',
+            () => onRowPress('delete-account'),
+            {
+              subtitle: 'Request removal of your account & personal data',
+            },
+          )}
         {renderRow('Privacy Policy', 'lock-closed-outline', () => {
           setNotice(
             'Your phone number, job locations, and chat messages are handled privately under our Privacy Policy.',
@@ -1335,11 +1344,11 @@ export function LabourlyMyProfileScreen({
                   </View>
                   <View style={styles.modalBox}>
                     <Text style={styles.modalBoxTitle}>
-                      2. Encrypted Messages
+                      2. Private Booking Messages
                     </Text>
                     <Text style={styles.modalSubText}>
-                      Worker-customer chat logs are strictly private to
-                      authorized booking participants.
+                      Worker-customer chat logs are restricted to authorized
+                      booking participants and support safety reviews.
                     </Text>
                   </View>
                   <View style={styles.modalBox}>
@@ -1347,8 +1356,8 @@ export function LabourlyMyProfileScreen({
                       3. Account &amp; Data Deletion
                     </Text>
                     <Text style={styles.modalSubText}>
-                      You can request full account deletion anytime via Support
-                      requests &amp; account deletion or by emailing
+                      You can request full account deletion anytime via Profile
+                      → Delete Account, on our web page, or by emailing
                       labourly.work@gmail.com.
                     </Text>
                   </View>
@@ -1356,12 +1365,7 @@ export function LabourlyMyProfileScreen({
                     accessibilityRole="button"
                     accessibilityLabel="Open full Privacy Policy online"
                     onPress={() => {
-                      const base = environment?.apiUrl ?? '';
-                      if (base) {
-                        void Linking.openURL(
-                          `${base}/legal/privacy.html`,
-                        ).catch(() => {});
-                      }
+                      void openLegalDocument('privacy');
                     }}
                     style={{
                       backgroundColor: '#FFFBEB',
@@ -1381,6 +1385,32 @@ export function LabourlyMyProfileScreen({
                       }}
                     >
                       Open full Privacy Policy ↗
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open account deletion page online"
+                    onPress={() => {
+                      void openLegalDocument('delete-account');
+                    }}
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      borderColor: '#FECACA',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#991B1B',
+                        fontWeight: '700',
+                        fontSize: 13.5,
+                      }}
+                    >
+                      Open Account Deletion Page ↗
                     </Text>
                   </Pressable>
                 </View>
@@ -1423,12 +1453,7 @@ export function LabourlyMyProfileScreen({
                     accessibilityRole="button"
                     accessibilityLabel="Open full Terms and Conditions online"
                     onPress={() => {
-                      const base = environment?.apiUrl ?? '';
-                      if (base) {
-                        void Linking.openURL(`${base}/legal/terms.html`).catch(
-                          () => {},
-                        );
-                      }
+                      void openLegalDocument('terms');
                     }}
                     style={{
                       backgroundColor: '#FFFBEB',

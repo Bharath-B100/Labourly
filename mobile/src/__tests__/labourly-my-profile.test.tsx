@@ -145,3 +145,23 @@ test('profile does not invent verification, escrow or background delivery', asyn
   ).toBeTruthy();
   expect(screen.queryByText(/Live progress tracking, milestones/)).toBeNull();
 });
+
+test('profile exposes Delete Account row and legal links without misleading encryption claims', async () => {
+  const action = jest.fn();
+  jest.mocked(Linking.openURL).mockResolvedValue(true);
+  await render(<LabourlyMyProfileScreen onRowPress={action} />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete Account' }));
+  expect(action).toHaveBeenLastCalledWith('delete-account');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Privacy Policy' }));
+  expect(screen.queryByText(/Encrypted Messages/)).toBeNull();
+  expect(screen.getByText(/Private Booking Messages/)).toBeTruthy();
+
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Open account deletion page online' }),
+  );
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    expect.stringMatching(/\/legal\/delete-account\.html$/),
+  );
+});

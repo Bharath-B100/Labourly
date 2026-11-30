@@ -102,6 +102,13 @@ export default function Profile() {
           router.push('/support');
           return;
         }
+        if (key === 'delete-account') {
+          router.push({
+            pathname: '/support',
+            params: { kind: 'ACCOUNT_DELETION' },
+          });
+          return;
+        }
         if (key === 'bookings') {
           router.push('/(customer)/bookings');
         } else if (key === 'chat') {

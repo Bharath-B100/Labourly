@@ -41,7 +41,9 @@ interface SessionState {
 }
 let restoration = 0;
 async function identity(): Promise<Session> {
-  const user = userSchema.parse(await apiJson<unknown>('/api/v1/users/me'));
+  const user = userSchema.parse(
+    await apiJson<unknown>('/api/v1/users/me', {}, 60_000),
+  );
   return { ...user, userId: user.id };
 }
 export const useSession = create<SessionState>((set, get) => ({

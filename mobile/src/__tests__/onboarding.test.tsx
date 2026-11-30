@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import {
   fireEvent,
   render,
@@ -32,6 +33,7 @@ jest.mock('../api/client', () => ({
   apiJson: jest.fn(),
   publicJson: jest.fn(),
 }));
+jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
@@ -338,6 +340,7 @@ test('dual-role editor requires an explicit authorized role before reading data'
 });
 
 test('primary login offers Google and preserves explicit existing-phone access', async () => {
+  jest.mocked(Linking.openURL).mockResolvedValue(true);
   await render(
     <QueryClientProvider client={client}>
       <GoogleLoginScreen />
@@ -347,6 +350,20 @@ test('primary login offers Google and preserves explicit existing-phone access',
     screen.getByRole('button', { name: 'Continue with Google' }),
   ).toBeTruthy();
   expect(screen.queryByLabelText('Phone number')).toBeNull();
+  await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
+  await fireEvent.press(
+    screen.getByRole('link', { name: 'Terms & Conditions' }),
+  );
+  await fireEvent.press(screen.getByRole('link', { name: 'Delete Account' }));
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    expect.stringMatching(/\/legal\/privacy\.html$/),
+  );
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    expect.stringMatching(/\/legal\/terms\.html$/),
+  );
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    expect.stringMatching(/\/legal\/delete-account\.html$/),
+  );
   await press('Existing phone account');
   expect(mockPush).toHaveBeenCalledWith('/auth/phone-login');
 });

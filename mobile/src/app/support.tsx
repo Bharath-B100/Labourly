@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiJson } from '../api/client';
 import { useSession } from '../auth/session';
 import { Action, Input, Screen } from '../components/ui';
+import { openLegalDocument } from '../utils/legalLinks';
 type Request = {
   id: string;
   kind: string;
@@ -13,17 +15,30 @@ type Request = {
 };
 export default function SupportRequests() {
   const account = useSession((s) => s.session?.userId);
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  const initialKind =
+    kind === 'ACCOUNT_DELETION' ? 'ACCOUNT_DELETION' : 'SUPPORT';
   return account ? (
-    <SupportForm key={account} account={account} />
+    <SupportForm
+      key={`${account}:${initialKind}`}
+      account={account}
+      initialKind={initialKind}
+    />
   ) : (
     <Screen>
       <Text>Sign in to manage your requests.</Text>
     </Screen>
   );
 }
-function SupportForm({ account }: { account: string }) {
+function SupportForm({
+  account,
+  initialKind,
+}: {
+  account: string;
+  initialKind: 'SUPPORT' | 'ACCOUNT_DELETION';
+}) {
   const cache = useQueryClient();
-  const [kind, setKind] = useState<'SUPPORT' | 'ACCOUNT_DELETION'>('SUPPORT');
+  const [kind, setKind] = useState<'SUPPORT' | 'ACCOUNT_DELETION'>(initialKind);
   const [details, setDetails] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [notice, setNotice] = useState('');
@@ -111,15 +126,31 @@ function SupportForm({ account }: { account: string }) {
         editable={!submit.isPending}
       />
       {kind === 'ACCOUNT_DELETION' && (
-        <Action
-          label={
-            confirmed
-              ? 'Deletion request confirmed'
-              : 'Confirm I want to request deletion'
-          }
-          onPress={() => setConfirmed(!confirmed)}
-          disabled={submit.isPending}
-        />
+        <>
+          <Action
+            label={
+              confirmed
+                ? 'Deletion request confirmed'
+                : 'Confirm I want to request deletion'
+            }
+            onPress={() => setConfirmed(!confirmed)}
+            disabled={submit.isPending}
+          />
+          <Action
+            label="Open web account deletion page"
+            variant="secondary"
+            onPress={() => {
+              void openLegalDocument('delete-account').then((opened) => {
+                if (!opened) {
+                  setNotice(
+                    'Could not open browser. Visit https://labourly-api.onrender.com/legal/delete-account.html or email labourly.work@gmail.com.',
+                  );
+                }
+              });
+            }}
+            disabled={submit.isPending}
+          />
+        </>
       )}
       <Action
         label={submit.isPending ? 'Sending request…' : 'Submit request'}

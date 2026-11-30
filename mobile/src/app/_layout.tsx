@@ -17,8 +17,13 @@ import { LoginTransition } from '../components/LoginTransition';
 import { Action, EmptyState, Screen } from '../components/ui';
 import { useAppLanguage } from '../hooks/useAppLanguage';
 import { AppUpdateBanner } from '../components/AppUpdateBanner';
+import { wakeBackend } from '../api/client';
+import { reportClientError } from '../utils/errorReporter';
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportClientError(error, { boundary: 'root' });
+  }, [error]);
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
@@ -49,6 +54,9 @@ export default function RootLayout() {
   useEffect(() => observeQueryAccount(client), [client]);
 
   useEffect(() => {
+    if (!(typeof process !== 'undefined' && process.env?.JEST_WORKER_ID)) {
+      wakeBackend?.();
+    }
     loadSession();
     void hydrateLanguage();
   }, [loadSession, hydrateLanguage]);

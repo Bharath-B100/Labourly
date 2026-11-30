@@ -1,4 +1,4 @@
-import { environment } from './client';
+import { request, responseJson } from './http';
 
 export interface FeatureFlags {
   wageGuaranteeEnabled: boolean;
@@ -44,9 +44,6 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
 };
 
 export async function getAppConfig(): Promise<AppConfig> {
-  const res = await fetch(`${environment.apiUrl}/api/v1/app/config`);
-  if (!res.ok) {
-    throw new Error(`App config failed (${res.status})`);
-  }
-  return (await res.json()) as AppConfig;
+  const res = await request('/api/v1/app/config', {}, 60_000);
+  return responseJson<AppConfig>(res);
 }

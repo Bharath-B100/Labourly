@@ -12,12 +12,17 @@
       "bundleIdentifier": "in.nammacrew.mobile"
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/labourly/hardhat-mark.png",
         "monochromeImage": "./assets/labourly/hardhat-mark.png"
       },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "predictiveBackGestureEnabled": false,
       "package": "in.nammacrew.mobile"
     },

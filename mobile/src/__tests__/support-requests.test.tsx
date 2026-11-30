@@ -6,9 +6,16 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import SupportRequests from '../app/support';
 import { useSession } from '../auth/session';
 import { apiJson } from '../api/client';
+
+let mockSearchParams: { kind?: string } = {};
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockSearchParams,
+}));
+jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('../api/client', () => ({
   apiJson: jest.fn(),
   publicJson: jest.fn(),
@@ -41,6 +48,7 @@ jest.mock('../components/ui', () => {
 const clients: QueryClient[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSearchParams = {};
   useSession.setState({
     session: {
       userId: 'synthetic-a',
@@ -137,4 +145,18 @@ test('logged out screen never requests private data', async () => {
   await mount();
   expect(apiJson).not.toHaveBeenCalled();
   expect(screen.getByText('Sign in to manage your requests.')).toBeTruthy();
+});
+test('opening with ACCOUNT_DELETION parameter preselects deletion and exposes web instructions', async () => {
+  mockSearchParams = { kind: 'ACCOUNT_DELETION' };
+  jest.mocked(Linking.openURL).mockResolvedValueOnce(true);
+  await mount();
+  expect(
+    screen.getByRole('button', { name: 'Confirm I want to request deletion' }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Open web account deletion page' }),
+  );
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    expect.stringMatching(/\/legal\/delete-account\.html$/),
+  );
 });

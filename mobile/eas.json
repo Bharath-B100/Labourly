@@ -12,6 +12,9 @@
     "production": {
       "env": {
         "EXPO_PUBLIC_API_URL": "https://labourly-api.onrender.com"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   }

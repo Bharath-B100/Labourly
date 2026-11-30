@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Action, Screen } from '../../components/ui';
@@ -8,11 +8,19 @@ import { googleCredentials } from '../../auth/google';
 import { useSession } from '../../auth/session';
 import { LanguageStrip } from '../../components/LanguageStrip';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { openLegalDocument, type LegalDocument } from '../../utils/legalLinks';
+
+const LEGAL_LINKS: readonly { label: string; doc: LegalDocument }[] = [
+  { label: 'Privacy Policy', doc: 'privacy' },
+  { label: 'Terms & Conditions', doc: 'terms' },
+  { label: 'Delete Account', doc: 'delete-account' },
+];
 
 export default function LoginScreen() {
   const router = useRouter();
   const { language, t } = useAppLanguage();
   const [cancelled, setCancelled] = useState(false);
+  const [legalError, setLegalError] = useState('');
   const login = useMutation({
     mutationFn: async () => {
       setCancelled(false);
@@ -125,6 +133,54 @@ export default function LoginScreen() {
           bookings. Google does not automatically merge accounts.
         </Text>
       </View>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          gap: 16,
+          paddingTop: 8,
+          paddingBottom: 4,
+        }}
+      >
+        {LEGAL_LINKS.map((item) => (
+          <Pressable
+            key={item.doc}
+            accessibilityRole="link"
+            accessibilityLabel={item.label}
+            onPress={() => {
+              setLegalError('');
+              void openLegalDocument(item.doc).then((opened) => {
+                if (!opened) {
+                  setLegalError(
+                    'Unable to open browser link right now. Visit labourly-api.onrender.com or email labourly.work@gmail.com.',
+                  );
+                }
+              });
+            }}
+          >
+            <Text
+              style={{
+                color: '#475569',
+                fontSize: 13,
+                fontWeight: '700',
+                textDecorationLine: 'underline',
+              }}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {!!legalError && (
+        <Text
+          accessibilityRole="alert"
+          style={{ color: palette.ink, fontSize: 12.5, textAlign: 'center' }}
+        >
+          {legalError}
+        </Text>
+      )}
     </Screen>
   );
 }
