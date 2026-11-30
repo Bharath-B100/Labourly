@@ -353,7 +353,7 @@ export function LabourlyMyProfileScreen({
                     isCurrentlyAvailable ? 'BUSY' : 'AVAILABLE',
                   );
                 }}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -366,9 +366,9 @@ export function LabourlyMyProfileScreen({
                     user?.availability === 'BUSY' ? '#DC2626' : '#16A34A',
                   backgroundColor:
                     user?.availability === 'BUSY' ? '#FEF2F2' : '#ECFDF5',
-                  opacity: pressed || availabilityUpdating ? 0.8 : 1,
+                  opacity: availabilityUpdating ? 0.65 : 1,
                   gap: 12,
-                })}
+                }}
               >
                 <View
                   style={{
@@ -752,7 +752,7 @@ export function LabourlyMyProfileScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Share My Worker Card"
                 onPress={() => void onShareProfile()}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -761,8 +761,7 @@ export function LabourlyMyProfileScreen({
                   borderRadius: 14,
                   backgroundColor: '#25D366',
                   paddingHorizontal: 16,
-                  opacity: pressed ? 0.85 : 1,
-                })}
+                }}
               >
                 <Ionicons name="share-social" size={20} color="#FFFFFF" />
                 <Text
@@ -934,7 +933,7 @@ export function LabourlyMyProfileScreen({
             }}
             disabled={whatsappOptInBusy}
             onPress={() => void onToggleWhatsappOptIn(!whatsappOptIn)}
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -944,9 +943,9 @@ export function LabourlyMyProfileScreen({
               backgroundColor: whatsappOptIn ? '#ECFDF5' : '#FFFFFF',
               borderBottomWidth: 1,
               borderBottomColor: '#E5E7EB',
-              opacity: pressed || whatsappOptInBusy ? 0.8 : 1,
+              opacity: whatsappOptInBusy ? 0.65 : 1,
               gap: 10,
-            })}
+            }}
           >
             <View style={{ flex: 1 }}>
               <Text
