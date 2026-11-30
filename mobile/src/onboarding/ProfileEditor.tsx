@@ -605,7 +605,7 @@ function ProfileForm({
                   if (activeLocationStep.current) return locate();
                 });
               }}
-              style={({ pressed }) => ({
+              style={{
                 backgroundColor: '#FFCC25',
                 borderRadius: 14,
                 paddingVertical: 12,
@@ -614,8 +614,8 @@ function ProfileForm({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
-                opacity: pressed ? 0.8 : 1,
-              })}
+                opacity: locatingGps ? 0.8 : 1,
+              }}
             >
               <Ionicons
                 name="navigate-circle-outline"
