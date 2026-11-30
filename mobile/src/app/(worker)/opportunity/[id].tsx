@@ -885,7 +885,7 @@ export default function OpportunityDetailsScreen() {
                     }}
                     disabled={submitting}
                     onPress={() => setPricing(opt.value)}
-                    style={({ pressed }) => ({
+                    style={{
                       minHeight: 58,
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -895,9 +895,9 @@ export default function OpportunityDetailsScreen() {
                       borderWidth: selected ? 2.5 : 1.5,
                       borderColor: selected ? '#202326' : '#CBD5E1',
                       backgroundColor: selected ? '#FFCC25' : '#FFFFFF',
-                      opacity: pressed ? 0.85 : 1,
+                      opacity: submitting ? 0.6 : 1,
                       gap: 12,
-                    })}
+                    }}
                   >
                     <Text style={{ fontSize: 22 }}>{opt.icon}</Text>
                     <View style={{ flex: 1 }}>
