@@ -19,8 +19,12 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(),
 }));
 jest.mock('../components/ui', () => {
-  const { Text, TextInput, Pressable } = jest.requireActual('react-native');
+  const { Text, TextInput, Pressable, View } =
+    jest.requireActual('react-native');
   return {
+    KeyboardAvoidView: ({ children, style }: any) => (
+      <View style={style}>{children}</View>
+    ),
     Input: ({ label, ...p }: any) => (
       <TextInput accessibilityLabel={label} {...p} />
     ),

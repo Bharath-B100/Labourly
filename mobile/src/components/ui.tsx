@@ -11,15 +11,41 @@ import {
   ScrollView,
   Text,
   View,
+  type ViewProps,
   TextInput,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 
-export function KeyboardAvoidView({ children }: PropsWithChildren) {
+export function KeyboardAvoidView({
+  children,
+  style,
+}: PropsWithChildren<{ style?: ViewProps['style'] }>) {
   const rootRef = useRef<View>(null);
+  const keyboardTopRef = useRef<number | null>(null);
   const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
+
+  const updateOverlap = useCallback(() => {
+    const keyboardTop = keyboardTopRef.current;
+    if (
+      Platform.OS !== 'android' ||
+      keyboardTop === null ||
+      !rootRef.current?.measureInWindow
+    ) {
+      return;
+    }
+    rootRef.current.measureInWindow((_x, y, _width, height) => {
+      const overlap = Math.max(0, Math.ceil(y + height - keyboardTop));
+      setAndroidKeyboardOverlap((prev) => (prev === overlap ? prev : overlap));
+    });
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== 'android') {
@@ -27,25 +53,28 @@ export function KeyboardAvoidView({ children }: PropsWithChildren) {
     }
     const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
       const keyboardTop = event.endCoordinates?.screenY;
-      if (typeof keyboardTop !== 'number' || !rootRef.current?.measureInWindow) {
+      if (typeof keyboardTop !== 'number') {
         return;
       }
-      rootRef.current.measureInWindow((_x, y, _width, height) => {
-        const overlap = Math.max(0, Math.ceil(y + height - keyboardTop));
-        setAndroidKeyboardOverlap(overlap);
-      });
+      keyboardTopRef.current = keyboardTop;
+      updateOverlap();
     });
     const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardTopRef.current = null;
       setAndroidKeyboardOverlap(0);
     });
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [updateOverlap]);
 
   return (
-    <View ref={rootRef} style={{ flex: 1 }}>
+    <View
+      ref={rootRef}
+      onLayout={Platform.OS === 'android' ? updateOverlap : undefined}
+      style={[{ flex: 1 }, style]}
+    >
       {Platform.OS === 'ios' ? (
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           {children}

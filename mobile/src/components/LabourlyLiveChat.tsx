@@ -8,8 +8,6 @@ import {
   ScrollView,
   Pressable,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +21,7 @@ import {
 } from '../api/chat';
 import { getMyBookings } from '../api/quotations';
 import { palette, GlassCard, glassSurface } from './theme';
-import { Action } from './ui';
+import { Action, KeyboardAvoidView } from './ui';
 import { ChatSafetyControls } from './ChatSafetyControls';
 
 export interface LabourlyLiveChatProps {
@@ -361,10 +359,7 @@ function AccountChat({
     const teamSize = thread?.teamSize;
 
     return (
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidView style={{ backgroundColor: '#FFFFFF' }}>
         {/* Thread Header with In-App Calling & Team Info */}
         <View
           style={{
@@ -1137,7 +1132,7 @@ function AccountChat({
             </View>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoidView>
     );
   }
 
@@ -1508,10 +1503,7 @@ function AccountChat({
 
       {/* TAB 2: ASSISTANT BOT */}
       {activeTab === 'assistant' && (
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <KeyboardAvoidView>
           <ScrollView
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             style={{ flex: 1, backgroundColor: '#F9FAFB' }}
@@ -1718,7 +1710,7 @@ function AccountChat({
               />
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoidView>
       )}
     </View>
   );
