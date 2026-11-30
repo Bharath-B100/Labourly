@@ -44,9 +44,12 @@ jest.mock('../components/ScheduleCalendar', () => ({
 }));
 
 jest.mock('../components/ui', () => {
-  const { Pressable, Text, TextInput } =
+  const { Pressable, Text, TextInput, View } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    Screen: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
     Action: ({ label, onPress, disabled }: any) => (
       <Pressable
         accessibilityRole="button"

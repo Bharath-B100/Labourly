@@ -1,18 +1,17 @@
 import { ScheduleCalendar, dateKey } from '../../components/ScheduleCalendar';
-import { GlassBackdrop, PageHeading, GlassCard } from '../../components/theme';
+import { PageHeading, GlassCard } from '../../components/theme';
 import {
   JobLocationPicker,
   type JobLocation,
 } from '../../location/JobLocationPicker';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { getTrades, postRequirement, Trade } from '../../api/marketplace';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useDraftNavigationGuard } from '../../navigation/DraftNavigationGuard';
 import { apiJson } from '../../api/client';
 import { z } from 'zod';
-import { Action, Select, Input } from '../../components/ui';
+import { Action, Screen, Select, Input } from '../../components/ui';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
 
@@ -332,15 +331,9 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <GlassBackdrop />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ padding: 20, paddingBottom: 32, gap: 14 }}
-      >
-        {
-          <Action
+    <Screen branded={false}>
+      {
+        <Action
             label="Back"
             variant="quiet"
             onPress={() => requestExit(leaveEditor)}
@@ -700,7 +693,6 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
             onPress={handleSubmit}
           />
         </GlassCard>
-      </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
