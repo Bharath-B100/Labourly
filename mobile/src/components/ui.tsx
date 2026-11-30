@@ -4,6 +4,9 @@ import { GlassReveal, useGlassMotion } from './glass';
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -12,28 +15,71 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
 export function Screen({
   children,
   branded = true,
 }: PropsWithChildren<{ branded?: boolean }>) {
+  const rootRef = useRef<View>(null);
+  const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      const keyboardTop = event.endCoordinates?.screenY;
+      if (typeof keyboardTop !== 'number' || !rootRef.current?.measureInWindow) {
+        return;
+      }
+      rootRef.current.measureInWindow((_x, y, _width, height) => {
+        const overlap = Math.max(0, Math.ceil(y + height - keyboardTop));
+        setAndroidKeyboardOverlap(overlap);
+      });
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardOverlap(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const content = (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        flexGrow: 1,
+        padding: branded ? 24 : 16,
+        paddingBottom: 32,
+      }}
+    >
+      <View
+        className="w-full max-w-2xl self-center"
+        style={{ gap: branded ? 24 : 16 }}
+      >
+        {branded && <Brand />}
+        {children}
+      </View>
+    </ScrollView>
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       <GlassBackdrop />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ flexGrow: 1, padding: branded ? 24 : 16 }}
-      >
-        <View
-          className="w-full max-w-2xl self-center"
-          style={{ gap: branded ? 24 : 16 }}
-        >
-          {branded && <Brand />}
-          {children}
-        </View>
-      </ScrollView>
+      <View ref={rootRef} style={{ flex: 1 }}>
+        {Platform.OS === 'ios' ? (
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+            {content}
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={{ flex: 1, paddingBottom: androidKeyboardOverlap }}>
+            {content}
+          </View>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
