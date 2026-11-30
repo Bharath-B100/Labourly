@@ -34,6 +34,8 @@ export interface LabourlySavedWorkersScreenProps {
   onSelectWorker?: (worker: SavedWorker) => void;
   onToggleSave?: (workerId: string, nextState: boolean) => void;
   onExploreWorkers?: () => void;
+  /** Disable inner top safe-area inset when a parent container already handles top insets. */
+  safeAreaTop?: boolean;
 }
 
 export function LabourlySavedWorkersScreen({
@@ -45,6 +47,7 @@ export function LabourlySavedWorkersScreen({
   onSelectWorker,
   onToggleSave,
   onExploreWorkers,
+  safeAreaTop = true,
 }: LabourlySavedWorkersScreenProps) {
   const [internalWorkers, setInternalWorkers] = useState<SavedWorker[]>(
     incomingWorkers ?? [],
@@ -74,7 +77,10 @@ export function LabourlySavedWorkersScreen({
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={styles.container}
+      edges={safeAreaTop ? ['top', 'left', 'right'] : ['left', 'right']}
+    >
       {/* Real Top Header Bar (No fake status bar) */}
       <View style={styles.headerBar}>
         <View style={styles.navBar}>

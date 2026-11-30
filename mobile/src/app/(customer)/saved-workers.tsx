@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LabourlySavedWorkersScreen,
@@ -124,7 +125,10 @@ export default function SavedWorkers() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+      edges={['top', 'left', 'right']}
+    >
       {features.myCrewEnabled && (
         <View
           style={{
@@ -182,8 +186,9 @@ export default function SavedWorkers() {
           onExploreWorkers={() => {
             router.push('/(customer)/discover');
           }}
+          safeAreaTop={false}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
