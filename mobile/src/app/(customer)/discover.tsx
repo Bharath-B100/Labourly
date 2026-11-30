@@ -336,13 +336,17 @@ function DiscoverContent({
               const matchedTrade = (catalogue.data ?? []).find(
                 (tr) => tr.code.toUpperCase() === tradeCode.toUpperCase(),
               );
-              const tnCity = citiesForState('33').find(
+              const tamilNaduCode =
+                indiaStates.find(
+                  (s) => s.name.toLowerCase() === 'tamil nadu',
+                )?.code ?? '25';
+              const tnCity = citiesForState(tamilNaduCode).find(
                 (c) => c.name.toLowerCase() === cityHint.toLowerCase(),
               );
               const nextTradeId = matchedTrade
                 ? matchedTrade.id
                 : draft.tradeId;
-              const nextState = tnCity ? '33' : stateCode;
+              const nextState = tnCity ? tamilNaduCode : stateCode;
               const nextCity = tnCity
                 ? {
                     cityId: tnCity.id,

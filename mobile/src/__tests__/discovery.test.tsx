@@ -27,6 +27,23 @@ let mockSearchParams: {
   cityId?: string;
   stateCode?: string;
 } = {};
+let mockVoiceUxEnabled = false;
+jest.mock('../hooks/useAppConfig', () => ({
+  useAppConfig: () => ({
+    config: null,
+    features: {
+      wageGuaranteeEnabled: false,
+      disputesEnabled: false,
+      workPassportEnabled: false,
+      myCrewEnabled: false,
+      crewLeadEnabled: false,
+      voiceUxEnabled: mockVoiceUxEnabled,
+      whatsappNotificationsEnabled: false,
+      financialPartnerExportEnabled: false,
+    },
+    loaded: true,
+  }),
+}));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useLocalSearchParams: () => mockSearchParams,
@@ -39,6 +56,7 @@ let client: QueryClient;
 beforeEach(() => {
   jest.clearAllMocks();
   mockSearchParams = {};
+  mockVoiceUxEnabled = false;
   jest
     .mocked(currentSearchLocation)
     .mockResolvedValue({ latitude: 19.076, longitude: 72.8777 });
@@ -453,3 +471,35 @@ test.each(['Carpenter', 'Electrician', 'Plumber'])(
     ).toBeTruthy();
   },
 );
+
+test('VoiceSearchBar quick preset resolves Coimbatore in Tamil Nadu (stateCode 25) and runs search', async () => {
+  mockVoiceUxEnabled = true;
+  jest
+    .mocked(getTrades)
+    .mockResolvedValue([
+      { id: 'elec-id', code: 'ELECTRICIAN', name: 'Electrician', skills: [] },
+    ]);
+  await render(
+    <QueryClientProvider client={client}>
+      <DiscoverScreen />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('No workers found');
+  await fireEvent.press(
+    screen.getByRole('button', { name: /Electrician.*Coimbatore/ }),
+  );
+  const coimbatore = citiesForState('25').find((c) => c.name === 'Coimbatore')!;
+  await waitFor(() =>
+    expect(searchWorkers).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tradeId: 'elec-id',
+        cityId: coimbatore.id,
+        lat: coimbatore.latitude,
+        lng: coimbatore.longitude,
+      }),
+    ),
+  );
+  expect(
+    screen.getByText('Coimbatore, Tamil Nadu · City centre'),
+  ).toBeTruthy();
+});
