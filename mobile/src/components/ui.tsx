@@ -17,10 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
-export function Screen({
-  children,
-  branded = true,
-}: PropsWithChildren<{ branded?: boolean }>) {
+export function KeyboardAvoidView({ children }: PropsWithChildren) {
   const rootRef = useRef<View>(null);
   const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
 
@@ -47,6 +44,25 @@ export function Screen({
     };
   }, []);
 
+  return (
+    <View ref={rootRef} style={{ flex: 1 }}>
+      {Platform.OS === 'ios' ? (
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          {children}
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={{ flex: 1, paddingBottom: androidKeyboardOverlap }}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function Screen({
+  children,
+  branded = true,
+}: PropsWithChildren<{ branded?: boolean }>) {
   const content = (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -69,17 +85,7 @@ export function Screen({
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       <GlassBackdrop />
-      <View ref={rootRef} style={{ flex: 1 }}>
-        {Platform.OS === 'ios' ? (
-          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-            {content}
-          </KeyboardAvoidingView>
-        ) : (
-          <View style={{ flex: 1, paddingBottom: androidKeyboardOverlap }}>
-            {content}
-          </View>
-        )}
-      </View>
+      <KeyboardAvoidView>{content}</KeyboardAvoidView>
     </SafeAreaView>
   );
 }

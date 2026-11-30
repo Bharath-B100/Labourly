@@ -1,5 +1,5 @@
 import { GlassBackdrop } from '../../../components/theme';
-import { Action } from '../../../components/ui';
+import { Action, KeyboardAvoidView } from '../../../components/ui';
 import {
   View,
   Text,
@@ -450,7 +450,8 @@ export default function OpportunityDetailsScreen() {
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidView>
+        <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
         {/* Spoken Audio Readout Card */}
         {readingAloud && (
           <View
@@ -1242,7 +1243,8 @@ export default function OpportunityDetailsScreen() {
             )}
           </View>
         )}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidView>
     </SafeAreaView>
   );
 }
