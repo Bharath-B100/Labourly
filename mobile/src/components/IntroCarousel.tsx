@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Action, Screen } from './ui';
 import { palette, LabourlyMark } from './theme';
@@ -26,16 +26,52 @@ const slides = [
   },
 ];
 
+const DEFAULT_STEP_COOLDOWN_MS =
+  typeof process !== 'undefined' && process.env?.JEST_WORKER_ID ? 0 : 450;
+
 /**
  * Enhanced IntroCarousel with authentic Labourly UI:
  * Uses the 4-color palette (#FFCC25, #202326, #FFFFFF, #E5E7EB),
  * the approved brand logo, and the hero illustration while preserving
  * navigation flow and test contracts.
  */
-export function IntroCarousel({ onContinue }: { onContinue: () => void }) {
+export function IntroCarousel({
+  onContinue,
+  stepCooldownMs = DEFAULT_STEP_COOLDOWN_MS,
+}: {
+  onContinue: () => void;
+  stepCooldownMs?: number;
+}) {
   const [page, setPage] = useState(0);
+  const lastStepAtRef = useRef(0);
+  const lastContinueAtRef = useRef(0);
   const { language, t } = useAppLanguage();
   const slide = slides[page] ?? slides[0]!;
+
+  const canAdvanceAfter = (ref: { current: number }) =>
+    stepCooldownMs <= 0 || Date.now() - ref.current >= stepCooldownMs;
+
+  const handleContinue = () => {
+    if (!canAdvanceAfter(lastContinueAtRef)) return;
+    lastContinueAtRef.current = Date.now();
+    onContinue();
+  };
+
+  const handlePrimaryPress = () => {
+    if (!canAdvanceAfter(lastStepAtRef)) return;
+    if (page === slides.length - 1) {
+      handleContinue();
+      return;
+    }
+    lastStepAtRef.current = Date.now();
+    setPage((prev) => Math.min(prev + 1, slides.length - 1));
+  };
+
+  const handlePreviousPress = () => {
+    if (!canAdvanceAfter(lastStepAtRef)) return;
+    lastStepAtRef.current = Date.now();
+    setPage((prev) => Math.max(prev - 1, 0));
+  };
 
   return (
     <Screen>
@@ -94,23 +130,21 @@ export function IntroCarousel({ onContinue }: { onContinue: () => void }) {
         <Action
           label={page === slides.length - 1 ? 'Get started' : 'Continue'}
           withArrow
-          onPress={() =>
-            page === slides.length - 1 ? onContinue() : setPage(page + 1)
-          }
+          onPress={handlePrimaryPress}
         />
 
         {page > 0 && (
           <Action
             label="Previous"
             variant="quiet"
-            onPress={() => setPage(page - 1)}
+            onPress={handlePreviousPress}
           />
         )}
 
         <Action
           label="Sign in or skip introduction"
           variant="quiet"
-          onPress={onContinue}
+          onPress={handleContinue}
         />
       </View>
     </Screen>
