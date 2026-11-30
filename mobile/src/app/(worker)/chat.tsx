@@ -6,6 +6,7 @@ export default function WorkerChat() {
   return (
     <LabourlyLiveChat
       initialBookingId={bookingId}
+      role="WORKER"
       onBack={() =>
         router.canGoBack?.()
           ? router.back()

@@ -28,6 +28,7 @@ import { ChatSafetyControls } from './ChatSafetyControls';
 
 export interface LabourlyLiveChatProps {
   initialBookingId?: string;
+  role?: 'CUSTOMER' | 'WORKER';
   onBack?: () => void;
   onGoToJobs?: () => void;
   onGoToWorkers?: () => void;
@@ -57,11 +58,13 @@ export function LabourlyLiveChat(props: LabourlyLiveChatProps) {
 }
 function AccountChat({
   initialBookingId,
+  role = 'CUSTOMER',
   accountId,
   onBack,
   onGoToJobs,
   onGoToWorkers,
 }: LabourlyLiveChatProps & { accountId?: string }) {
+  const isWorker = role === 'WORKER';
   const [activeTab, setActiveTab] = useState<'messages' | 'assistant'>(
     'messages',
   );
@@ -1473,19 +1476,26 @@ function AccountChat({
                     lineHeight: 20,
                   }}
                 >
-                  Once a quotation is accepted and a project is booked, you can
-                  send text messages to your workers or team directly here.
+                  {isWorker
+                    ? 'Once a quotation is accepted and a project is booked, you can send text messages to your customer directly here.'
+                    : 'Once a quotation is accepted and a project is booked, you can send text messages to your workers or team directly here.'}
                 </Text>
                 <View style={{ width: '100%', gap: 12, marginTop: 12 }}>
                   {onGoToWorkers && (
                     <Action
-                      label="Find & Book Workers"
+                      label={
+                        isWorker
+                          ? 'Browse Open Opportunities'
+                          : 'Find & Book Workers'
+                      }
                       onPress={onGoToWorkers}
                     />
                   )}
                   {onGoToJobs && (
                     <Action
-                      label="View My Jobs & Quotes"
+                      label={
+                        isWorker ? 'View My Bookings' : 'View My Jobs & Quotes'
+                      }
                       variant="secondary"
                       onPress={onGoToJobs}
                     />

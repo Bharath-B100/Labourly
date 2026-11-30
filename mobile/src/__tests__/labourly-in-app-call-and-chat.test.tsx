@@ -272,3 +272,23 @@ test('pending sends reject repeated taps and preserve newly edited text', async 
     'Next message draft',
   );
 });
+
+test('worker chat empty state shows worker-specific CTAs instead of customer Find & Book Workers copy', async () => {
+  jest.spyOn(quotationsApi, 'getMyBookings').mockResolvedValue([]);
+  await renderWithClient(
+    <LabourlyLiveChat
+      role="WORKER"
+      onGoToJobs={jest.fn()}
+      onGoToWorkers={jest.fn()}
+    />,
+  );
+  await screen.findByText('No active job conversations yet');
+  expect(screen.getByText(/to your customer directly here/)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Browse Open Opportunities' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'View My Bookings' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Find & Book Workers')).toBeNull();
+});

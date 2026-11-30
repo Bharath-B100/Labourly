@@ -16,11 +16,13 @@ jest.mock('../components/LabourlyLiveChat', () => {
   return {
     LabourlyLiveChat: ({
       initialBookingId,
+      role,
       onGoToJobs,
       onGoToWorkers,
     }: any) => (
       <>
         <Text>{initialBookingId}</Text>
+        <Text>{role ?? 'CUSTOMER'}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Jobs"
@@ -42,6 +44,7 @@ afterEach(async () => {
 test('worker chat preserves booking reference and routes only to worker destinations', async () => {
   await render(<WorkerChat />);
   expect(screen.getByText('isolated-booking')).toBeTruthy();
+  expect(screen.getByText('WORKER')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Jobs' }));
   expect(mockPush).toHaveBeenLastCalledWith('/(worker)/bookings');
   await fireEvent.press(screen.getByRole('button', { name: 'Opportunities' }));
