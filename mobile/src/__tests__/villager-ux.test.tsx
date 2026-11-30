@@ -159,7 +159,23 @@ describe('Villager Carpenter Accessible UI/UX', () => {
           /உங்கள் மாவட்டத்தில் திறமையான தொழிலாளர்களைத் தேடுங்கள்/,
         ),
       ).toBeTruthy();
+      expect(screen.getByText(/நம்பகமான ஆட்கள்/)).toBeTruthy();
+      expect(screen.getByText(/உள்ளூர் திறமைகள்/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'தொடர்க' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'உள்நுழையவும் அல்லது அறிமுகத்தைத் தவிர்க்கவும்',
+        }),
+      ).toBeTruthy();
     });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'தொடர்க' }));
+    expect(screen.getByText(/உங்கள் வேலை/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'முந்தையது' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'தொடர்க' }));
+    expect(screen.getByText(/உங்கள் அடுத்த/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'தொடங்குங்கள்' })).toBeTruthy();
   });
 
   test('FriendlyErrorBanner displays calm bilingual guidance on slow network error', async () => {

@@ -7,18 +7,27 @@ import { useAppLanguage } from '../hooks/useAppLanguage';
 
 const slides = [
   {
+    titleKey: 'introSlide1Title',
+    copyKey: 'introWelcomeSub',
+    captionKey: 'introSlide1Caption',
     title: 'Reliable people.\nStronger projects.',
     copy: 'Find skilled workers for your next project, or find work that fits your trade.',
     caption: 'LOCAL SKILLS. SHARED AMBITION.',
     image: require('../../assets/labourly/onboarding-screen-mockup.jpg'),
   },
   {
+    titleKey: 'introSlide2Title',
+    copyKey: 'introSlide2Sub',
+    captionKey: 'introSlide2Caption',
     title: 'Your project.\nYour requirements.',
     copy: 'Choose a location and schedule. Compare real quotations from eligible workers before you hire.',
     caption: 'A CLEAR PATH FROM JOB TO CREW',
     image: require('../../assets/labourly/onboarding-project.png'),
   },
   {
+    titleKey: 'introSlide3Title',
+    copyKey: 'introSlide3Sub',
+    captionKey: 'introSlide3Caption',
     title: 'Build your\nnext opportunity.',
     copy: 'Work independently or as a team. Set your service areas and manage quotations and bookings in one place.',
     caption: 'FOR CUSTOMERS AND WORKERS',
@@ -47,6 +56,8 @@ export function IntroCarousel({
   const lastContinueAtRef = useRef(0);
   const { language, t } = useAppLanguage();
   const slide = slides[page] ?? slides[0]!;
+  const tr = (key: string, fallback: string) =>
+    language !== 'en' ? t(key, fallback) : fallback;
 
   const canAdvanceAfter = (ref: { current: number }) =>
     stepCooldownMs <= 0 || Date.now() - ref.current >= stepCooldownMs;
@@ -75,77 +86,89 @@ export function IntroCarousel({
 
   return (
     <Screen>
-      {/* First-Screen Regional Language Picker */}
-      <LanguageStrip compact />
+      <View style={{ gap: 14 }}>
+        {/* First-Screen Regional Language Picker */}
+        <LanguageStrip compact />
 
-      {/* Slide Headlines */}
-      <View style={styles.typographyContainer} accessibilityLiveRegion="polite">
-        <Text accessibilityRole="header" style={styles.titleText}>
-          {slide.title}
-        </Text>
-        <Text style={styles.copyText}>
-          {language !== 'en' ? t('introWelcomeSub', slide.copy) : slide.copy}
-        </Text>
-      </View>
-
-      {/* Central Hero Card: Clean Artwork with Hard Hat Mark */}
-      <View
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={styles.heroCard}
-      >
-        <View style={styles.imageClipper}>
-          <Image
-            source={slide.image}
-            resizeMode="cover"
-            style={page === 0 ? styles.heroImage : styles.sceneImage}
-          />
-        </View>
-        <View style={styles.markBadge}>
-          <LabourlyMark size={46} />
-        </View>
-      </View>
-
-      {/* Caption Tag */}
-      <Text style={styles.captionText}>{slide.caption}</Text>
-
-      {/* Pagination Indicator */}
-      <View
-        style={styles.paginationRow}
-        accessibilityLabel={`Introduction ${page + 1} of ${slides.length}`}
-      >
-        {slides.map((_, i) => (
-          <View
-            key={i}
+        {/* Slide Headlines */}
+        <View style={styles.typographyContainer} accessibilityLiveRegion="polite">
+          <Text
+            accessibilityRole="header"
             style={[
-              styles.dot,
-              page === i ? styles.dotActive : styles.dotInactive,
+              styles.titleText,
+              language !== 'en' && styles.titleTextCompact,
             ]}
-          />
-        ))}
-      </View>
+          >
+            {tr(slide.titleKey, slide.title)}
+          </Text>
+          <Text style={styles.copyText}>{tr(slide.copyKey, slide.copy)}</Text>
+        </View>
 
-      {/* Navigation Actions */}
-      <View style={{ gap: 6, marginTop: -8 }}>
-        <Action
-          label={page === slides.length - 1 ? 'Get started' : 'Continue'}
-          withArrow
-          onPress={handlePrimaryPress}
-        />
+        {/* Central Hero Card: Clean Artwork with Hard Hat Mark */}
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={styles.heroCard}
+        >
+          <View style={styles.imageClipper}>
+            <Image
+              source={slide.image}
+              resizeMode="cover"
+              style={page === 0 ? styles.heroImage : styles.sceneImage}
+            />
+          </View>
+          <View style={styles.markBadge}>
+            <LabourlyMark size={46} />
+          </View>
+        </View>
 
-        {page > 0 && (
+        {/* Caption Tag */}
+        <Text style={styles.captionText}>
+          {tr(slide.captionKey, slide.caption)}
+        </Text>
+
+        {/* Pagination Indicator */}
+        <View
+          style={styles.paginationRow}
+          accessibilityLabel={`Introduction ${page + 1} of ${slides.length}`}
+        >
+          {slides.map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.dot,
+                page === i ? styles.dotActive : styles.dotInactive,
+              ]}
+            />
+          ))}
+        </View>
+
+        {/* Navigation Actions */}
+        <View style={{ gap: 6 }}>
           <Action
-            label="Previous"
-            variant="quiet"
-            onPress={handlePreviousPress}
+            label={
+              page === slides.length - 1
+                ? tr('introGetStarted', 'Get started')
+                : tr('introContinue', 'Continue')
+            }
+            withArrow
+            onPress={handlePrimaryPress}
           />
-        )}
 
-        <Action
-          label="Sign in or skip introduction"
-          variant="quiet"
-          onPress={handleContinue}
-        />
+          {page > 0 && (
+            <Action
+              label={tr('introPrevious', 'Previous')}
+              variant="quiet"
+              onPress={handlePreviousPress}
+            />
+          )}
+
+          <Action
+            label={tr('introSkip', 'Sign in or skip introduction')}
+            variant="quiet"
+            onPress={handleContinue}
+          />
+        </View>
       </View>
     </Screen>
   );
@@ -153,8 +176,8 @@ export function IntroCarousel({
 
 const styles = StyleSheet.create({
   typographyContainer: {
-    gap: 12,
-    paddingTop: 4,
+    gap: 8,
+    paddingTop: 2,
   },
   titleText: {
     fontSize: 32,
@@ -163,6 +186,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     lineHeight: 38,
   },
+  titleTextCompact: {
+    fontSize: 27,
+    lineHeight: 34,
+  },
   copyText: {
     fontSize: 15,
     lineHeight: 22,
@@ -170,7 +197,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   heroCard: {
-    height: 220,
+    height: 184,
     backgroundColor: '#F3F4F6',
     borderRadius: 24,
     justifyContent: 'center',

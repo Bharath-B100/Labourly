@@ -100,11 +100,83 @@ export const DICTIONARY: Translations = {
   },
 
   // Intro & Auth
+  introSlide1Title: {
+    en: 'Reliable people.\nStronger projects.',
+    ta: 'நம்பகமான ஆட்கள்.\nவலுவான வேலைகள்.',
+    kn: 'ನಂಬಿಕಸ್ಥ ಜನರು.\nಬಲವಾದ ಯೋಜನೆಗಳು.',
+    hi: 'भरोसेमंद लोग.\nमज़बूत काम.',
+  },
   introWelcomeSub: {
     en: 'Find skilled local workers or get daily work in your district.',
     ta: 'உங்கள் மாவட்டத்தில் திறமையான தொழிலாளர்களைத் தேடுங்கள் அல்லது தினசரி வேலை பெறுங்கள்.',
     kn: 'ನಿಮ್ಮ ಜಿಲ್ಲೆಯಲ್ಲಿ ನುರಿತ ಕಾರ್ಮಿಕರನ್ನು ಹುಡುಕಿ ಅಥವಾ ದಿನದ ಕೆಲಸ ಪಡೆಯಿರಿ.',
     hi: 'अपने जिले में कुशल कारीगर खोजें या रोज़ का काम पाएं।',
+  },
+  introSlide1Caption: {
+    en: 'LOCAL SKILLS. SHARED AMBITION.',
+    ta: 'உள்ளூர் திறமைகள். இணைந்த வளர்ச்சி.',
+    kn: 'ಸ್ಥಳೀಯ ಕೌಶಲ್ಯಗಳು. ಹಂಚಿದ ಗುರಿ.',
+    hi: 'स्थानीय कौशल. साझा लक्ष्य.',
+  },
+  introSlide2Title: {
+    en: 'Your project.\nYour requirements.',
+    ta: 'உங்கள் வேலை.\nஉங்கள் தேவைகள்.',
+    kn: 'ನಿಮ್ಮ ಯೋಜನೆ.\nನಿಮ್ಮ ಅವಶ್ಯಕತೆಗಳು.',
+    hi: 'आपका काम.\nआपकी ज़रूरतें.',
+  },
+  introSlide2Sub: {
+    en: 'Choose a location and schedule. Compare real quotations from eligible workers before you hire.',
+    ta: 'இடம் மற்றும் நேரத்தைத் தேர்வு செய்யுங்கள். வேலைக்கு எடுக்கும் முன் தகுதியான தொழிலாளர்களின் கூலி விவரங்களை ஒப்பிடுங்கள்.',
+    kn: 'ಸ್ಥಳ ಮತ್ತು ಸಮಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಕೆಲಸಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳುವ ಮೊದಲು ಅರ್ಹ ಕಾರ್ಮಿಕರ ದರಗಳನ್ನು ಹೋಲಿಸಿ.',
+    hi: 'जगह और समय चुनें। काम पर रखने से पहले योग्य कारीगरों के असली कोटेशन की तुलना करें।',
+  },
+  introSlide2Caption: {
+    en: 'A CLEAR PATH FROM JOB TO CREW',
+    ta: 'வேலையிலிருந்து குழுவுக்கான தெளிவான வழி',
+    kn: 'ಕೆಲಸದಿಂದ ತಂಡಕ್ಕೆ ಸ್ಪಷ್ಟ ದಾರಿ',
+    hi: 'काम से टीम तक स्पष्ट रास्ता',
+  },
+  introSlide3Title: {
+    en: 'Build your\nnext opportunity.',
+    ta: 'உங்கள் அடுத்த\nவாய்ப்பை உருவாக்குங்கள்.',
+    kn: 'ನಿಮ್ಮ ಮುಂದಿನ\nಅವಕಾಶವನ್ನು ನಿರ್ಮಿಸಿ.',
+    hi: 'अपना अगला\nअवसर बनाएं.',
+  },
+  introSlide3Sub: {
+    en: 'Work independently or as a team. Set your service areas and manage quotations and bookings in one place.',
+    ta: 'தனியாகவோ குழுவாகவோ வேலை செய்யுங்கள். உங்கள் பகுதிகளை அமைத்து கூலி விவரங்களையும் முன்பதிவுகளையும் ஒரே இடத்தில் நிர்வகியுங்கள்.',
+    kn: 'ಸ್ವತಂತ್ರವಾಗಿ ಅಥವಾ ತಂಡವಾಗಿ ಕೆಲಸ ಮಾಡಿ. ಸೇವಾ ಪ್ರದೇಶಗಳನ್ನು ಹೊಂದಿಸಿ ಮತ್ತು ದರ ಹಾಗೂ ಬುಕಿಂಗ್‌ಗಳನ್ನು ಒಂದೇ ಕಡೆ ನಿರ್ವಹಿಸಿ.',
+    hi: 'अकेले या टीम के साथ काम करें। अपने सेवा क्षेत्र सेट करें और कोटेशन व बुकिंग एक ही जगह संभालें।',
+  },
+  introSlide3Caption: {
+    en: 'FOR CUSTOMERS AND WORKERS',
+    ta: 'வாடிக்கையாளர்கள் & தொழிலாளர்களுக்கு',
+    kn: 'ಗ್ರಾಹಕರು ಮತ್ತು ಕಾರ್ಮಿಕರಿಗಾಗಿ',
+    hi: 'ग्राहकों और कारीगरों के लिए',
+  },
+  introContinue: {
+    en: 'Continue',
+    ta: 'தொடர்க',
+    kn: 'ಮುಂದುವರಿಸಿ',
+    hi: 'आगे बढ़ें',
+  },
+  introPrevious: {
+    en: 'Previous',
+    ta: 'முந்தையது',
+    kn: 'ಹಿಂದಿನದು',
+    hi: 'पिछला',
+  },
+  introGetStarted: {
+    en: 'Get started',
+    ta: 'தொடங்குங்கள்',
+    kn: 'ಪ್ರಾರಂಭಿಸಿ',
+    hi: 'शुरू करें',
+  },
+  introSkip: {
+    en: 'Sign in or skip introduction',
+    ta: 'உள்நுழையவும் அல்லது அறிமுகத்தைத் தவிர்க்கவும்',
+    kn: 'ಸೈನ್ ಇನ್ ಮಾಡಿ ಅಥವಾ ಪರಿಚಯ ಬಿಡಿ',
+    hi: 'साइन इन करें या परिचय छोड़ें',
   },
   loginHelper: {
     en: 'Sign in with Google or your 10-digit mobile number to see jobs and bookings.',
