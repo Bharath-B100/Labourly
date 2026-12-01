@@ -18,6 +18,7 @@ import { Action, Select, Loading, EmptyState } from '../../components/ui';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import { VoiceSearchBar } from '../../components/VoiceSearchBar';
 import { useAppConfig } from '../../hooks/useAppConfig';
+import { formatNetworkError } from '../../utils/networkError';
 
 const initial = {
   tradeId: '',
@@ -749,7 +750,10 @@ function DiscoverContent({
           <View className="gap-3">
             <EmptyState
               title="Unable to load workers"
-              description={workers.error.message}
+              description={formatNetworkError(
+                workers.error,
+                'Could not load workers. Please try again.',
+              )}
             />
             <Action
               label="Retry search"

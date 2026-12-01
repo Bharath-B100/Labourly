@@ -503,3 +503,25 @@ test('VoiceSearchBar quick preset resolves Coimbatore in Tamil Nadu (stateCode 2
     screen.getByText('Coimbatore, Tamil Nadu · City centre'),
   ).toBeTruthy();
 });
+
+test('offline or raw Java ConnectException worker search errors show friendly retry guidance', async () => {
+  jest
+    .mocked(searchWorkers)
+    .mockRejectedValue(
+      new Error(
+        'fetch failed: java.net.ConnectException: Failed to connect to /10.0.2.2:8084',
+      ),
+    );
+  await render(
+    <QueryClientProvider client={client}>
+      <DiscoverScreen />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Unable to load workers');
+  expect(
+    screen.getByText(
+      'No internet connection or server unreachable. Check Wi-Fi or mobile data and tap Try again.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/java\.net\.ConnectException/)).toBeNull();
+});
