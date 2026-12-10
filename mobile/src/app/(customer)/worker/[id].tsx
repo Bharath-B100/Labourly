@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -15,11 +15,18 @@ import {
 } from '../../../api/reviews';
 import { listEntityMedia, type MediaAssetView } from '../../../api/media';
 import { useSession } from '../../../auth/session';
-import { Action, EmptyState, Loading, Screen } from '../../../components/ui';
+import {
+  Action,
+  EmptyState,
+  Loading,
+  Screen,
+  AnimatedPressable,
+} from '../../../components/ui';
 import { GlassCard, palette } from '../../../components/theme';
 import { SaveWorkerButton } from '../../../components/SaveWorkerButton';
 import { PhotoGalleryStrip } from '../../../components/PhotoGalleryStrip';
 import { getDefaultWorkerAvatar } from '../../../assets/defaultAvatars';
+import { formatNetworkError } from '../../../utils/networkError';
 
 export default function WorkerDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -68,7 +75,10 @@ export default function WorkerDetailsScreen() {
       <Screen>
         <EmptyState
           title="Unable to load this worker"
-          description={query.error.message}
+          description={formatNetworkError(
+            query.error,
+            'Could not load this worker. Please try again.',
+          )}
         />
         <Action
           label="Retry"
@@ -91,9 +101,7 @@ export default function WorkerDetailsScreen() {
       const data = await getWorkerRatingSummary(id);
       setReviewsSummary(data);
     } catch (err: unknown) {
-      setReviewsError(
-        err instanceof Error ? err.message : 'Unable to load reviews.',
-      );
+      setReviewsError(formatNetworkError(err, 'Unable to load reviews.'));
     } finally {
       setLoadingReviews(false);
     }
@@ -341,7 +349,7 @@ export default function WorkerDetailsScreen() {
                       {job.trade} · {job.city}
                     </Text>
                   </View>
-                  <Pressable
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel={`Send invite for ${job.title}`}
                     disabled={sent || sending}
@@ -362,7 +370,7 @@ export default function WorkerDetailsScreen() {
                     >
                       {sent ? '✓ Invited' : sending ? 'Sending...' : 'Invite'}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 </View>
               );
             })
@@ -421,7 +429,7 @@ export default function WorkerDetailsScreen() {
           emptyLabel={`No work sample photos uploaded yet by ${worker.name}.`}
         />
       ) : (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="View worker portfolio photos"
           onPress={() => void handleLoadPortfolioPhotos()}
@@ -444,7 +452,7 @@ export default function WorkerDetailsScreen() {
           <Text style={{ fontSize: 13, fontWeight: '800', color: '#B45309' }}>
             {loadingPhotos ? 'Loading...' : 'View photos →'}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {/* Verified Customer Reviews (loaded on tap to stay lightweight) */}
@@ -468,7 +476,7 @@ export default function WorkerDetailsScreen() {
           <Text style={{ fontSize: 17, fontWeight: '800', color: palette.ink }}>
             ⭐ Verified Job Reviews
           </Text>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Load verified reviews"
             onPress={() => void handleLoadReviews()}
@@ -488,7 +496,7 @@ export default function WorkerDetailsScreen() {
                   ? 'Refresh'
                   : 'See reviews'}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
         {reviewsError && (
           <Text style={{ color: '#B91C1C', fontSize: 13 }}>{reviewsError}</Text>

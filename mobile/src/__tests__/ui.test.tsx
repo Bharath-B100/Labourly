@@ -5,7 +5,8 @@ import {
   fireEvent,
   cleanup,
 } from '@testing-library/react-native';
-import { Action, Select } from '../components/ui';
+import { Text } from 'react-native';
+import { Action, AnimatedPressable, Select } from '../components/ui';
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView:
@@ -91,4 +92,20 @@ test('busy action blocks repeat submission and exposes loading state', async () 
   await view.rerender(<Action label="Save" onPress={submit} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(submit).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('action-icon')).toBeTruthy();
+});
+
+test('plain text actions receive an icon while retaining their accessible label', async () => {
+  await render(
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel="Open booking"
+      onPress={jest.fn()}
+    >
+      <Text>Open booking</Text>
+    </AnimatedPressable>,
+  );
+
+  expect(screen.getByRole('button', { name: 'Open booking' })).toBeTruthy();
+  expect(screen.getByTestId('pressable-action-icon')).toBeTruthy();
 });

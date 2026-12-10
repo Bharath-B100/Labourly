@@ -1,14 +1,7 @@
 import { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Action } from './ui';
+import { Action, AnimatedPressable } from './ui';
 import {
   getMyBookingReview,
   submitBookingReview,
@@ -151,7 +144,7 @@ export function BookingReviewCard({
         }}
       >
         {[1, 2, 3, 4, 5].map((star) => (
-          <Pressable
+          <AnimatedPressable
             key={star}
             accessibilityRole="button"
             accessibilityLabel={`Rate ${star} star${star > 1 ? 's' : ''}`}
@@ -172,7 +165,7 @@ export function BookingReviewCard({
               size={26}
               color="#202326"
             />
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
 
@@ -181,7 +174,7 @@ export function BookingReviewCard({
         {COMPLIMENT_CHIPS.map((chip) => {
           const included = comment.includes(chip);
           return (
-            <Pressable
+            <AnimatedPressable
               key={chip}
               accessibilityRole="button"
               onPress={() =>
@@ -207,7 +200,7 @@ export function BookingReviewCard({
               >
                 {chip}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>

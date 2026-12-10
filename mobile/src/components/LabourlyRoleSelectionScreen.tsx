@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
+import { AnimatedPressable } from './ui';
 
 export type UserRole = 'contractor' | 'engineer' | 'architect';
 
@@ -65,7 +66,7 @@ export function LabourlyRoleSelectionScreen({
           {ROLES.map((role) => {
             const isSelected = selectedRole === role.id;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={role.id}
                 onPress={() => setSelectedRole(role.id)}
                 accessibilityRole="radio"
@@ -99,14 +100,14 @@ export function LabourlyRoleSelectionScreen({
                 >
                   {isSelected && <View style={styles.radioInnerFilled} />}
                 </View>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
 
         {/* Bottom CTA Continue Button */}
         <View style={styles.bottomSection}>
-          <Pressable
+          <AnimatedPressable
             onPress={() => onContinue?.(selectedRole)}
             accessibilityRole="button"
             accessibilityLabel="Continue with selected role"
@@ -116,7 +117,7 @@ export function LabourlyRoleSelectionScreen({
             ]}
           >
             <Text style={styles.continueText}>Continue</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>

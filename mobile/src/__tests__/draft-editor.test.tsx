@@ -39,6 +39,16 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../location/JobLocationPicker', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
   return {
+    jobLocationPayloadFields: (location: any) => ({
+      locationSource: location.locationSource,
+      locationStateId: location.locationStateId,
+      locationCityId: location.locationCityId,
+      lat: location.lat,
+      lng: location.lng,
+      city: location.city,
+      district: location.district,
+      stateCode: location.stateCode,
+    }),
     JobLocationPicker: ({ onChange }: any) => (
       <Pressable
         onPress={() =>
@@ -190,7 +200,7 @@ test('only explicit Save updates the existing ID once; subsequent exit is allowe
   await fireEvent.changeText(s.getByLabelText('Title'), 'Changed draft title');
   await fireEvent.press(s.getByText('Confirm selected location'));
   noMutation();
-  await fireEvent.press(s.getByText('Save draft'));
+  await fireEvent.press(s.getByText('Save changes'));
   await waitFor(() => expect(mockReplace).toHaveBeenCalled());
   const writes = jest
     .mocked(apiJson)
@@ -215,11 +225,8 @@ test('only explicit Save updates the existing ID once; subsequent exit is allowe
 });
 test('missing location and stale update failures do not clear edited values', async () => {
   const s = await open();
-  await fireEvent.press(s.getByText('Save draft'));
-  expect(Alert.alert).toHaveBeenCalledWith(
-    'Error',
-    'Choose and confirm the job location.',
-  );
+  await fireEvent.press(s.getByText('Save changes'));
+  expect(s.getByText('Choose and confirm the job location.')).toBeTruthy();
   noMutation();
   await fireEvent.changeText(s.getByLabelText('Title'), 'Unsaved title');
   await fireEvent.press(s.getByText('Confirm selected location'));
@@ -228,12 +235,11 @@ test('missing location and stale update failures do not clear edited values', as
     .mockRejectedValueOnce(
       new Error('This draft changed. Reload before saving.'),
     );
-  await fireEvent.press(s.getByText('Save draft'));
+  await fireEvent.press(s.getByText('Save changes'));
   await waitFor(() =>
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Error',
-      'This draft changed. Reload before saving.',
-    ),
+    expect(
+      s.getByText('This draft changed. Reload before saving.'),
+    ).toBeTruthy(),
   );
   expect(s.getByDisplayValue('Unsaved title')).toBeTruthy();
   expect(mockReplace).not.toHaveBeenCalled();

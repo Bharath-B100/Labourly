@@ -6,7 +6,6 @@ import {
   Text,
   TextInput,
   ScrollView,
-  Pressable,
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
@@ -21,7 +20,7 @@ import {
 } from '../api/chat';
 import { getMyBookings } from '../api/quotations';
 import { palette, GlassCard, glassSurface } from './theme';
-import { Action, KeyboardAvoidView } from './ui';
+import { Action, KeyboardAvoidView, AnimatedPressable } from './ui';
 import { ChatSafetyControls } from './ChatSafetyControls';
 
 export interface LabourlyLiveChatProps {
@@ -48,7 +47,13 @@ export function LabourlyLiveChat(props: LabourlyLiveChatProps) {
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+      style={{
+        flex: 1,
+        width: '100%',
+        maxWidth: 960,
+        alignSelf: 'center',
+        backgroundColor: '#FFFFFF',
+      }}
     >
       <AccountChat key={userId || 'signed-out'} {...props} accountId={userId} />
     </SafeAreaView>
@@ -374,7 +379,7 @@ function AccountChat({
             gap: 10,
           }}
         >
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Back to messages"
             onPress={() => setActiveThreadId(null)}
@@ -388,10 +393,10 @@ function AccountChat({
             }}
           >
             <Ionicons name="arrow-back" size={20} color={palette.ink} />
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Avatar */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => setShowTeamModal(true)}
             style={{
               width: 42,
@@ -413,10 +418,10 @@ function AccountChat({
                 {thread?.otherUserName?.charAt(0) || 'W'}
               </Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Contact & Team Name */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => setShowTeamModal(true)}
             style={{ flex: 1, gap: 1 }}
           >
@@ -446,10 +451,10 @@ function AccountChat({
                 ? `${teamSize ? `Team of ${teamSize}` : 'Team size not provided'} · ${thread?.requirementTitle || 'Job'}`
                 : `🛠️ ${thread?.tradeName || 'Worker'} · ${thread?.requirementTitle || 'Job'}`}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Action: Voice Call (Zero Number Sharing) */}
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Voice Call"
             onPress={() => startCall('voice')}
@@ -463,10 +468,10 @@ function AccountChat({
             }}
           >
             <Ionicons name="call" size={19} color="#16A34A" />
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Action: Video Call (Instagram-Style Zero Number Sharing) */}
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Video Call"
             onPress={() => startCall('video')}
@@ -480,10 +485,10 @@ function AccountChat({
             }}
           >
             <Ionicons name="videocam" size={20} color="#2563EB" />
-          </Pressable>
+          </AnimatedPressable>
 
           {/* Action: Project & Team Roster */}
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="View Team & Project Details"
             onPress={() => setShowTeamModal(true)}
@@ -501,7 +506,7 @@ function AccountChat({
               size={22}
               color={palette.ink}
             />
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {/* Security & Zero Number Sharing Notice Banner */}
@@ -648,7 +653,7 @@ function AccountChat({
                       In-app encrypted · Zero number shared
                     </Text>
                   </View>
-                  <Pressable
+                  <AnimatedPressable
                     onPress={() => startCall(isVideo ? 'video' : 'voice')}
                     style={{
                       backgroundColor: palette.yellow,
@@ -666,7 +671,7 @@ function AccountChat({
                     >
                       Call back
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 </View>
               );
             }
@@ -761,7 +766,7 @@ function AccountChat({
             'When can you start?',
             'Please confirm the schedule',
           ].map((chip) => (
-            <Pressable
+            <AnimatedPressable
               key={chip}
               onPress={() => setMessageInput(chip)}
               style={{
@@ -778,7 +783,7 @@ function AccountChat({
               >
                 {chip}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ))}
         </ScrollView>
 
@@ -807,7 +812,7 @@ function AccountChat({
                 {String(voiceSeconds).padStart(2, '0')}
               </Text>
             </View>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Cancel voice recording"
               onPress={() => {
@@ -821,7 +826,7 @@ function AccountChat({
               >
                 Cancel
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         )}
 
@@ -838,7 +843,7 @@ function AccountChat({
             gap: 8,
           }}
         >
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={
               isRecordingVoice ? 'Stop voice note' : 'Record voice note'
@@ -858,7 +863,7 @@ function AccountChat({
               size={22}
               color="#FFFFFF"
             />
-          </Pressable>
+          </AnimatedPressable>
           <TextInput
             accessibilityLabel="Message text"
             maxLength={2000}
@@ -879,7 +884,7 @@ function AccountChat({
             }}
             multiline
           />
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
             disabled={
@@ -907,7 +912,7 @@ function AccountChat({
                 color={messageInput.trim() ? palette.ink : palette.muted}
               />
             )}
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {/* ─────────────────────────────────────────────────────────────────────────────
@@ -956,7 +961,7 @@ function AccountChat({
                     {thread?.requirementTitle}
                   </Text>
                 </View>
-                <Pressable
+                <AnimatedPressable
                   onPress={() => setShowTeamModal(false)}
                   style={{
                     width: 36,
@@ -968,7 +973,7 @@ function AccountChat({
                   }}
                 >
                   <Ionicons name="close" size={20} color={palette.ink} />
-                </Pressable>
+                </AnimatedPressable>
               </View>
 
               <ScrollView contentContainerStyle={{ gap: 14 }}>
@@ -1158,7 +1163,7 @@ function AccountChat({
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {onBack && (
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={onBack}
@@ -1172,7 +1177,7 @@ function AccountChat({
               }}
             >
               <Ionicons name="arrow-back" size={22} color={palette.ink} />
-            </Pressable>
+            </AnimatedPressable>
           )}
           <Text
             accessibilityRole="header"
@@ -1191,7 +1196,7 @@ function AccountChat({
             padding: 3,
           }}
         >
-          <Pressable
+          <AnimatedPressable
             onPress={() => setActiveTab('messages')}
             style={{
               flex: 1,
@@ -1211,8 +1216,8 @@ function AccountChat({
             >
               💬 Work Messages
             </Text>
-          </Pressable>
-          <Pressable
+          </AnimatedPressable>
+          <AnimatedPressable
             onPress={() => setActiveTab('assistant')}
             style={{
               flex: 1,
@@ -1232,7 +1237,7 @@ function AccountChat({
             >
               Help guide
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
 
@@ -1266,7 +1271,7 @@ function AccountChat({
                 const isTeam =
                   thread.workerType === 'TEAM' || Boolean(thread.teamName);
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={thread.threadId}
                     accessibilityRole="button"
                     accessibilityLabel={`Chat with ${thread.otherUserName}`}
@@ -1375,7 +1380,7 @@ function AccountChat({
                         </Text>
                       </View>
                     )}
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
@@ -1570,7 +1575,7 @@ function AccountChat({
                       {msg.text}
                     </Text>
                     {msg.action && (
-                      <Pressable
+                      <AnimatedPressable
                         onPress={msg.action.onPress}
                         style={{
                           backgroundColor: palette.yellow,
@@ -1590,7 +1595,7 @@ function AccountChat({
                         >
                           {msg.action.label} →
                         </Text>
-                      </Pressable>
+                      </AnimatedPressable>
                     )}
                   </View>
                   <Text
@@ -1631,7 +1636,7 @@ function AccountChat({
               '👥 How do team bookings work?',
               '💰 How are quotations calculated?',
             ].map((prompt) => (
-              <Pressable
+              <AnimatedPressable
                 key={prompt}
                 onPress={() => handleAssistantSend(prompt)}
                 style={{
@@ -1652,7 +1657,7 @@ function AccountChat({
                 >
                   {prompt}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             ))}
           </ScrollView>
 
@@ -1687,7 +1692,7 @@ function AccountChat({
                 color: palette.ink,
               }}
             />
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Ask assistant"
               disabled={!assistantInput.trim()}
@@ -1708,7 +1713,7 @@ function AccountChat({
                 size={18}
                 color={assistantInput.trim() ? palette.ink : palette.muted}
               />
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </KeyboardAvoidView>
       )}

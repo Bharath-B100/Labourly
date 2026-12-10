@@ -1,6 +1,6 @@
 import { useSession } from '../../../auth/session';
 import { GlassBackdrop } from '../../../components/theme';
-import { Action } from '../../../components/ui';
+import { Action, AnimatedPressable } from '../../../components/ui';
 import { FriendlyErrorBanner } from '../../../components/FriendlyErrorBanner';
 import { BookingLifecycleControls } from '../../../components/BookingLifecycleControls';
 import { BookingReviewCard } from '../../../components/BookingReviewCard';
@@ -17,7 +17,6 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
-  Pressable,
   Linking,
   Share,
 } from 'react-native';
@@ -264,7 +263,10 @@ export default function BookingDetailsScreen() {
   ];
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View className="px-4 pt-4 pb-2 bg-surface border-b border-outline shadow-sm z-10 flex-row justify-between items-center">
         <Text className="text-xl font-bold text-ink">Booking Details</Text>
@@ -453,7 +455,7 @@ export default function BookingDetailsScreen() {
                   ? `📞 ${t('callCustomer', 'Call Customer')}${booking.customerName ? ` (${booking.customerName})` : ''}`
                   : `📞 ${t('callWorker', 'Call Worker')} (${booking.workerName})`;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel={callLabel}
                     onPress={() => void handleCallCounterparty(phone)}
@@ -478,12 +480,12 @@ export default function BookingDetailsScreen() {
                     >
                       {callLabel}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })()}
 
             {/* One-Tap Google Maps Directions */}
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Open Directions in Google Maps"
               onPress={() => void handleOpenDirections()}
@@ -504,7 +506,7 @@ export default function BookingDetailsScreen() {
               >
                 🗺️ {t('openMaps', 'Open Directions in Google Maps')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
 
             <Action
               label={
@@ -668,7 +670,7 @@ export default function BookingDetailsScreen() {
 
         {/* Job Wage Receipt Share & Issue Report */}
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Share Job Receipt"
             onPress={() => void handleShareReceipt()}
@@ -689,8 +691,8 @@ export default function BookingDetailsScreen() {
             >
               🧾 {t('shareReceipt', 'Share Receipt')}
             </Text>
-          </Pressable>
-          <Pressable
+          </AnimatedPressable>
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Report booking issue"
             onPress={() => router.push('/support')}
@@ -711,7 +713,7 @@ export default function BookingDetailsScreen() {
             >
               ⚠️ {t('reportIssue', 'Report Issue')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {booking.status === 'CONFIRMED' && !showCancel && (
@@ -743,7 +745,7 @@ export default function BookingDetailsScreen() {
               {QUICK_CANCEL_REASONS.map((reason) => {
                 const active = cancelReason === reason;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={reason}
                     accessibilityRole="button"
                     onPress={() => setCancelReason(reason)}
@@ -765,7 +767,7 @@ export default function BookingDetailsScreen() {
                     >
                       {reason}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>

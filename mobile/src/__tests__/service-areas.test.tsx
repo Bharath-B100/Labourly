@@ -10,6 +10,7 @@ jest.mock('../components/ui', () => {
   const { View, Text, Pressable, TextInput } =
     jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Action: ({ label, onPress, disabled, loading }: any) => (
       <Pressable disabled={disabled || loading} onPress={onPress}>
         <Text>{label}</Text>

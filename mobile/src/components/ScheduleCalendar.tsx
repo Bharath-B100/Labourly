@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { palette } from './theme';
+import { AnimatedPressable } from './ui';
 
 export function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -29,7 +30,7 @@ export function ScheduleCalendar({
           justifyContent: 'space-between',
         }}
       >
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="Previous month"
           onPress={() =>
@@ -43,7 +44,7 @@ export function ScheduleCalendar({
           }}
         >
           <Text style={{ color: palette.ink, fontSize: 24 }}>‹</Text>
-        </Pressable>
+        </AnimatedPressable>
         <Text
           accessibilityRole="header"
           style={{
@@ -58,7 +59,7 @@ export function ScheduleCalendar({
             year: 'numeric',
           })}
         </Text>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="Next month"
           onPress={() =>
@@ -72,7 +73,7 @@ export function ScheduleCalendar({
           }}
         >
           <Text style={{ color: palette.ink, fontSize: 24 }}>›</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
       <View style={{ flexDirection: 'row' }}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
@@ -99,7 +100,7 @@ export function ScheduleCalendar({
           );
           const disabled = date < today;
           return (
-            <Pressable
+            <AnimatedPressable
               key={date}
               accessibilityRole="button"
               accessibilityLabel={`Select ${date}`}
@@ -126,7 +127,7 @@ export function ScheduleCalendar({
               >
                 {index + 1}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>

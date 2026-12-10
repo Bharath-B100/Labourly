@@ -1,15 +1,19 @@
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import {
+  Alert,
+  Image,
   Text,
   View,
-  Pressable,
   Modal,
   ScrollView,
   StyleSheet,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen } from './ui';
+import { Screen, AnimatedPressable } from './ui';
 import { ChatHeaderButton } from './ChatHeaderButton';
 import { WorkerBusyCalendar } from './WorkerBusyCalendar';
 import { openLegalDocument } from '../utils/legalLinks';
@@ -17,6 +21,7 @@ import { useAppLanguage, SupportedLanguage } from '../hooks/useAppLanguage';
 
 export interface ProfileUserData {
   fullName?: string | null;
+  profilePhotoUrl?: string | null;
   phone?: string | null;
   role?: string;
   isPhoneVerified?: boolean;
@@ -95,6 +100,13 @@ type ModalType =
   | 'TERMS'
   | null;
 
+const LANGUAGE_OPTIONS = [
+  { id: 'en', name: 'English', nativeName: 'English', region: 'Default' },
+  { id: 'ta', name: 'Tamil', nativeName: 'தமிழ்', region: 'Tamil Nadu' },
+  { id: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', region: 'Karnataka' },
+  { id: 'hi', name: 'Hindi', nativeName: 'हिंदी', region: 'India' },
+] as const;
+
 export function LabourlyMyProfileScreen({
   user,
   role = 'CUSTOMER',
@@ -129,29 +141,83 @@ export function LabourlyMyProfileScreen({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const [selectedLanguage, setSelectedLanguage] = useState(
-    language === 'ta'
-      ? 'Tamil'
-      : language === 'kn'
-        ? 'Kannada'
-        : language === 'hi'
-          ? 'Hindi'
-          : 'English',
-  );
+  const [languageQuery, setLanguageQuery] = useState('');
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const selectedLanguage =
+    LANGUAGE_OPTIONS.find((item) => item.id === language)?.name ?? 'English';
 
   const locationString = [user?.city, user?.district, user?.state]
     .filter(Boolean)
     .join(', ');
+  const locationCardContent = (
+    <>
+      <View style={styles.locationHeaderRow}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Ionicons name="location" size={18} color="#B45309" />
+          <Text style={styles.locationHeaderLabel}>
+            REGISTERED WORK LOCATION
+          </Text>
+        </View>
+        {onEdit && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={styles.locationEditText}>Edit</Text>
+            <Ionicons name="create-outline" size={16} color="#92400E" />
+          </View>
+        )}
+      </View>
+      <Text style={styles.locationTitle}>{locationString}</Text>
+      {user?.postalCode ? (
+        <Text style={styles.locationPin}>PIN Code: {user.postalCode}</Text>
+      ) : null}
+      {onEdit && (
+        <Text style={styles.locationEditHint}>
+          Tap to update your profile location
+        </Text>
+      )}
+    </>
+  );
 
   const isVerified = user?.isPhoneVerified === true;
   const userInitial = user?.fullName?.trim().charAt(0).toUpperCase() || 'L';
 
   const handleRowClick = (key: string, defaultAction: () => void) => {
-    if (key === 'notifications' && onRowPress) {
-      onRowPress('notifications');
-      return;
-    }
-    defaultAction();
+    if (key === 'notifications') setActiveModal('NOTIFICATIONS');
+    else defaultAction();
+  };
+
+  const confirmLogout = () => {
+    if (!onLogout || busy) return;
+    Alert.alert('Log out?', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true);
+          void Promise.resolve()
+            .then(() => onLogout())
+            .catch(() =>
+              setNotice('Sign out could not be completed. Please try again.'),
+            )
+            .finally(() => setBusy(false));
+        },
+      },
+    ]);
+  };
+
+  const confirmDeletionRequest = () => {
+    Alert.alert(
+      'Request account deletion?',
+      'This opens a deletion request for support to review. Your account is not deleted immediately, and some booking or dispute records may need to be retained.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => onRowPress?.('delete-account'),
+        },
+      ],
+    );
   };
 
   /**
@@ -167,11 +233,13 @@ export function LabourlyMyProfileScreen({
       rightValue?: string;
       rightValueColor?: string;
       isLast?: boolean;
+      tone?: 'default' | 'danger';
     },
   ) => {
     const isLast = options?.isLast ?? false;
+    const isDanger = options?.tone === 'danger';
     return (
-      <Pressable
+      <AnimatedPressable
         key={label}
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -184,13 +252,22 @@ export function LabourlyMyProfileScreen({
       >
         <View style={styles.rowInnerContainer}>
           {/* Left Warm Yellow Icon Bubble */}
-          <View style={styles.iconCircle}>
-            <Ionicons name={icon} size={20} color="#202326" />
+          <View
+            style={[styles.iconCircle, isDanger && styles.dangerIconCircle]}
+          >
+            <Ionicons
+              name={icon}
+              size={20}
+              color={isDanger ? '#B42318' : '#202326'}
+            />
           </View>
 
           {/* Middle Title & Subtitle */}
           <View style={styles.rowTextContainer}>
-            <Text numberOfLines={1} style={styles.rowLabel}>
+            <Text
+              numberOfLines={1}
+              style={[styles.rowLabel, isDanger && styles.dangerRowLabel]}
+            >
               {label}
             </Text>
             {options?.subtitle ? (
@@ -217,7 +294,7 @@ export function LabourlyMyProfileScreen({
           {/* Chevron on Far Right */}
           <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
         </View>
-      </Pressable>
+      </AnimatedPressable>
     );
   };
 
@@ -229,7 +306,7 @@ export function LabourlyMyProfileScreen({
           My Profile
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Edit profile"
             onPress={() => onEdit?.()}
@@ -239,7 +316,7 @@ export function LabourlyMyProfileScreen({
             ]}
           >
             <Ionicons name="create-outline" size={22} color="#202326" />
-          </Pressable>
+          </AnimatedPressable>
           <ChatHeaderButton
             role={role}
             onPress={onRowPress ? () => onRowPress('chat') : undefined}
@@ -253,6 +330,17 @@ export function LabourlyMyProfileScreen({
           {/* Circular Safety Yellow Avatar */}
           <View style={styles.avatarCircle}>
             <Text style={styles.avatarInitialText}>{userInitial}</Text>
+            {!!user?.profilePhotoUrl &&
+              failedAvatarUrl !== user.profilePhotoUrl && (
+                <Image
+                  source={{ uri: user.profilePhotoUrl }}
+                  accessibilityLabel="Profile photo"
+                  onError={() =>
+                    setFailedAvatarUrl(user.profilePhotoUrl ?? null)
+                  }
+                  style={styles.avatarImage}
+                />
+              )}
           </View>
 
           {/* Profile Details Column */}
@@ -290,38 +378,39 @@ export function LabourlyMyProfileScreen({
 
         {/* Registered Work Location Banner */}
         {locationString ? (
-          <View style={styles.locationBanner}>
-            <View style={styles.locationHeaderRow}>
-              <Ionicons name="location" size={16} color="#B45309" />
-              <Text style={styles.locationHeaderLabel}>
-                REGISTERED WORK LOCATION
-              </Text>
-            </View>
-            <Text style={styles.locationTitle}>{locationString}</Text>
-            {user?.postalCode && (
-              <Text style={styles.locationPin}>
-                PIN Code: {user.postalCode}
-              </Text>
-            )}
-
-            {role === 'CUSTOMER' && user?.city && onFindWorkersInCity && (
-              <Pressable
-                onPress={() =>
-                  onFindWorkersInCity(user.city!, user.state || '')
-                }
-                style={({ pressed }) => [
-                  styles.findWorkersButton,
-                  pressed && { opacity: 0.9 },
-                ]}
-              >
-                <Ionicons name="search" size={15} color="#202326" />
-                <Text style={styles.findWorkersButtonText}>
-                  Find workers in {user.city}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          onEdit ? (
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit registered work location"
+              onPress={onEdit}
+              style={({ pressed }) => [
+                styles.locationBanner,
+                pressed && styles.rowPressablePressed,
+              ]}
+            >
+              {locationCardContent}
+            </AnimatedPressable>
+          ) : (
+            <View style={styles.locationBanner}>{locationCardContent}</View>
+          )
         ) : null}
+
+        {role === 'CUSTOMER' && user?.city && onFindWorkersInCity && (
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel={`Find workers in ${user.city}`}
+            onPress={() => onFindWorkersInCity(user.city!, user.state || '')}
+            style={({ pressed }) => [
+              styles.findWorkersButton,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <Ionicons name="search" size={16} color="#202326" />
+            <Text style={styles.findWorkersButtonText}>
+              Find workers in {user.city}
+            </Text>
+          </AnimatedPressable>
+        )}
 
         {user?.isPhoneVerified === true && (
           <Text style={styles.phoneVerifiedNote}>
@@ -339,7 +428,7 @@ export function LabourlyMyProfileScreen({
           <View style={{ gap: 12, marginBottom: 16 }}>
             {/* 1. One-Tap Available / Busy Switch */}
             {onToggleAvailability && (
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="switch"
                 accessibilityLabel="Toggle daily work availability"
                 accessibilityState={{
@@ -447,7 +536,7 @@ export function LabourlyMyProfileScreen({
                     {user?.availability === 'BUSY' ? 'OFF' : 'ON'}
                   </Text>
                 </View>
-              </Pressable>
+              </AnimatedPressable>
             )}
 
             {/* 1b. 14-Day Busy-Date Calendar */}
@@ -716,7 +805,7 @@ export function LabourlyMyProfileScreen({
                     queue.
                   </Text>
                 ) : (
-                  <Pressable
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel="Request Admin Review"
                     disabled={requestingVerification}
@@ -741,14 +830,14 @@ export function LabourlyMyProfileScreen({
                         ? 'Submitting...'
                         : `🛡️ ${t('requestReview', 'Request Admin Review')}`}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 )}
               </View>
             )}
 
             {/* 3. Share My Worker Card (WhatsApp / Native Share Sheet) */}
             {onShareProfile && (
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Share My Worker Card"
                 onPress={() => void onShareProfile()}
@@ -769,7 +858,7 @@ export function LabourlyMyProfileScreen({
                 >
                   📤 {t('shareWorkerCard', 'Share My Worker Card')}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             )}
           </View>
         )}
@@ -817,16 +906,25 @@ export function LabourlyMyProfileScreen({
 
       <Text style={styles.sectionHeader}>Activity & Work</Text>
       <View style={styles.menuCard}>
-        {renderRow('My bookings', 'briefcase-outline', () =>
-          onRowPress?.('bookings'),
+        {renderRow(
+          'My bookings',
+          'briefcase-outline',
+          () => onRowPress?.('bookings'),
+          { subtitle: 'Your confirmed and upcoming work' },
         )}
         {role === 'CUSTOMER' ? (
           <>
-            {renderRow('My jobs and quotations', 'document-text-outline', () =>
-              onRowPress?.('requirements'),
+            {renderRow(
+              'My jobs and quotations',
+              'document-text-outline',
+              () => onRowPress?.('requirements'),
+              { subtitle: 'Track your posted jobs and quotes' },
             )}
-            {renderRow('Saved Workers', 'heart-outline', () =>
-              onRowPress?.('saved-workers'),
+            {renderRow(
+              'Saved Workers',
+              'heart-outline',
+              () => onRowPress?.('saved-workers'),
+              { subtitle: 'Workers you may want to hire again', isLast: true },
             )}
           </>
         ) : (
@@ -868,8 +966,7 @@ export function LabourlyMyProfileScreen({
           )}
       </View>
 
-      {/* Settings & Information (Matching Reference Screenshot) */}
-      <Text style={styles.sectionHeader}>Settings & information</Text>
+      <Text style={styles.sectionHeader}>Account & security</Text>
       <View style={styles.menuCard}>
         {renderRow(
           'KYC Verification',
@@ -889,6 +986,7 @@ export function LabourlyMyProfileScreen({
           'Language',
           'language-outline',
           () => {
+            setLanguageQuery('');
             setNotice(
               selectedLanguage === 'English'
                 ? 'Select your preferred regional language (Tamil, Kannada, Hindi, English).'
@@ -915,13 +1013,17 @@ export function LabourlyMyProfileScreen({
             rightValueColor: '#64748B',
           },
         )}
+      </View>
+
+      <Text style={styles.sectionHeader}>Preferences</Text>
+      <View style={styles.menuCard}>
         {renderRow('Notifications', 'notifications-outline', () =>
           handleRowClick('notifications', () =>
             setActiveModal('NOTIFICATIONS'),
           ),
         )}
         {showWhatsappOptIn && onToggleWhatsappOptIn && (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="switch"
             accessibilityLabel={t(
               'whatsappAlertsTitle',
@@ -985,8 +1087,12 @@ export function LabourlyMyProfileScreen({
                 {whatsappOptIn ? 'ON' : 'OFF'}
               </Text>
             </View>
-          </Pressable>
+          </AnimatedPressable>
         )}
+      </View>
+
+      <Text style={styles.sectionHeader}>Help & support</Text>
+      <View style={styles.menuCard}>
         {renderRow('Help & Support', 'help-circle-outline', () => {
           setNotice(
             'Contact Labourly at labourly.work@gmail.com. No support request has been sent.',
@@ -994,20 +1100,13 @@ export function LabourlyMyProfileScreen({
           setActiveModal('SUPPORT');
         })}
         {onRowPress &&
-          renderRow(
-            'Support requests & account deletion',
-            'help-circle-outline',
-            () => onRowPress('support'),
+          renderRow('Support requests', 'chatbubble-ellipses-outline', () =>
+            onRowPress('support'),
           )}
-        {onRowPress &&
-          renderRow(
-            'Delete Account',
-            'trash-outline',
-            () => onRowPress('delete-account'),
-            {
-              subtitle: 'Request removal of your account & personal data',
-            },
-          )}
+      </View>
+
+      <Text style={styles.sectionHeader}>Legal & privacy</Text>
+      <View style={styles.menuCard}>
         {renderRow('Privacy Policy', 'lock-closed-outline', () => {
           setNotice(
             'Your phone number, job locations, and chat messages are handled privately under our Privacy Policy.',
@@ -1027,6 +1126,26 @@ export function LabourlyMyProfileScreen({
         )}
       </View>
 
+      <Text style={styles.sectionHeader}>Account management</Text>
+      <View style={[styles.menuCard, styles.accountManagementCard]}>
+        {onRowPress &&
+          renderRow('Delete Account', 'trash-outline', confirmDeletionRequest, {
+            subtitle: 'Request removal of your account & personal data',
+            tone: 'danger',
+          })}
+        {onLogout &&
+          renderRow(
+            busy ? 'Signing out…' : 'Log Out',
+            'log-out-outline',
+            confirmLogout,
+            {
+              subtitle: 'Sign out of this device',
+              isLast: true,
+              tone: 'danger',
+            },
+          )}
+      </View>
+
       {/* Information Banner (Accessible Alert) */}
       {!!notice && (
         <View style={styles.alertCard}>
@@ -1040,7 +1159,7 @@ export function LabourlyMyProfileScreen({
               {notice}
             </Text>
           </View>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Dismiss information"
             onPress={() => {
@@ -1053,46 +1172,33 @@ export function LabourlyMyProfileScreen({
             ]}
           >
             <Text style={styles.dismissButtonText}>Dismiss information</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       )}
-
-      {/* Standalone Log Out Button with Red Icon & Text */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Log Out"
-        disabled={!onLogout || busy}
-        onPress={() => {
-          if (busy) return;
-          setBusy(true);
-          void Promise.resolve()
-            .then(() => onLogout?.())
-            .catch(() =>
-              setNotice('Sign out could not be completed. Please try again.'),
-            )
-            .finally(() => setBusy(false));
-        }}
-        style={({ pressed }) => [
-          styles.logoutButton,
-          pressed && styles.logoutButtonPressed,
-        ]}
-      >
-        <Ionicons name="log-out-outline" size={22} color="#EF4444" />
-        <Text style={styles.logoutButtonText}>
-          {busy ? 'Signing out...' : 'Log Out'}
-        </Text>
-      </Pressable>
 
       {/* Interactive Modal Dialogs for Every Single Button */}
       <Modal
         visible={activeModal !== null}
-        animationType="fade"
+        animationType="slide"
         transparent
         onRequestClose={() => setActiveModal(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalContainer}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss profile settings"
+            onPress={() => setActiveModal(null)}
+            style={styles.modalBackdropDismiss}
+          />
+          <View style={styles.modalContainer} accessibilityViewIsModal>
+            <View style={styles.modalHandle} />
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               {/* KYC Modal */}
               {activeModal === 'KYC' && (
                 <View style={styles.modalBody}>
@@ -1108,20 +1214,15 @@ export function LabourlyMyProfileScreen({
                   </View>
                   <View style={styles.modalBox}>
                     <Text style={styles.modalBoxTitle}>
-                      Phone Verification Status
+                      Phone number on account
                     </Text>
-                    <View style={styles.modalStatusRow}>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={18}
-                        color="#16A34A"
-                      />
-                      <Text style={styles.modalStatusTextGreen}>
-                        {user?.phone
-                          ? `${user.phone} (OTP Verified)`
-                          : 'Phone Verified'}
-                      </Text>
-                    </View>
+                    <Text style={styles.modalSubText}>
+                      {user?.phone || 'No phone number on profile'}
+                    </Text>
+                    <Text style={styles.modalDisclaimer}>
+                      SMS verification is not enabled in this version. A phone
+                      number on the account does not establish identity or KYC.
+                    </Text>
                   </View>
                   <View style={styles.modalBox}>
                     <Text style={styles.modalBoxTitle}>
@@ -1147,59 +1248,57 @@ export function LabourlyMyProfileScreen({
                   <Text style={styles.modalSubtitle}>
                     Choose your preferred display language for Labourly.
                   </Text>
-                  {[
-                    {
-                      id: 'en',
-                      base: 'English',
-                      label: 'English',
-                      sub: 'Default',
-                    },
-                    {
-                      id: 'ta',
-                      base: 'Tamil',
-                      label: 'தமிழ் (Tamil)',
-                      sub: 'Coimbatore & Tamil Nadu',
-                    },
-                    {
-                      id: 'kn',
-                      base: 'Kannada',
-                      label: 'ಕನ್ನಡ (Kannada)',
-                      sub: 'Bengaluru & Karnataka',
-                    },
-                    {
-                      id: 'hi',
-                      base: 'Hindi',
-                      label: 'हिंदी (Hindi)',
-                      sub: 'National',
-                    },
-                  ].map((lang) => (
-                    <Pressable
-                      key={lang.label}
+                  <View style={styles.languageSearch}>
+                    <Ionicons name="search-outline" size={18} color="#64748B" />
+                    <TextInput
+                      accessibilityLabel="Search languages"
+                      placeholder="Search languages"
+                      value={languageQuery}
+                      onChangeText={setLanguageQuery}
+                      autoCorrect={false}
+                      style={styles.languageSearchInput}
+                    />
+                  </View>
+                  {LANGUAGE_OPTIONS.filter((item) =>
+                    `${item.name} ${item.nativeName} ${item.region}`
+                      .toLowerCase()
+                      .includes(languageQuery.trim().toLowerCase()),
+                  ).map((lang) => (
+                    <AnimatedPressable
+                      key={lang.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${lang.name}, ${lang.region}`}
+                      accessibilityState={{
+                        checked:
+                          selectedLanguage.toLowerCase() ===
+                          lang.name.toLowerCase(),
+                      }}
                       onPress={() => {
-                        setSelectedLanguage(lang.base);
                         setLanguage(lang.id as SupportedLanguage);
-                        setNotice(
-                          lang.base === 'English'
-                            ? 'Display language set to English.'
-                            : `✅ மொழி மாற்றப்பட்டது: ${lang.label} (Language set to ${lang.base})`,
-                        );
+                        setNotice(`Display language set to ${lang.name}.`);
+                        setLanguageQuery('');
+                        setActiveModal(null);
                       }}
                       style={({ pressed }) => [
                         styles.languageOption,
                         selectedLanguage.toLowerCase() ===
-                          lang.base.toLowerCase() &&
+                          lang.name.toLowerCase() &&
                           styles.languageOptionActive,
                         pressed && { opacity: 0.8 },
                       ]}
                     >
                       <View style={{ flex: 1 }}>
                         <Text style={styles.languageOptionTitle}>
-                          {lang.label}
+                          {lang.nativeName === lang.name
+                            ? lang.name
+                            : `${lang.nativeName} (${lang.name})`}
                         </Text>
-                        <Text style={styles.languageOptionSub}>{lang.sub}</Text>
+                        <Text style={styles.languageOptionSub}>
+                          {lang.region}
+                        </Text>
                       </View>
                       {selectedLanguage.toLowerCase() ===
-                      lang.base.toLowerCase() ? (
+                      lang.name.toLowerCase() ? (
                         <Ionicons
                           name="checkmark-circle"
                           size={22}
@@ -1212,8 +1311,18 @@ export function LabourlyMyProfileScreen({
                           color="#CBD5E1"
                         />
                       )}
-                    </Pressable>
+                    </AnimatedPressable>
                   ))}
+                  {LANGUAGE_OPTIONS.every(
+                    (item) =>
+                      !`${item.name} ${item.nativeName} ${item.region}`
+                        .toLowerCase()
+                        .includes(languageQuery.trim().toLowerCase()),
+                  ) && (
+                    <Text style={styles.modalSubText}>
+                      No supported language matches that search.
+                    </Text>
+                  )}
                 </View>
               )}
 
@@ -1252,10 +1361,24 @@ export function LabourlyMyProfileScreen({
                 <View style={styles.modalBody}>
                   <Text style={styles.modalTitle}>Notifications</Text>
                   <Text style={styles.modalSubText}>
-                    In-app notifications are available from your notification
-                    inbox. Background alerts and notification preferences are
-                    not available yet.
+                    In-app alerts are available in your notification inbox.
+                    Background notification preferences are not available yet.
                   </Text>
+                  {onRowPress && (
+                    <AnimatedPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Open notification inbox"
+                      onPress={() => {
+                        setActiveModal(null);
+                        onRowPress('notifications');
+                      }}
+                      style={styles.modalChatButton}
+                    >
+                      <Text style={styles.modalChatButtonText}>
+                        Open notification inbox
+                      </Text>
+                    </AnimatedPressable>
+                  )}
                 </View>
               )}
               {/* Help & Support Modal */}
@@ -1272,7 +1395,7 @@ export function LabourlyMyProfileScreen({
                     <Text selectable style={styles.modalSubText}>
                       labourly.work@gmail.com
                     </Text>
-                    <Pressable
+                    <AnimatedPressable
                       accessibilityRole="button"
                       accessibilityLabel="Email Labourly support"
                       onPress={async () => {
@@ -1294,7 +1417,7 @@ export function LabourlyMyProfileScreen({
                       <Text style={styles.modalChatButtonText}>
                         Compose support email
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   </View>
                   {!!supportStatus && (
                     <Text accessibilityRole="alert" style={styles.modalSubText}>
@@ -1348,7 +1471,7 @@ export function LabourlyMyProfileScreen({
                       labourly.work@gmail.com.
                     </Text>
                   </View>
-                  <Pressable
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel="Open full Privacy Policy online"
                     onPress={() => {
@@ -1373,8 +1496,8 @@ export function LabourlyMyProfileScreen({
                     >
                       Open full Privacy Policy ↗
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </AnimatedPressable>
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel="Open account deletion page online"
                     onPress={() => {
@@ -1399,7 +1522,7 @@ export function LabourlyMyProfileScreen({
                     >
                       Open Account Deletion Page ↗
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 </View>
               )}
 
@@ -1436,7 +1559,7 @@ export function LabourlyMyProfileScreen({
                       outcomes are not guaranteed.
                     </Text>
                   </View>
-                  <Pressable
+                  <AnimatedPressable
                     accessibilityRole="button"
                     accessibilityLabel="Open full Terms and Conditions online"
                     onPress={() => {
@@ -1461,19 +1584,19 @@ export function LabourlyMyProfileScreen({
                     >
                       Open full Terms &amp; Conditions ↗
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 </View>
               )}
 
-              <Pressable
+              <AnimatedPressable
                 onPress={() => setActiveModal(null)}
                 style={styles.modalCloseButton}
               >
                 <Text style={styles.modalCloseButtonText}>Close</Text>
-              </Pressable>
+              </AnimatedPressable>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );
@@ -1544,6 +1667,16 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
+  },
+  avatarImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    borderRadius: 36,
   },
   avatarInitialText: {
     color: '#202326',
@@ -1623,7 +1756,19 @@ const styles = StyleSheet.create({
   locationHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 6,
+  },
+  locationEditText: {
+    color: '#92400E',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  locationEditHint: {
+    color: '#92400E',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 24,
   },
   locationHeaderLabel: {
     fontSize: 11,
@@ -1713,6 +1858,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
+  },
+  dangerIconCircle: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  dangerRowLabel: {
+    color: '#B42318',
+  },
+  accountManagementCard: {
+    borderColor: '#FECACA',
   },
   rowTextContainer: {
     flex: 1,
@@ -1804,19 +1959,33 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(32, 35, 38, 0.65)',
-    justifyContent: 'center',
-    padding: 20,
+    justifyContent: 'flex-end',
+  },
+  modalBackdropDismiss: {
+    ...StyleSheet.absoluteFill,
   },
   modalContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 22,
-    maxHeight: '85%',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 24,
+    maxHeight: '88%',
+    width: '100%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 10,
+  },
+  modalHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: '#D1D5DB',
+    marginBottom: 14,
   },
   modalBody: {
     gap: 14,
@@ -1906,6 +2075,23 @@ const styles = StyleSheet.create({
   languageOptionActive: {
     borderColor: '#FFCC25',
     backgroundColor: '#FFFDF5',
+  },
+  languageSearch: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  languageSearchInput: {
+    flex: 1,
+    minHeight: 44,
+    color: '#202326',
+    fontSize: 15,
   },
   languageOptionTitle: {
     fontSize: 15,

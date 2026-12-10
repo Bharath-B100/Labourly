@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AnimatedPressable } from './ui';
+import { ScrollView, Text, View } from 'react-native';
 import { useAppLanguage } from '../hooks/useAppLanguage';
 
 function buildNext14Days(): { iso: string; dayName: string; dayNum: string }[] {
@@ -69,7 +70,7 @@ export function WorkerBusyCalendar({
           const isBusy = blockedSet.has(d.iso);
           const isUpdating = updatingDate === d.iso;
           return (
-            <Pressable
+            <AnimatedPressable
               key={d.iso}
               accessibilityRole="button"
               accessibilityLabel={`${d.iso} ${isBusy ? 'Busy' : 'Free'}`}
@@ -115,7 +116,7 @@ export function WorkerBusyCalendar({
               >
                 {isBusy ? 'Busy' : 'Free'}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>

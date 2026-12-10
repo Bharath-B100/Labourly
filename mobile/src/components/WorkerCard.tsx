@@ -1,4 +1,5 @@
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { AnimatedPressable } from './ui';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { WorkerCard as WorkerCardType } from '../api/marketplace';
 import { palette } from './theme';
@@ -14,7 +15,7 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
     }[worker.availability] ?? 'Availability not provided';
   return (
     <View style={styles.card}>
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={`View ${worker.name}, ${worker.trade}`}
         onPress={() => router.push(`/(customer)/worker/${worker.id}`)}
@@ -77,7 +78,7 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
             <Text style={styles.text}>Next available date not provided</Text>
           )}
         </View>
-      </Pressable>
+      </AnimatedPressable>
       <SaveWorkerButton key={worker.id} workerId={worker.id} compact />
     </View>
   );

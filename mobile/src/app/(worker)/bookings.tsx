@@ -1,14 +1,8 @@
 import { GlassBackdrop } from '../../components/theme';
-import { Action } from '../../components/ui';
+import { Action, AnimatedPressable } from '../../components/ui';
 import { FriendlyErrorBanner } from '../../components/FriendlyErrorBanner';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
-import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  Pressable,
-} from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -134,14 +128,17 @@ function BookingCard({
               fontWeight: '700',
             }}
           >
-            {t('paymentGuaranteed', 'Payment Protected in Escrow')}
+            {t(
+              'paymentUnavailable',
+              'Payment handling is not available in Labourly yet',
+            )}
           </Text>
         </View>
       )}
 
       {/* Chunky Green Direct Call & Chat Button */}
       {isActive && (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={`Call or chat about ${booking.requirementTitle}`}
           onPress={(e) => {
@@ -165,7 +162,7 @@ function BookingCard({
               ? 'வாடிக்கையாளரிடம் பேசவும் (Call & Chat)'
               : 'Call & Chat Customer'}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
     </View>
   );
@@ -183,7 +180,10 @@ export default function BookingsScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View
         className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10"
@@ -265,7 +265,7 @@ export default function BookingsScreen() {
           </View>
         ) : (
           bookings.map((b) => (
-            <Pressable
+            <AnimatedPressable
               key={b.id}
               accessibilityRole="button"
               accessibilityLabel={`View booking: ${b.requirementTitle}`}
@@ -277,7 +277,7 @@ export default function BookingsScreen() {
                   router.push(`/(worker)/chat?bookingId=${b.id}`)
                 }
               />
-            </Pressable>
+            </AnimatedPressable>
           ))
         )}
       </ScrollView>

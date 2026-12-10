@@ -1,14 +1,8 @@
 import { GlassBackdrop } from '../../components/theme';
-import { Action, Select } from '../../components/ui';
+import { Action, Select, AnimatedPressable } from '../../components/ui';
 import { FriendlyErrorBanner } from '../../components/FriendlyErrorBanner';
 import { useState, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  Pressable,
-} from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getOpportunities, RequirementView } from '../../api/marketplace';
 import { RequirementCard } from '../../components/RequirementCard';
@@ -114,7 +108,10 @@ function FindJobs() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View
         style={{
@@ -163,7 +160,7 @@ function FindJobs() {
           {SUPPORTED_LANGUAGES.map((lang) => {
             const active = language === lang.code;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={lang.code}
                 accessibilityRole="button"
                 accessibilityLabel={`Switch language to ${lang.name}`}
@@ -188,7 +185,7 @@ function FindJobs() {
                 >
                   {lang.nativeName}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>

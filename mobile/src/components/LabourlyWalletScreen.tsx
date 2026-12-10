@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Action, Screen } from './ui';
+import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { Action, Screen, AnimatedPressable } from './ui';
 import { GlassCard, palette } from './theme';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAppLanguage } from '../hooks/useAppLanguage';
@@ -18,6 +11,7 @@ import {
   type WalletSummaryView,
 } from '../api/payments';
 import { hasRole, useSession } from '../auth/session';
+import { formatNetworkError } from '../utils/networkError';
 
 export interface LabourlyWalletScreenProps {
   onBack: () => void;
@@ -36,6 +30,7 @@ export function LabourlyWalletScreen({
 
   const [summary, setSummary] = useState<WalletSummaryView | null>(null);
   const [loading, setLoading] = useState(enabled);
+  const [loadError, setLoadError] = useState('');
   const [upiInput, setUpiInput] = useState('');
   const [holderInput, setHolderInput] = useState('');
   const [savingUpi, setSavingUpi] = useState(false);
@@ -43,11 +38,17 @@ export function LabourlyWalletScreen({
   const load = useCallback(async () => {
     if (!enabled) return;
     setLoading(true);
+    setLoadError('');
     try {
       const data = await getMyWalletSummary();
       setSummary(data);
-    } catch {
-      // keep silent if offline
+    } catch (e: unknown) {
+      setLoadError(
+        formatNetworkError(
+          e,
+          'Could not load wallet summary. Please try again.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -58,10 +59,20 @@ export function LabourlyWalletScreen({
     let mounted = true;
     void getMyWalletSummary()
       .then((data) => {
-        if (mounted) setSummary(data);
+        if (mounted) {
+          setLoadError('');
+          setSummary(data);
+        }
       })
-      .catch(() => {
-        // keep silent if offline
+      .catch((e: unknown) => {
+        if (mounted) {
+          setLoadError(
+            formatNetworkError(
+              e,
+              'Could not load wallet summary. Please try again.',
+            ),
+          );
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -133,6 +144,16 @@ export function LabourlyWalletScreen({
         <View style={{ padding: 24, alignItems: 'center' }}>
           <ActivityIndicator size="large" color={palette.ink} />
         </View>
+      ) : loadError && !summary ? (
+        <GlassCard style={{ gap: 12 }}>
+          <Text
+            accessibilityRole="alert"
+            style={{ color: '#991B1B', fontSize: 15, fontWeight: '700' }}
+          >
+            {loadError}
+          </Text>
+          <Action label="Retry" onPress={() => void load()} />
+        </GlassCard>
       ) : (
         <>
           <GlassCard style={{ gap: 12 }}>
@@ -222,7 +243,7 @@ export function LabourlyWalletScreen({
                   color: palette.ink,
                 }}
               />
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 onPress={() => void handleSaveUpi()}
                 disabled={savingUpi}
@@ -243,7 +264,7 @@ export function LabourlyWalletScreen({
                 >
                   {savingUpi ? 'Saving…' : 'Save UPI Payout ID'}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </GlassCard>
           )}
 

@@ -89,8 +89,11 @@ beforeEach(() => {
 });
 afterEach(async () => {
   unsubscribe();
-  await cleanup();
-  client.clear();
+  await act(async () => {
+    await client.cancelQueries();
+    client.clear();
+    await cleanup();
+  });
 });
 const mount = () =>
   render(
@@ -187,7 +190,9 @@ test('loading and true empty state are distinct', async () => {
   );
   await mount();
   expect(screen.getByLabelText('Loading notifications')).toBeTruthy();
-  finish({ items: [], unreadCount: 0 });
+  await act(async () => {
+    finish({ items: [], unreadCount: 0 });
+  });
   expect(await screen.findByText('All caught up!')).toBeTruthy();
 });
 test('read failure stays visible and retry synchronizes badge', async () => {

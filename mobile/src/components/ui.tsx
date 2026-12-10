@@ -8,21 +8,167 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  type RefreshControlProps,
+  type PressableProps,
+  type StyleProp,
   ScrollView,
+  StyleSheet,
   Text,
   View,
   type ViewProps,
+  type ViewStyle,
   TextInput,
   type TextInputProps,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  Children,
   useCallback,
   useEffect,
   useRef,
   useState,
+  isValidElement,
+  type ComponentProps,
   type PropsWithChildren,
+  type ReactElement,
+  type ReactNode,
 } from 'react';
+
+const MotionNativePressable = Animated.createAnimatedComponent(Pressable);
+
+/** A lightweight press animation for screen controls that are not full Action buttons. */
+export function AnimatedPressable({
+  children,
+  disabled,
+  onPressIn,
+  onPressOut,
+  style,
+  ...props
+}: PressableProps) {
+  const reduced = useGlassMotion();
+  const [pressed, setPressed] = useState(false);
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => () => scale.stopAnimation(), [scale]);
+
+  const animate = (toValue: number) => {
+    scale.stopAnimation();
+    if (reduced || disabled) {
+      scale.setValue(1);
+      return;
+    }
+    Animated.spring(scale, {
+      toValue,
+      speed: 32,
+      bounciness: 2,
+      useNativeDriver: true,
+    }).start();
+  };
+  const withScale = (value: StyleProp<ViewStyle>) => {
+    const flattened = StyleSheet.flatten(value);
+    return [
+      {
+        ...flattened,
+        transform: [...(flattened?.transform ?? []), { scale }],
+      },
+    ];
+  };
+  // Evaluate pressed callbacks in React state so MotionNativePressable always
+  // receives a static style array (NativeWind drops function style callbacks).
+  const resolvedStyle =
+    typeof style === 'function'
+      ? style({ pressed: !disabled && pressed })
+      : style;
+  const combinedStyle = withScale(resolvedStyle);
+  const childItems =
+    typeof children === 'function' ? [] : Children.toArray(children);
+  const plainTextButton =
+    props.accessibilityRole === 'button' &&
+    childItems.length === 1 &&
+    isValidElement(childItems[0]) &&
+    childItems[0].type === Text;
+  const autoIcon = plainTextButton
+    ? actionIcon(
+        typeof props.accessibilityLabel === 'string'
+          ? props.accessibilityLabel
+          : String(
+              (childItems[0] as ReactElement<{ children?: ReactNode }>).props
+                .children ?? '',
+            ),
+      )
+    : null;
+
+  return (
+    <MotionNativePressable
+      {...props}
+      disabled={disabled}
+      onPressIn={(event) => {
+        if (!disabled) setPressed(true);
+        animate(0.975);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        animate(1);
+        onPressOut?.(event);
+      }}
+      style={
+        combinedStyle as unknown as ComponentProps<
+          typeof MotionNativePressable
+        >['style']
+      }
+    >
+      {autoIcon ? (
+        <View
+          pointerEvents="none"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          <Ionicons
+            accessible={false}
+            testID="pressable-action-icon"
+            name={autoIcon}
+            size={18}
+            color="#202326"
+          />
+          {childItems[0]}
+        </View>
+      ) : (
+        children
+      )}
+    </MotionNativePressable>
+  );
+}
+
+function actionIcon(
+  label: string,
+): ComponentProps<typeof Ionicons>['name'] | null {
+  const value = label.toLocaleLowerCase();
+  if (/retry|try again|reload/.test(value)) return 'refresh-circle-outline';
+  if (/cancel|delete|remove|discard|logout/.test(value))
+    return 'close-circle-outline';
+  if (/close|hide|dismiss/.test(value)) return 'close-outline';
+  if (/save|draft/.test(value)) return 'save-outline';
+  if (/post|publish|create|add/.test(value)) return 'add-circle-outline';
+  if (/send|quote|message/.test(value)) return 'send-outline';
+  if (/location|city|address/.test(value)) return 'location-outline';
+  if (/filter/.test(value)) return 'options-outline';
+  if (/search|find/.test(value)) return 'search-outline';
+  if (/edit|change|update/.test(value)) return 'create-outline';
+  if (/accept|approve|confirm|complete|verify|continue|done/.test(value))
+    return 'checkmark-circle-outline';
+  if (/report|flag/.test(value)) return 'flag-outline';
+  if (/block/.test(value)) return 'ban-outline';
+  if (/call|phone/.test(value)) return 'call-outline';
+  if (/share/.test(value)) return 'share-social-outline';
+  if (/help|support/.test(value)) return 'help-circle-outline';
+  if (/view|open|review|details/.test(value)) return 'eye-outline';
+  return null;
+}
 
 export function KeyboardAvoidView({
   children,
@@ -91,19 +237,35 @@ export function KeyboardAvoidView({
 export function Screen({
   children,
   branded = true,
-}: PropsWithChildren<{ branded?: boolean }>) {
+  refreshControl,
+}: PropsWithChildren<{
+  branded?: boolean;
+  refreshControl?: ReactElement<RefreshControlProps>;
+}>) {
+  const { width, fontScale } = useWindowDimensions();
+  const horizontalPadding =
+    width >= 900 ? 32 : width >= 600 ? 26 : width < 360 ? 14 : 18;
+  const verticalGap = branded ? (width >= 600 ? 28 : 22) : 16;
   const content = (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      refreshControl={refreshControl}
+      testID={refreshControl ? 'screen-pull-refresh' : undefined}
       contentContainerStyle={{
         flexGrow: 1,
-        padding: branded ? 24 : 16,
-        paddingBottom: 32,
+        alignItems: 'center',
+        paddingHorizontal: horizontalPadding,
+        paddingTop: width >= 600 ? 28 : 18,
+        paddingBottom: Math.max(32, 24 * fontScale),
       }}
     >
       <View
-        className="w-full max-w-2xl self-center"
-        style={{ gap: branded ? 24 : 16 }}
+        style={{
+          width: '100%',
+          maxWidth: width >= 600 ? 760 : undefined,
+          alignSelf: 'center',
+          gap: verticalGap,
+        }}
       >
         {branded && <Brand />}
         {children}
@@ -125,6 +287,7 @@ export function Action({
   loading = false,
   variant = 'primary',
   withArrow,
+  icon,
 }: {
   label: string;
   onPress: () => void;
@@ -132,6 +295,7 @@ export function Action({
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'danger' | 'quiet';
   withArrow?: boolean;
+  icon?: ComponentProps<typeof Ionicons>['name'];
 }) {
   const reduced = useGlassMotion();
   const [scale] = useState(() => new Animated.Value(1));
@@ -188,6 +352,15 @@ export function Action({
       >
         {variant !== 'quiet' && <GlassRim radius={30} />}
         {loading && <ActivityIndicator color={foreground} />}
+        {!loading && (
+          <Ionicons
+            accessible={false}
+            testID="action-icon"
+            name={icon ?? actionIcon(label) ?? 'arrow-forward-circle-outline'}
+            size={20}
+            color={foreground}
+          />
+        )}
         <Text
           style={{
             color: foreground,
@@ -322,7 +495,7 @@ export function Select({
   );
   return (
     <View style={{ gap: 8 }}>
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? placeholder}`}
         accessibilityHint="Opens the available options"
@@ -367,7 +540,7 @@ export function Select({
           size={20}
           color="#202326"
         />
-      </Pressable>
+      </AnimatedPressable>
       {open && !disabled && (
         <GlassReveal>
           <View
@@ -400,7 +573,7 @@ export function Select({
                 </Text>
               )}
               {visible.slice(0, maxVisibleOptions).map((option) => (
-                <Pressable
+                <AnimatedPressable
                   key={option.value}
                   accessibilityRole="radio"
                   accessibilityLabel={option.label}
@@ -433,7 +606,7 @@ export function Select({
                       color="#202326"
                     />
                   )}
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </ScrollView>
             {!!maxVisibleOptions && visible.length > maxVisibleOptions && (

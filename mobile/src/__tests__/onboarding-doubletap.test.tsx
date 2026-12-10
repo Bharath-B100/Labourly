@@ -24,7 +24,9 @@ describe('IntroCarousel rapid double-tap protection', () => {
 
   test('rapid double-tap on Slide 2 does not skip Slide 3', async () => {
     const onContinue = jest.fn();
-    await render(<IntroCarousel onContinue={onContinue} stepCooldownMs={450} />);
+    await render(
+      <IntroCarousel onContinue={onContinue} stepCooldownMs={450} />,
+    );
 
     // Advance Slide 1 -> Slide 2
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));

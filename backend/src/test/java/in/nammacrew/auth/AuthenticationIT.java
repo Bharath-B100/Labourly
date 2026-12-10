@@ -224,18 +224,18 @@ class AuthenticationIT {
   }
 
   @Test
-  void otpIsSixDigitsHashedAndNotReturned() throws Exception {
+  void phoneOtpEndpointsAreRemoved() throws Exception {
     mvc.perform(
             post("/api/v1/auth/otp/request")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"+919100000001\"}"))
-        .andExpect(status().isNoContent())
-        .andExpect(content().string(""));
-    String code = otp.codes.get("+919100000001");
-    assertTrue(code.matches("[0-9]{6}"));
-    String hash = sql.queryForObject("SELECT code_hash FROM otp_challenges", String.class);
-    assertNotEquals(code, hash);
-    assertTrue(encoder.matches(code, hash));
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/api/v1/auth/otp/verify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"+919100000001\",\"code\":\"123456\"}"))
+        .andExpect(status().isNotFound());
+    assertEquals(0, sql.queryForObject("SELECT count(*) FROM otp_challenges", Integer.class));
   }
 
   @Test
@@ -613,5 +613,41 @@ class AuthenticationIT {
         "Synthetic Crew", getJson("/api/v1/profile/worker", t).at("/data/teamName").asText());
     assertTrue(getJson("/api/v1/profile/customer", t).at("/data/workerType").isNull());
     assertTrue(getJson("/api/v1/profile/worker", t).at("/data/customerType").isNull());
+  }
+
+  @Test
+  void combinedCustomerAndWorkerOnboardingValidatePrerequisitesAndComplete() throws Exception {
+    var customerTokens = login("+919100000094");
+    postJson("/api/v1/users/me/roles", customerTokens, Map.of("role", "CUSTOMER"));
+    var incompleteCustomer = new HashMap<String, Object>();
+    incompleteCustomer.put("fullName", "Direct Step Two");
+    incompleteCustomer.put("customerType", "HOMEOWNER");
+    mvc.perform(
+            put("/api/v1/onboarding")
+                .header("Authorization", "Bearer " + customerTokens.accessToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("step", 2, "data", incompleteCustomer))))
+        .andExpect(status().isBadRequest());
+    save(customerTokens, 2, customer());
+    postJson("/api/v1/onboarding/complete", customerTokens, Map.of());
+    assertEquals(
+        "COMPLETED", getJson("/api/v1/users/me", customerTokens).get("onboardingState").asText());
+
+    var workerTokens = login("+919100000095");
+    postJson("/api/v1/users/me/roles", workerTokens, Map.of("role", "WORKER"));
+    var incompleteWorker = new HashMap<String, Object>();
+    incompleteWorker.put("fullName", "Worker Combined");
+    incompleteWorker.put("workerType", "INDIVIDUAL");
+    mvc.perform(
+            put("/api/v1/onboarding")
+                .header("Authorization", "Bearer " + workerTokens.accessToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("step", 2, "data", incompleteWorker))))
+        .andExpect(status().isBadRequest());
+    save(workerTokens, 2, worker());
+    save(workerTokens, 3, worker());
+    postJson("/api/v1/onboarding/complete", workerTokens, Map.of());
+    assertEquals(
+        "COMPLETED", getJson("/api/v1/users/me", workerTokens).get("onboardingState").asText());
   }
 }

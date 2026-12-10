@@ -1,5 +1,6 @@
+import { AnimatedPressable } from '../../components/ui';
 import React, { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -126,7 +127,13 @@ export default function SavedWorkers() {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+      style={{
+        flex: 1,
+        width: '100%',
+        maxWidth: 960,
+        alignSelf: 'center',
+        backgroundColor: '#FFFFFF',
+      }}
       edges={['top', 'left', 'right']}
     >
       {features.myCrewEnabled && (
@@ -143,7 +150,7 @@ export default function SavedWorkers() {
           {(['SAVED', 'CREW'] as const).map((tab) => {
             const active = segment === tab;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={tab}
                 accessibilityRole="button"
                 onPress={() => setSegment(tab)}
@@ -161,7 +168,7 @@ export default function SavedWorkers() {
                     ? 'Saved Workers'
                     : `⚡ ${t('myCrewTab', 'My Crew')}`}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>

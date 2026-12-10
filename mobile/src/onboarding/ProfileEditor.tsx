@@ -10,7 +10,9 @@ import { useRouter } from 'expo-router';
 import { apiJson } from '../api/client';
 import { useSession } from '../auth/session';
 import { Action, Input, Loading, Screen, Select } from '../components/ui';
+import { formatNetworkError } from '../utils/networkError';
 import { detectDeviceLocation } from '../location/deviceLocation';
+import canonicalLocations from '../location/canonical-locations.json';
 import {
   hydrateProfile,
   validateStep,
@@ -37,7 +39,6 @@ function Choice({
       accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
       className={`min-h-12 rounded-xl border p-3 ${selected ? 'border-ink bg-sunshine' : 'border-outline bg-surface'}`}
     >
       <Text className="text-base text-ink">
@@ -111,7 +112,8 @@ export default function ProfileEditor({
     return (
       <Screen>
         <Text accessibilityRole="alert" className="text-ink">
-          Unable to load your saved profile. {query.error.message}
+          Unable to load your saved profile.{' '}
+          {formatNetworkError(query.error, 'Please try again.')}
         </Text>
         <Action
           label="Try again"
@@ -161,14 +163,20 @@ function ProfileForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsInfoNote, setGpsInfoNote] = useState<string | null>(null);
+  const [locationFieldsExpanded, setLocationFieldsExpanded] = useState(false);
+  const customerCombinedStep = !editing && role === 'CUSTOMER' && step === 0;
+  const workerCombinedStep = !editing && role === 'WORKER' && step <= 1;
+  const locationVisible = step === locationStep || customerCombinedStep;
+  const workerTradeVisible =
+    role === 'WORKER' && (step === 1 || (!editing && step === 0));
 
   const locationRequested = useRef(false);
   const locationBusy = useRef(false);
   const locationRevision = useRef(0);
   const activeLocationStep = useRef(false);
   useEffect(() => {
-    activeLocationStep.current = step === locationStep;
-  }, [step, locationStep]);
+    activeLocationStep.current = locationVisible;
+  }, [locationVisible]);
   useEffect(
     () => () => {
       activeLocationStep.current = false;
@@ -189,14 +197,16 @@ function ProfileForm({
       if (res.granted) {
         setData((old) => ({
           ...old,
-          state: res.stateCode || old.state,
-          district: res.district || old.district,
-          city: res.city || old.city,
-          postalCode: res.postalCode || old.postalCode,
+          state: old.state || res.stateCode || '',
+          district: old.district || res.district || '',
+          city: old.city || res.city || '',
+          postalCode: old.postalCode || res.postalCode || '',
         }));
-        if (res.stateCode || res.city || res.district)
+        if (res.stateCode || res.city || res.district || res.postalCode)
           setGpsInfoNote(
-            'Location fields filled from your device. Please review them before continuing.',
+            res.stateCode && res.city && res.district && res.postalCode
+              ? 'We found your address from your device location. Review it below; you can edit it if anything looks wrong.'
+              : 'We found part of your address. Fill in only the missing details below.',
           );
       }
       if (res.error) setNotice(res.error);
@@ -209,16 +219,17 @@ function ProfileForm({
     }
   }, []);
   useEffect(() => {
-    if (editing || step !== locationStep || locationRequested.current) return;
+    if (editing || !locationVisible || locationRequested.current) return;
     locationRequested.current = true;
-    if (!data.state && !data.district && !data.city && !data.postalCode)
+    // A saved partial address must not prevent GPS from filling its missing
+    // parts. locate() merges only non-empty results and preserves manual edits.
+    if (!data.state || !data.district || !data.city || !data.postalCode)
       void Promise.resolve().then(() => {
         if (activeLocationStep.current) return locate();
       });
   }, [
     editing,
-    step,
-    locationStep,
+    locationVisible,
     data.state,
     data.district,
     data.city,
@@ -227,8 +238,11 @@ function ProfileForm({
   ]);
 
   function field<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
-    if (['state', 'district', 'city', 'postalCode'].includes(key))
+    if (['state', 'district', 'city', 'postalCode'].includes(key)) {
       locationRevision.current += 1;
+      // Keep every location field visible for the full manual edit session.
+      setLocationFieldsExpanded(true);
+    }
     setNotice(null);
     setData((old) => ({ ...old, [key]: value }));
   }
@@ -316,6 +330,21 @@ function ProfileForm({
       </Screen>
     );
   const trade = catalogue.trades.find((item) => item.id === data.tradeId);
+  const locationComplete = Boolean(
+    data.state.trim() &&
+    data.district.trim() &&
+    data.city.trim() &&
+    /^[1-9][0-9]{5}$/.test(data.postalCode),
+  );
+  const stateOptions = canonicalLocations.states.map((state) => ({
+    value: state.applicationStateCode,
+    label: state.name,
+  }));
+  const stateLabel =
+    stateOptions.find((state) => state.value === data.state)?.label ||
+    data.state;
+  const showLocationField = (value: string) =>
+    locationFieldsExpanded || !value.trim();
   const titles =
     role === 'CUSTOMER'
       ? ['Your details', 'Your location', 'Review your profile']
@@ -325,12 +354,31 @@ function ProfileForm({
           'Location and availability',
           'Review your profile',
         ];
-
+  const onboardingReviewStep = !editing && step === last;
   const uiTitles = editing
     ? titles
-    : [session?.phone ? 'Phone verified' : 'Signed in', ...titles];
-  const uiStep = editing ? step : step + 1;
-  const uiLast = editing ? last : last + 1;
+    : onboardingReviewStep
+      ? ['Review your profile']
+      : role === 'CUSTOMER'
+        ? ['Your profile and location']
+        : ['About you and your trade', 'Location and availability'];
+  const uiStep = editing
+    ? step
+    : onboardingReviewStep
+      ? 0
+      : role === 'WORKER' && step >= locationStep
+        ? 1
+        : 0;
+  const uiLast = uiTitles.length - 1;
+  const finishesOnCurrentStep =
+    !editing &&
+    (step === last ||
+      (locationVisible && (role === 'CUSTOMER' || step === locationStep)));
+  const nextStep = finishesOnCurrentStep
+    ? last
+    : role === 'WORKER' && workerCombinedStep
+      ? locationStep
+      : Math.min(last, step + 1);
   return (
     <Screen>
       <View style={{ gap: 6 }}>
@@ -338,7 +386,13 @@ function ProfileForm({
           accessibilityRole="header"
           className="text-3xl font-bold text-ink"
         >
-          {editing ? 'My profile' : titles[step]}
+          {editing
+            ? 'My profile'
+            : customerCombinedStep
+              ? 'Your profile and location'
+              : workerCombinedStep
+                ? 'About you and your trade'
+                : (titles[step] ?? uiTitles[uiStep])}
         </Text>
         <Text className="text-base text-muted">
           {editing
@@ -465,20 +519,28 @@ function ProfileForm({
               ? editing
                 ? 'Profile summary'
                 : 'Review details'
-              : step === 0
-                ? 'Personal information'
-                : step === locationStep
-                  ? 'Address details'
-                  : 'Skills & experience'}
+              : customerCombinedStep
+                ? 'Your details and location'
+                : workerCombinedStep
+                  ? 'About you and your trade'
+                  : step === 0
+                    ? 'Personal information'
+                    : step === locationStep
+                      ? 'Address details'
+                      : 'Skills & experience'}
           </Text>
           <Text className="text-sm leading-5 text-muted">
-            {step === 0
-              ? 'Help people know who they’re working with.'
-              : step === last
-                ? editing
-                  ? 'Your information currently visible on your profile.'
-                  : 'Check your information before saving.'
-                : 'Keep your information accurate and up to date.'}
+            {customerCombinedStep
+              ? 'Confirm your details and address, then complete your profile.'
+              : workerCombinedStep
+                ? 'Add your details and trade once, then set your work location.'
+                : step === 0
+                  ? 'Help people know who they’re working with.'
+                  : step === last
+                    ? editing
+                      ? 'Your information currently visible on your profile.'
+                      : 'Check your information before saving.'
+                    : 'Keep your information accurate and up to date.'}
           </Text>
         </View>
         {step === 0 && (
@@ -550,7 +612,7 @@ function ProfileForm({
             )}
           </View>
         )}
-        {role === 'WORKER' && step === 1 && (
+        {workerTradeVisible && (
           <View className="gap-4">
             <Select
               label="Primary trade"
@@ -593,7 +655,7 @@ function ProfileForm({
             />
           </View>
         )}
-        {step === locationStep && (
+        {locationVisible && (
           <View className="gap-4">
             {/* Auto-detect Location Button */}
             <Pressable
@@ -648,32 +710,98 @@ function ProfileForm({
                 </Text>
               </View>
             )}
-
-            <Field
-              label="State code (for example KA)"
-              value={data.state}
-              onChange={(v) => field('state', v.toUpperCase())}
-              maxLength={8}
-            />
-            <Field
-              label="District"
-              value={data.district}
-              onChange={(v) => field('district', v)}
-              maxLength={100}
-            />
-            <Field
-              label="City"
-              value={data.city}
-              onChange={(v) => field('city', v)}
-              maxLength={100}
-            />
-            <Field
-              label="Postal code"
-              numeric
-              value={data.postalCode}
-              onChange={(v) => field('postalCode', v)}
-              maxLength={6}
-            />
+            {locationComplete && !locationFieldsExpanded && (
+              <View
+                style={{
+                  backgroundColor: '#F0FDF4',
+                  borderColor: '#86EFAC',
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 14,
+                  gap: 5,
+                }}
+              >
+                <Text style={{ color: '#166534', fontWeight: '800' }}>
+                  Location detected
+                </Text>
+                <Text style={{ color: '#202326', fontSize: 14 }}>
+                  {data.city}, {data.district}, {stateLabel} {data.postalCode}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit location details"
+                  onPress={() => setLocationFieldsExpanded(true)}
+                  style={{ minHeight: 40, justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#374151', fontWeight: '700' }}>
+                    Edit location details
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+            {!locationComplete &&
+              !locationFieldsExpanded &&
+              Boolean(
+                data.state || data.district || data.city || data.postalCode,
+              ) && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Review detected location details"
+                  onPress={() => setLocationFieldsExpanded(true)}
+                  style={{ minHeight: 40, justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#374151', fontWeight: '700' }}>
+                    Review detected details
+                  </Text>
+                </Pressable>
+              )}
+            {showLocationField(data.state) && (
+              <Select
+                label="State"
+                value={data.state}
+                options={stateOptions}
+                searchable
+                placeholder="Search and choose your state"
+                onChange={(value) => field('state', value)}
+              />
+            )}
+            {showLocationField(data.district) && (
+              <Field
+                label="District"
+                value={data.district}
+                onChange={(v) => field('district', v)}
+                maxLength={100}
+              />
+            )}
+            {showLocationField(data.city) && (
+              <Field
+                label="City"
+                value={data.city}
+                onChange={(v) => field('city', v)}
+                maxLength={100}
+              />
+            )}
+            {showLocationField(data.postalCode) && (
+              <Field
+                label="Postal code"
+                numeric
+                value={data.postalCode}
+                onChange={(v) => field('postalCode', v)}
+                maxLength={6}
+              />
+            )}
+            {locationFieldsExpanded && locationComplete && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Use detected location"
+                onPress={() => setLocationFieldsExpanded(false)}
+                style={{ minHeight: 40, justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#374151', fontWeight: '700' }}>
+                  Done editing location
+                </Text>
+              </Pressable>
+            )}
             {role === 'WORKER' && (
               <>
                 <Text className="text-muted font-semibold text-sm">
@@ -772,19 +900,21 @@ function ProfileForm({
           label={
             save.isPending
               ? 'Saving…'
-              : step === last
+              : finishesOnCurrentStep || step === last
                 ? editing
                   ? 'Save profile'
                   : 'Complete profile'
                 : editing
                   ? 'Continue'
-                  : 'Save and continue'
+                  : 'Continue to location'
           }
           loading={save.isPending}
           onPress={() =>
             save.mutate({
-              next: Math.min(last, step + 1),
-              finish: step === last,
+              next: editing ? Math.min(last, step + 1) : nextStep,
+              finish: editing
+                ? step === last
+                : finishesOnCurrentStep || step === last,
             })
           }
         />

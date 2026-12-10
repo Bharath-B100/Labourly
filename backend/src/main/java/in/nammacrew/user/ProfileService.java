@@ -147,8 +147,7 @@ public class ProfileService {
     var old = draft(id);
     if (old.role() == null) throw new IllegalArgumentException("Select a role first");
     int last = old.role().equals("CUSTOMER") ? 2 : 3;
-    if (step < 0 || step > last || step > old.step() + 1)
-      throw new IllegalArgumentException("Invalid onboarding step");
+    if (step < 0 || step > last) throw new IllegalArgumentException("Invalid onboarding step");
     validate(data, old.role(), step);
     sql.update(
         "INSERT INTO onboarding_drafts(user_id,role,step,data) VALUES (?,?,?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET step=excluded.step,data=excluded.data WHERE onboarding_drafts.role=excluded.role",

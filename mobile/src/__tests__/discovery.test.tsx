@@ -64,11 +64,16 @@ beforeEach(() => {
   jest
     .mocked(searchWorkers)
     .mockResolvedValue({ items: [], total: 0, page: 0, size: 20 });
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
 });
 afterEach(async () => {
-  await cleanup();
-  client.clear();
+  await act(async () => {
+    await client.cancelQueries();
+    client.clear();
+    await cleanup();
+  });
 });
 async function show() {
   await render(
@@ -499,9 +504,7 @@ test('VoiceSearchBar quick preset resolves Coimbatore in Tamil Nadu (stateCode 2
       }),
     ),
   );
-  expect(
-    screen.getByText('Coimbatore, Tamil Nadu · City centre'),
-  ).toBeTruthy();
+  expect(screen.getByText('Coimbatore, Tamil Nadu · City centre')).toBeTruthy();
 });
 
 test('offline or raw Java ConnectException worker search errors show friendly retry guidance', async () => {

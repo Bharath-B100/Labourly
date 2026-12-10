@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
+import { AnimatedPressable } from './ui';
 
 export interface NotificationItem {
   id: string;
@@ -138,7 +139,7 @@ export function LabourlyNotificationsScreen({
     >
       {/* Navigation Header */}
       <View style={styles.navBar}>
-        <Pressable
+        <AnimatedPressable
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -148,7 +149,7 @@ export function LabourlyNotificationsScreen({
           ]}
         >
           <Text style={styles.backChevron}>‹</Text>
-        </Pressable>
+        </AnimatedPressable>
         <Text style={styles.navTitle}>Notifications</Text>
         <View style={styles.navSpacer} />
       </View>
@@ -165,7 +166,7 @@ export function LabourlyNotificationsScreen({
             <Text style={styles.sectionTitle}>Today</Text>
             <View style={styles.todayCardList}>
               {todayItems.map((item) => (
-                <Pressable
+                <AnimatedPressable
                   key={item.id}
                   onPress={() => handlePress(item)}
                   accessibilityRole="button"
@@ -184,7 +185,7 @@ export function LabourlyNotificationsScreen({
                     </View>
                   </View>
                   {item.unread && <View style={styles.unreadDot} />}
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
           </View>
@@ -196,7 +197,7 @@ export function LabourlyNotificationsScreen({
             <Text style={styles.sectionTitle}>Earlier</Text>
             <View style={styles.earlierRowList}>
               {earlierItems.map((item) => (
-                <Pressable
+                <AnimatedPressable
                   key={item.id}
                   onPress={() => handlePress(item)}
                   accessibilityRole="button"
@@ -213,7 +214,7 @@ export function LabourlyNotificationsScreen({
                       <Text style={styles.itemTime}>{item.time}</Text>
                     </View>
                   </View>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
           </View>

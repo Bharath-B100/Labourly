@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   confirmBookingAttendance,
@@ -106,7 +107,7 @@ export function BookingAttendanceCard({
         gap: 10,
       }}
     >
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel="Open daily attendance log"
         onPress={handleToggle}
@@ -122,7 +123,7 @@ export function BookingAttendanceCard({
         <Text style={{ fontSize: 13, fontWeight: '700', color: '#15803D' }}>
           {expanded ? 'Hide ▲' : 'Open ▼'}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
 
       {expanded && (
         <View style={{ gap: 10 }}>
@@ -131,7 +132,7 @@ export function BookingAttendanceCard({
           </Text>
 
           {features.voiceUxEnabled && (
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={
                 speaking
@@ -180,7 +181,7 @@ export function BookingAttendanceCard({
                   ? t('voiceStopAudio', 'Stop Audio')
                   : `🔊 ${t('voiceReadAloud', 'Listen')}`}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           )}
 
           {isCrew && crewMembers && (
@@ -198,7 +199,7 @@ export function BookingAttendanceCard({
                 {crewMembers.map((cm) => {
                   const active = activeWorkerId === cm.workerId;
                   return (
-                    <Pressable
+                    <AnimatedPressable
                       key={cm.workerId}
                       accessibilityRole="button"
                       onPress={() => setSelectedWorkerId(cm.workerId)}
@@ -220,7 +221,7 @@ export function BookingAttendanceCard({
                       >
                         {cm.workerName} ({(cm.splitBps / 100).toFixed(0)}%)
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   );
                 })}
               </ScrollView>
@@ -228,7 +229,7 @@ export function BookingAttendanceCard({
           )}
 
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Mark today full day present"
               disabled={busy}
@@ -248,8 +249,8 @@ export function BookingAttendanceCard({
               >
                 ✅ Full Day Today
               </Text>
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Mark today half day"
               disabled={busy}
@@ -269,7 +270,7 @@ export function BookingAttendanceCard({
               >
                 🌗 Half Day Today
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {logs.map((item) => {
@@ -314,7 +315,7 @@ export function BookingAttendanceCard({
                   </Text>
                 </View>
                 {canConfirm && (
-                  <Pressable
+                  <AnimatedPressable
                     disabled={busy}
                     onPress={() => void handleConfirm(item.id)}
                     style={{
@@ -333,7 +334,7 @@ export function BookingAttendanceCard({
                     >
                       Confirm
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 )}
               </View>
             );

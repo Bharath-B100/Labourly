@@ -9,12 +9,18 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { currentSearchLocation } from '../../location/currentSearchLocation';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { getTrades, searchWorkers } from '../../api/marketplace';
 import { WorkerCard } from '../../components/WorkerCard';
-import { Action, Select, Loading, EmptyState } from '../../components/ui';
+import {
+  Action,
+  Select,
+  Loading,
+  EmptyState,
+  AnimatedPressable,
+} from '../../components/ui';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import { VoiceSearchBar } from '../../components/VoiceSearchBar';
 import { useAppConfig } from '../../hooks/useAppConfig';
@@ -36,14 +42,31 @@ export default function DiscoverScreen() {
     tradeId: requestedTrade,
     cityId: requestedCity,
     stateCode: requestedState,
+    radius: requestedRadius,
+    availability: requestedAvailability,
+    openFilters: requestedOpenFilters,
   } = useLocalSearchParams<{
     lat?: string;
     lng?: string;
     tradeId?: string;
     cityId?: string;
     stateCode?: string;
+    radius?: string;
+    availability?: string;
+    openFilters?: string;
   }>();
   const trade = typeof requestedTrade === 'string' ? requestedTrade : '';
+  const radius =
+    typeof requestedRadius === 'string' &&
+    ['5', '15', '30', '50'].includes(requestedRadius)
+      ? requestedRadius
+      : initial.radius;
+  const availability =
+    typeof requestedAvailability === 'string' &&
+    ['ALL', 'AVAILABLE', 'BUSY', 'UNAVAILABLE'].includes(requestedAvailability)
+      ? requestedAvailability
+      : initial.availability;
+  const initialFiltersOpen = requestedOpenFilters === 'true';
   const city =
     typeof requestedState === 'string' && typeof requestedCity === 'string'
       ? citiesForState(requestedState).find((item) => item.id === requestedCity)
@@ -61,10 +84,13 @@ export default function DiscoverScreen() {
       : undefined;
   return (
     <DiscoverContent
-      key={`${trade}:${city?.id || ''}:${gps?.lat || ''}:${gps?.lng || ''}`}
+      key={`${trade}:${city?.id || ''}:${gps?.lat || ''}:${gps?.lng || ''}:${radius}:${availability}`}
       initialGps={gps}
       initialTrade={trade}
       initialCity={city}
+      initialRadius={radius}
+      initialAvailability={availability}
+      initialFiltersOpen={initialFiltersOpen}
     />
   );
 }
@@ -72,10 +98,16 @@ function DiscoverContent({
   initialTrade,
   initialCity,
   initialGps,
+  initialRadius,
+  initialAvailability,
+  initialFiltersOpen,
 }: {
   initialTrade: string;
   initialGps?: { lat: string; lng: string };
   initialCity?: ReturnType<typeof citiesForState>[number];
+  initialRadius: string;
+  initialAvailability: string;
+  initialFiltersOpen: boolean;
 }) {
   const router = useRouter();
   const { features } = useAppConfig();
@@ -85,6 +117,8 @@ function DiscoverContent({
   const starting = {
     ...initial,
     tradeId: initialTrade,
+    radius: initialRadius,
+    availability: initialAvailability,
     ...initialGps,
     ...(initialCity
       ? {
@@ -156,7 +190,7 @@ function DiscoverContent({
     };
   }, [locate, initialCity, initialGps]);
   const [locationOpen, setLocationOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(initialFiltersOpen);
   const catalogue = useQuery({
     queryKey: ['discovery-trades'],
     queryFn: getTrades,
@@ -255,7 +289,10 @@ function DiscoverContent({
     activeTab === 'Top Rated' ? ratedWorkers : (workers.data?.items ?? []);
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -270,7 +307,7 @@ function DiscoverContent({
             paddingVertical: 4,
           }}
         >
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={() => {
@@ -287,7 +324,7 @@ function DiscoverContent({
             })}
           >
             <Ionicons name="chevron-back" size={26} color="#0F172A" />
-          </Pressable>
+          </AnimatedPressable>
 
           <View style={{ flex: 1, alignItems: 'center', marginHorizontal: 8 }}>
             <Text
@@ -315,7 +352,7 @@ function DiscoverContent({
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Search workers or change filters"
               onPress={() => setFiltersOpen((prev) => !prev)}
@@ -326,7 +363,7 @@ function DiscoverContent({
               })}
             >
               <Ionicons name="search" size={22} color="#0F172A" />
-            </Pressable>
+            </AnimatedPressable>
             <ChatHeaderButton role="CUSTOMER" />
           </View>
         </View>
@@ -338,9 +375,8 @@ function DiscoverContent({
                 (tr) => tr.code.toUpperCase() === tradeCode.toUpperCase(),
               );
               const tamilNaduCode =
-                indiaStates.find(
-                  (s) => s.name.toLowerCase() === 'tamil nadu',
-                )?.code ?? '25';
+                indiaStates.find((s) => s.name.toLowerCase() === 'tamil nadu')
+                  ?.code ?? '25';
               const tnCity = citiesForState(tamilNaduCode).find(
                 (c) => c.name.toLowerCase() === cityHint.toLowerCase(),
               );
@@ -389,7 +425,7 @@ function DiscoverContent({
           {(['All', 'Nearby', 'Verified', 'Top Rated'] as const).map((tab) => {
             const isSelected = activeTab === tab;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={tab}
                 accessibilityRole="button"
                 accessibilityLabel={`Filter ${tab}`}
@@ -419,12 +455,12 @@ function DiscoverContent({
                 >
                   {tab}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={
               locationOpen ? 'Hide city selection' : 'Choose a city instead'
@@ -459,8 +495,8 @@ function DiscoverContent({
               {locationSource || 'Choose a city'}
             </Text>
             <Ionicons name="chevron-down" size={18} color={palette.teal} />
-          </Pressable>
-          <Pressable
+          </AnimatedPressable>
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Use my current location"
             disabled={locating}
@@ -476,7 +512,7 @@ function DiscoverContent({
             >
               {locating ? 'Locating…' : 'Use current location'}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {!!locationError && (
@@ -558,7 +594,7 @@ function DiscoverContent({
         )}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {['ALL', 'AVAILABLE', 'BUSY', 'UNAVAILABLE'].map((availability) => (
-            <Pressable
+            <AnimatedPressable
               key={availability}
               accessibilityRole="button"
               accessibilityState={{
@@ -589,9 +625,9 @@ function DiscoverContent({
                   }[availability]
                 }
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           ))}
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Smart filters"
             accessibilityState={{ expanded: filtersOpen }}
@@ -609,7 +645,7 @@ function DiscoverContent({
           >
             <Ionicons name="options-outline" size={18} color={palette.ink} />
             <Text>Filters</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
         {(filtersOpen || locationOpen) && (
           <GlassCard style={{ gap: 16, padding: 16 }}>
@@ -626,7 +662,7 @@ function DiscoverContent({
               >
                 Smart filters
               </Text>
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Reset worker filters"
                 onPress={() =>
@@ -644,7 +680,7 @@ function DiscoverContent({
                 }}
               >
                 <Text style={{ color: palette.ink }}>Reset</Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
 
             <View

@@ -6,14 +6,6 @@ export default function AuthLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />
-        <Stack.Screen
-          name="phone-login"
-          options={{ headerShown: true, title: 'Phone sign-in' }}
-        />
-        <Stack.Screen
-          name="verify"
-          options={{ headerShown: true, title: 'Verify your number' }}
-        />
       </Stack.Protected>
       <Stack.Protected
         guard={!!session && session.onboardingState !== 'COMPLETED'}

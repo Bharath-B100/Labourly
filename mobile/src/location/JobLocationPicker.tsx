@@ -1,6 +1,6 @@
 import { glassSurface, palette } from '../components/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View, Pressable } from 'react-native';
 import { Action } from '../components/ui';
 import {
@@ -8,7 +8,7 @@ import {
   locationCatalogue,
   type CataloguePlace,
 } from './CanonicalPlacePicker';
-import { currentSearchLocation } from './currentSearchLocation';
+import { detectDeviceLocation } from './deviceLocation';
 
 export type JobLocation = {
   locationSource: 'GPS' | 'CITY_CENTRE';
@@ -19,7 +19,20 @@ export type JobLocation = {
   city: string;
   district: string;
   stateCode: string;
+  displayLocation?: string;
 };
+export function jobLocationPayloadFields(location: JobLocation) {
+  return {
+    locationSource: location.locationSource,
+    locationStateId: location.locationStateId,
+    locationCityId: location.locationCityId,
+    lat: location.lat,
+    lng: location.lng,
+    city: location.city,
+    district: location.district,
+    stateCode: location.stateCode,
+  };
+}
 export function cityJobLocation(city: CataloguePlace): JobLocation {
   const state = locationCatalogue.states.find((s) => s.id === city.stateId)!;
   const district =
@@ -54,7 +67,9 @@ export function JobLocationPicker({
   const [confirmed, setConfirmed] = useState(!!initialValue);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [manualPickerOpen, setManualPickerOpen] = useState(false);
   const version = useRef(0);
+  const autoLocateStarted = useRef(false);
   const change = (v: JobLocation | null) => {
     setCandidate(v);
     setConfirmed(false);
@@ -64,10 +79,13 @@ export function JobLocationPicker({
     const token = ++version.current;
     setBusy(true);
     setError('');
-    change(null);
     try {
-      const point = await currentSearchLocation();
+      const point = await detectDeviceLocation();
       if (token !== version.current) return;
+      if (point.latitude == null || point.longitude == null)
+        throw new Error(
+          point.error || 'Location unavailable. Choose a city below.',
+        );
       change({
         locationSource: 'GPS',
         locationStateId: null,
@@ -77,18 +95,33 @@ export function JobLocationPicker({
         city: 'GPS job location',
         district: '',
         stateCode: 'IN',
+        displayLocation: point.displayLocation,
       });
+      if (point.error) {
+        setError(point.error);
+        setManualPickerOpen(true);
+      }
     } catch (e) {
-      if (token === version.current)
+      if (token === version.current) {
         setError(
           e instanceof Error
             ? e.message
             : 'Location unavailable. Choose a city below.',
         );
+        setManualPickerOpen(true);
+      }
     } finally {
       if (token === version.current) setBusy(false);
     }
   };
+  useEffect(() => {
+    if (!compact || initialValue || autoLocateStarted.current) return;
+    autoLocateStarted.current = true;
+    setExpanded(true);
+    void gps();
+    // Initial job location is a one-shot suggestion; edits require an explicit tap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compact, initialValue]);
   return (
     <View style={{ gap: 10, marginBottom: 12 }}>
       <Text style={{ fontSize: 12, color: palette.teal }}>Job location</Text>
@@ -121,7 +154,7 @@ export function JobLocationPicker({
           >
             {confirmed && candidate
               ? candidate.city === 'GPS job location'
-                ? 'Location selected on map'
+                ? candidate.displayLocation || 'Current location selected'
                 : candidate.city +
                   (candidate.stateCode && candidate.stateCode !== 'IN'
                     ? ', ' + candidate.stateCode
@@ -145,21 +178,42 @@ export function JobLocationPicker({
               {error}
             </Text>
           ) : null}
-          <CanonicalPlacePicker
-            value={candidate?.locationCityId ?? ''}
-            onChange={(city) => {
-              ++version.current;
-              setBusy(false);
-              setError('');
-              change(city ? cityJobLocation(city) : null);
-            }}
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              manualPickerOpen
+                ? 'Hide location search'
+                : 'Search a city or town'
+            }
+            accessibilityState={{ expanded: manualPickerOpen }}
+            onPress={() => setManualPickerOpen((open) => !open)}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <Text style={{ color: palette.ink, fontWeight: '700' }}>
+              {manualPickerOpen
+                ? 'Hide location search'
+                : 'Search a city or town'}
+            </Text>
+          </Pressable>
+          {manualPickerOpen && (
+            <CanonicalPlacePicker
+              value={candidate?.locationCityId ?? ''}
+              onChange={(city) => {
+                ++version.current;
+                setBusy(false);
+                setError('');
+                change(city ? cityJobLocation(city) : null);
+              }}
+            />
+          )}
           {candidate && (
             <>
               <Text className="text-ink">
                 {candidate.locationSource === 'CITY_CENTRE'
                   ? `${candidate.city} · Approximate city centre, not an exact worksite pin.`
-                  : 'GPS matches distance-based service areas only. State, district and nationwide coverage need a verified catalogue location. Choose a state and city below to include those workers; confirming a city replaces the GPS point with its approximate city centre.'}
+                  : candidate.displayLocation
+                    ? `Approximate area from your device: ${candidate.displayLocation}. GPS matching uses distance-based service areas; confirm the actual job site or choose a town below.`
+                    : 'GPS matches distance-based service areas only. State, district and nationwide coverage need a verified catalogue location. Choose a state and city below to include those workers; confirming a city replaces the GPS point with its approximate city centre.'}
               </Text>
               <Action
                 label={

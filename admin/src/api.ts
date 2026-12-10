@@ -143,11 +143,33 @@ async function post<T>(
 }
 
 // ── Auth calls ────────────────────────────────────────────────────────────────
-export const requestOtp = (phone: string) =>
-  post<void>('/api/v1/auth/otp/request', { phone });
+export interface GoogleChallenge {
+  challenge: string;
+  nonce: string;
+}
 
-export const verifyOtp = (phone: string, code: string) =>
-  post<AuthTokens>('/api/v1/auth/otp/verify', { phone, code });
+export const requestGoogleChallenge = () =>
+  post<GoogleChallenge>('/api/v1/auth/google/challenge', {});
+
+export const verifyGoogleLogin = (idToken: string, challenge: string) =>
+  post<AuthTokens>('/api/v1/auth/google', { idToken, challenge });
+
+export async function verifyAdminSession(accessToken: string): Promise<void> {
+  const token = accessToken.trim();
+  if (!token) throw new Error('Enter an administrator access token.');
+  const res = await fetch(`${apiUrl}/api/v1/admin/overview`, {
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(
+      `An authorized administrator account is required (${res.status}).`,
+    );
+  }
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+}
 
 // ── Data calls ────────────────────────────────────────────────────────────────
 export const fetchHealth = (signal?: AbortSignal) =>

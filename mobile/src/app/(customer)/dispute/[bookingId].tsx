@@ -1,12 +1,6 @@
+import { AnimatedPressable } from '../../../components/ui';
 import { useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -85,7 +79,15 @@ export default function OpenDisputeWizardScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+    <SafeAreaView
+      style={{
+        flex: 1,
+        width: '100%',
+        maxWidth: 960,
+        alignSelf: 'center',
+        backgroundColor: '#F8FAFC',
+      }}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}
       >
@@ -103,7 +105,7 @@ export default function OpenDisputeWizardScreen() {
           {REASONS.map((item) => {
             const active = reason === item.code;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={item.code}
                 accessibilityRole="button"
                 onPress={() => setReason(item.code)}
@@ -129,7 +131,7 @@ export default function OpenDisputeWizardScreen() {
                 >
                   {item.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -153,7 +155,7 @@ export default function OpenDisputeWizardScreen() {
           }}
         />
 
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={t('uploadSitePhoto', 'Upload Site Photo')}
           onPress={() => void handleAttachPhoto()}
@@ -170,9 +172,9 @@ export default function OpenDisputeWizardScreen() {
           <Text style={{ color: '#202326', fontWeight: '800', fontSize: 15 }}>
             📷 {t('uploadSitePhoto', 'Upload Site Photo')} ({mediaIds.length})
           </Text>
-        </Pressable>
+        </AnimatedPressable>
 
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={t('submitDispute', 'Submit Issue & Pause Payout')}
           disabled={submitting}
@@ -190,7 +192,7 @@ export default function OpenDisputeWizardScreen() {
               ? 'Submitting…'
               : t('submitDispute', 'Submit Issue & Pause Payout')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </ScrollView>
     </SafeAreaView>
   );

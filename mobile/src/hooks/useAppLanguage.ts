@@ -179,10 +179,10 @@ export const DICTIONARY: Translations = {
     hi: 'साइन इन करें या परिचय छोड़ें',
   },
   loginHelper: {
-    en: 'Sign in with Google or your 10-digit mobile number to see jobs and bookings.',
-    ta: 'வேலைகள் மற்றும் முன்பதிவுகளைப் பார்க்க Google அல்லது உங்கள் 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்.',
-    kn: 'ಕೆಲಸ ಮತ್ತು ಬುಕಿಂಗ್ ನೋಡಲು Google ಅಥವಾ ನಿಮ್ಮ 10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಿಂದ ಲಾಗಿನ್ ಆಗಿ.',
-    hi: 'काम और बुकिंग देखने के लिए Google या अपने 10 अंकों के मोबाइल नंबर से लॉगिन करें।',
+    en: 'Sign in with Google to see jobs and bookings.',
+    ta: 'வேலைகள் மற்றும் முன்பதிவுகளைப் பார்க்க Google மூலம் உள்நுழையவும்.',
+    kn: 'ಕೆಲಸ ಮತ್ತು ಬುಕಿಂಗ್ ನೋಡಲು Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ.',
+    hi: 'काम और बुकिंग देखने के लिए Google से साइन इन करें।',
   },
 
   // Core Worker & Job Terms
@@ -270,11 +270,11 @@ export const DICTIONARY: Translations = {
     kn: 'ಕೆಲಸದ ವಿವರ ಆಲಿಸಿ',
     hi: 'काम का विवरण सुनें',
   },
-  paymentGuaranteed: {
-    en: 'Agreed Wage Recorded · Direct Settlement',
-    ta: 'ஒப்புக்கொண்ட கூலி பதிவு செய்யப்பட்டது',
-    kn: 'ಒಪ್ಪಿದ ಕೂಲಿ ದಾಖಲಾಗಿದೆ',
-    hi: 'तय मजदूरी ऐप में दर्ज',
+  paymentUnavailable: {
+    en: 'Payment handling is not available in Labourly yet',
+    ta: 'Labourly-ல் பணம் செலுத்தும் வசதி இன்னும் கிடைக்கவில்லை',
+    kn: 'Labourly ನಲ್ಲಿ ಪಾವತಿ ಸೌಲಭ್ಯ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ',
+    hi: 'Labourly में भुगतान सुविधा अभी उपलब्ध नहीं है',
   },
   sendQuote: {
     en: 'Send Quote',

@@ -1,8 +1,8 @@
+import { AnimatedPressable } from '../../components/ui';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -247,6 +247,7 @@ export default function CrewTeamScreen() {
   return (
     <SafeAreaView
       className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
       edges={['left', 'right', 'bottom']}
     >
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
@@ -302,7 +303,7 @@ export default function CrewTeamScreen() {
                         : ''}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 10 }}>
-                      <Pressable
+                      <AnimatedPressable
                         accessibilityRole="button"
                         accessibilityLabel={`Join Crew Team ${inv.teamName}`}
                         disabled={busy}
@@ -327,8 +328,8 @@ export default function CrewTeamScreen() {
                         >
                           ✓ {t('acceptCrewInvite', 'Join Crew Team')}
                         </Text>
-                      </Pressable>
-                      <Pressable
+                      </AnimatedPressable>
+                      <AnimatedPressable
                         accessibilityRole="button"
                         accessibilityLabel={`Decline invite from ${inv.teamName}`}
                         disabled={busy}
@@ -355,7 +356,7 @@ export default function CrewTeamScreen() {
                         >
                           ✕ {t('declineCrewInvite', 'Decline')}
                         </Text>
-                      </Pressable>
+                      </AnimatedPressable>
                     </View>
                   </View>
                 ))}
@@ -401,7 +402,7 @@ export default function CrewTeamScreen() {
                     fontWeight: '700',
                   }}
                 />
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   accessibilityLabel="Create Crew Team"
                   disabled={busy}
@@ -426,7 +427,7 @@ export default function CrewTeamScreen() {
                   >
                     + Create
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               </View>
             </View>
 
@@ -540,7 +541,7 @@ export default function CrewTeamScreen() {
                             </Text>
                           </View>
                           {!isLeadOwner && (
-                            <Pressable
+                            <AnimatedPressable
                               accessibilityRole="button"
                               accessibilityLabel={`Remove ${m.workerName}`}
                               disabled={busy}
@@ -558,7 +559,7 @@ export default function CrewTeamScreen() {
                                 size={18}
                                 color="#DC2626"
                               />
-                            </Pressable>
+                            </AnimatedPressable>
                           )}
                         </View>
 
@@ -582,7 +583,7 @@ export default function CrewTeamScreen() {
                               {(bps / 100).toFixed(0)}%
                             </Text>
                             <View style={{ flexDirection: 'row', gap: 8 }}>
-                              <Pressable
+                              <AnimatedPressable
                                 accessibilityRole="button"
                                 accessibilityLabel={`Decrease split for ${m.workerName}`}
                                 onPress={() =>
@@ -607,8 +608,8 @@ export default function CrewTeamScreen() {
                                 >
                                   -5%
                                 </Text>
-                              </Pressable>
-                              <Pressable
+                              </AnimatedPressable>
+                              <AnimatedPressable
                                 accessibilityRole="button"
                                 accessibilityLabel={`Increase split for ${m.workerName}`}
                                 onPress={() =>
@@ -633,7 +634,7 @@ export default function CrewTeamScreen() {
                                 >
                                   +5%
                                 </Text>
-                              </Pressable>
+                              </AnimatedPressable>
                             </View>
                           </View>
                         )}
@@ -642,7 +643,7 @@ export default function CrewTeamScreen() {
                   })}
 
                   {activeMembers.length >= 2 && (
-                    <Pressable
+                    <AnimatedPressable
                       accessibilityRole="button"
                       accessibilityLabel={`Save default wage splits for ${team.name}`}
                       disabled={busy}
@@ -664,7 +665,7 @@ export default function CrewTeamScreen() {
                       >
                         Save Default Splits (100%)
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   )}
 
                   {/* Invite helper by phone */}
@@ -689,7 +690,7 @@ export default function CrewTeamScreen() {
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {(['HELPER', 'SENIOR_TECH', 'APPRENTICE'] as const).map(
                         (rl) => (
-                          <Pressable
+                          <AnimatedPressable
                             key={rl}
                             onPress={() => setInviteRoleLabel(rl)}
                             style={{
@@ -712,7 +713,7 @@ export default function CrewTeamScreen() {
                             >
                               {rl}
                             </Text>
-                          </Pressable>
+                          </AnimatedPressable>
                         ),
                       )}
                     </View>
@@ -734,7 +735,7 @@ export default function CrewTeamScreen() {
                           fontWeight: '700',
                         }}
                       />
-                      <Pressable
+                      <AnimatedPressable
                         accessibilityRole="button"
                         accessibilityLabel="Send helper team invite"
                         disabled={busy}
@@ -757,7 +758,7 @@ export default function CrewTeamScreen() {
                         >
                           Invite
                         </Text>
-                      </Pressable>
+                      </AnimatedPressable>
                     </View>
                   </View>
                 </View>
@@ -880,7 +881,7 @@ export default function CrewTeamScreen() {
                   </Text>
                 ) : (
                   earnings.splits.map((sp) => (
-                    <Pressable
+                    <AnimatedPressable
                       key={sp.id}
                       onPress={() =>
                         router.push(`/(worker)/booking/${sp.bookingId}`)
@@ -927,7 +928,7 @@ export default function CrewTeamScreen() {
                         {(sp.splitBps / 100).toFixed(0)}%
                         {sp.workDate ? ` · ${sp.workDate}` : ''}
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   ))
                 )}
               </View>

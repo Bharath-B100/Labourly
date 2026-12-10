@@ -32,6 +32,7 @@ jest.mock('../components/LoginTransition', () => ({
 }));
 jest.mock('../components/ui', () => ({
   Action: () => null,
+  AnimatedPressable: jest.requireActual('react-native').Pressable,
   EmptyState: () => null,
   Screen: () => null,
 }));

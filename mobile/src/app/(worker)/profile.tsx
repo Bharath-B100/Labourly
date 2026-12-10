@@ -233,9 +233,10 @@ export default function WorkerProfile() {
       user={{
         fullName:
           profileData?.fullName || session?.fullName || 'Worker account',
+        profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Worker',
-        isPhoneVerified: !!session?.phone,
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,

@@ -2,16 +2,18 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   JobLocationPicker,
   cityJobLocation,
+  jobLocationPayloadFields,
 } from '../location/JobLocationPicker';
 import { locationCatalogue } from '../location/CanonicalPlacePicker';
-import { currentSearchLocation } from '../location/currentSearchLocation';
+import { detectDeviceLocation } from '../location/deviceLocation';
 
-jest.mock('../location/currentSearchLocation', () => ({
-  currentSearchLocation: jest.fn(),
+jest.mock('../location/deviceLocation', () => ({
+  detectDeviceLocation: jest.fn(),
 }));
 jest.mock('../components/ui', () => {
   const { View, Text, Pressable } = jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Action: ({ label, onPress, disabled, loading }: any) => (
       <Pressable disabled={disabled || loading} onPress={onPress}>
         <Text>{label}</Text>
@@ -32,6 +34,14 @@ jest.mock('../components/ui', () => {
   };
 });
 
+async function chooseCity(screen: any, query: string, option: string) {
+  await fireEvent.changeText(
+    screen.getByLabelText('Search city or town'),
+    query,
+  );
+  await fireEvent.press(screen.getByRole('radio', { name: option }));
+}
+
 test('retains all places, unresolved districts and the verified state crosswalk', () => {
   expect(locationCatalogue.cities).toHaveLength(3781);
   expect(
@@ -44,6 +54,36 @@ test('retains all places, unresolved districts and the verified state crosswalk'
     locationCatalogue.states.find((s) => s.id === 'lgd:29')
       ?.applicationStateCode,
   ).toBe('KA');
+});
+
+test('manual fallback finds a city from one search, without state and district steps', async () => {
+  const change = jest.fn();
+  const screen = await render(<JobLocationPicker onChange={change} />);
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Search a city or town' }),
+  );
+  await chooseCity(screen, 'Krishnagiri', 'Krishnagiri, Tamil Nadu');
+  expect(
+    screen.getByText(/Krishnagiri · Approximate city centre/),
+  ).toBeTruthy();
+});
+
+test('device-only display label is excluded from API location fields', () => {
+  const location: any = {
+    locationSource: 'GPS',
+    locationStateId: null,
+    locationCityId: null,
+    lat: 12.52,
+    lng: 78.22,
+    city: 'GPS job location',
+    district: '',
+    stateCode: 'IN',
+    displayLocation: 'Hosur, Krishnagiri, Tamil Nadu',
+  };
+  expect(jobLocationPayloadFields(location)).not.toHaveProperty(
+    'displayLocation',
+  );
+  expect(Object.keys(jobLocationPayloadFields(location))).toHaveLength(8);
 });
 
 test.each([
@@ -66,19 +106,17 @@ test.each([
 );
 
 test('manual selection recovers from denied GPS and requires confirmation', async () => {
-  jest
-    .mocked(currentSearchLocation)
-    .mockRejectedValueOnce(new Error('Permission denied. Choose a city.'));
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: false,
+    error: 'Permission denied. Choose a city.',
+  });
   const change = jest.fn();
   const screen = await render(<JobLocationPicker onChange={change} />);
   await fireEvent.press(screen.getByText('Use current job-site location'));
   await waitFor(() =>
     expect(screen.getByText('Permission denied. Choose a city.')).toBeTruthy(),
   );
-  await fireEvent.press(
-    screen.getByText('State or union territory:Tamil Nadu'),
-  );
-  await fireEvent.press(screen.getByText('City or town:Krishnagiri'));
+  await chooseCity(screen, 'Krishnagiri', 'Krishnagiri, Tamil Nadu');
   expect(change).toHaveBeenLastCalledWith(null);
   await fireEvent.press(screen.getByText('Confirm this job location'));
   expect(change).toHaveBeenLastCalledWith(
@@ -88,14 +126,17 @@ test('manual selection recovers from denied GPS and requires confirmation', asyn
       locationCityId: '1265863',
     }),
   );
-  await fireEvent.press(screen.getByText('State or union territory:Karnataka'));
+  await chooseCity(screen, 'Bengaluru', 'Bengaluru, Karnataka');
   expect(change).toHaveBeenLastCalledWith(null);
 });
 
 test('GPS preserves the point without claiming a verified district or state', async () => {
-  jest
-    .mocked(currentSearchLocation)
-    .mockResolvedValueOnce({ latitude: 12.52, longitude: 78.22 });
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: true,
+    latitude: 12.52,
+    longitude: 78.22,
+    displayLocation: 'Hosur, Krishnagiri, Tamil Nadu',
+  });
   const change = jest.fn();
   const screen = await render(<JobLocationPicker onChange={change} />);
   await fireEvent.press(screen.getByText('Use current job-site location'));
@@ -133,16 +174,21 @@ test('initialValue populates confirmed location and skips reselection', async ()
   // Confirmed button is present and disabled
   expect(screen.getByText('Job location confirmed')).toBeTruthy();
 
-  // If user picks a new state, it resets confirmed and fires onChange(null)
-  await fireEvent.press(screen.getByText('State or union territory:Karnataka'));
+  // Choosing a different city resets confirmation and requires confirmation again.
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Search a city or town' }),
+  );
+  await chooseCity(screen, 'Bengaluru', 'Bengaluru, Karnataka');
   expect(change).toHaveBeenCalledWith(null);
   expect(screen.queryByText('Job location confirmed')).toBeNull();
 });
 
 test('GPS explains radius-only matching and manual fallback replaces rather than labels GPS', async () => {
-  jest
-    .mocked(currentSearchLocation)
-    .mockResolvedValueOnce({ latitude: 51.5, longitude: -0.12 });
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: true,
+    latitude: 51.5,
+    longitude: -0.12,
+  });
   const change = jest.fn();
   const screen = await render(<JobLocationPicker onChange={change} />);
   await fireEvent.press(screen.getByText('Use current job-site location'));
@@ -161,9 +207,9 @@ test('GPS explains radius-only matching and manual fallback replaces rather than
     }),
   );
   await fireEvent.press(
-    screen.getByText('State or union territory:Tamil Nadu'),
+    screen.getByRole('button', { name: 'Search a city or town' }),
   );
-  await fireEvent.press(screen.getByText('City or town:Krishnagiri'));
+  await chooseCity(screen, 'Krishnagiri', 'Krishnagiri, Tamil Nadu');
   expect(change).toHaveBeenLastCalledWith(null);
   await fireEvent.press(screen.getByText('Confirm this job location'));
   expect(change).toHaveBeenLastCalledWith(
@@ -173,6 +219,33 @@ test('GPS explains radius-only matching and manual fallback replaces rather than
       locationStateId: 'lgd:33',
       locationCityId: '1265863',
       locationSource: 'CITY_CENTRE',
+    }),
+  );
+});
+
+test('compact job form suggests the device location and leaves it unconfirmed', async () => {
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: true,
+    latitude: 12.52,
+    longitude: 78.22,
+    displayLocation: 'Hosur, Krishnagiri, Tamil Nadu',
+  });
+  const change = jest.fn();
+  const screen = await render(<JobLocationPicker compact onChange={change} />);
+  await waitFor(() =>
+    expect(
+      screen.getByText(/Approximate area from your device: Hosur/),
+    ).toBeTruthy(),
+  );
+  expect(change).toHaveBeenCalledWith(null);
+  expect(screen.getByText('Confirm this job location')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Confirm this job location'));
+  expect(change).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      locationSource: 'GPS',
+      lat: 12.52,
+      lng: 78.22,
+      locationStateId: null,
     }),
   );
 });

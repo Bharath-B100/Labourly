@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import {
   listRescheduleRequests,
   proposeBookingReschedule,
@@ -127,7 +128,7 @@ export function BookingRescheduleCard({
         gap: 10,
       }}
     >
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel="Request or view booking reschedule"
         onPress={handleToggle}
@@ -143,7 +144,7 @@ export function BookingRescheduleCard({
         <Text style={{ fontSize: 13, fontWeight: '700', color: '#B45309' }}>
           {expanded ? 'Hide ▲' : 'Open ▼'}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
 
       {expanded && (
         <View style={{ gap: 10 }}>
@@ -185,7 +186,7 @@ export function BookingRescheduleCard({
                 ) : null}
                 {canRespond && (
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                    <Pressable
+                    <AnimatedPressable
                       disabled={busy}
                       onPress={() => void handleRespond(req.id, 'ACCEPTED')}
                       style={{
@@ -205,8 +206,8 @@ export function BookingRescheduleCard({
                       >
                         ✓ Accept New Date
                       </Text>
-                    </Pressable>
-                    <Pressable
+                    </AnimatedPressable>
+                    <AnimatedPressable
                       disabled={busy}
                       onPress={() => void handleRespond(req.id, 'REJECTED')}
                       style={{
@@ -226,7 +227,7 @@ export function BookingRescheduleCard({
                       >
                         ✕ Decline
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   </View>
                 )}
               </View>
@@ -238,7 +239,7 @@ export function BookingRescheduleCard({
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {SHIFT_OPTIONS.map((opt) => (
-              <Pressable
+              <AnimatedPressable
                 key={opt.days}
                 onPress={() => setShiftDays(opt.days)}
                 style={{
@@ -256,13 +257,13 @@ export function BookingRescheduleCard({
                 >
                   {opt.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             ))}
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {QUICK_REASONS.map((r) => (
-              <Pressable
+              <AnimatedPressable
                 key={r}
                 onPress={() => setReason(r)}
                 style={{
@@ -275,11 +276,11 @@ export function BookingRescheduleCard({
                 }}
               >
                 <Text style={{ fontSize: 12, color: '#202326' }}>{r}</Text>
-              </Pressable>
+              </AnimatedPressable>
             ))}
           </View>
 
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Send reschedule request"
             disabled={busy}
@@ -296,7 +297,7 @@ export function BookingRescheduleCard({
             <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
               {busy ? 'Sending...' : `Send +${shiftDays} Day Request`}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       )}
     </View>

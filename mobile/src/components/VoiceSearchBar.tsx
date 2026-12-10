@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAppLanguage } from '../hooks/useAppLanguage';
 import { speakJobText, stopSpeaking } from '../utils/speech';
+import { AnimatedPressable } from './ui';
 
 export interface VoiceSearchBarProps {
   onSelectTradeIntent: (tradeCode: string, cityHint: string) => void;
@@ -100,7 +101,7 @@ export function VoiceSearchBar({
             {t('voiceQuickPickHeading', 'Simple Tamil Voice & Icon Search')}
           </Text>
         </View>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={
             speaking
@@ -130,12 +131,12 @@ export function VoiceSearchBar({
               ? t('voiceStopAudio', 'Stop Audio')
               : t('voiceReadAloud', 'Listen')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {VOICE_PRESETS.map((preset) => (
-          <Pressable
+          <AnimatedPressable
             key={preset.key}
             accessibilityRole="button"
             accessibilityLabel={`${t(preset.labelKey, preset.fallback)} ${preset.cityHint}`}
@@ -169,7 +170,7 @@ export function VoiceSearchBar({
                 {language === 'ta' ? preset.tamilCity : preset.cityHint}
               </Text>
             </View>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
     </View>

@@ -5,7 +5,3 @@ export function normalizePhone(value: string): string {
     throw new Error('Enter a valid phone number, including the country code.');
   return phone;
 }
-export function validateOtp(value: string) {
-  if (!/^[0-9]{6}$/.test(value)) throw new Error('Enter the six-digit code.');
-  return value;
-}

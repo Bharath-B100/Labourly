@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import React, { useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useQuery, QueryClientContext } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ function ChatHeaderButtonView({
   };
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel="Open chat"
       accessibilityHint={
@@ -35,7 +36,7 @@ function ChatHeaderButtonView({
       onPress={handlePress}
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}
     >
-      <Ionicons name="chatbubble-ellipses" size={22} color="#202326" />
+      <Ionicons name="chatbubble-ellipses-outline" size={22} color="#202124" />
       {unreadCount > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>
@@ -43,7 +44,7 @@ function ChatHeaderButtonView({
           </Text>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -107,34 +108,33 @@ const styles = StyleSheet.create({
   container: {
     width: 48,
     height: 48,
-    borderRadius: 20,
-    backgroundColor: '#FFCC25',
-    borderWidth: 1.5,
-    borderColor: '#202326',
+    borderRadius: 14,
+    backgroundColor: '#F7F7F7',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   pressed: {
-    opacity: 0.78,
-    transform: [{ scale: 0.95 }],
+    backgroundColor: '#EFEFEF',
   },
   badge: {
     position: 'absolute',
     top: -3,
     right: -3,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#202124',
     borderRadius: 10,
-    minWidth: 20,
-    height: 20,
+    minWidth: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: '#FFFFFF',
   },
   badgeText: {
-    color: '#FFFFFF',
+    color: '#FFC928',
     fontSize: 10,
     fontWeight: '800',
   },

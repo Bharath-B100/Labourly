@@ -7,12 +7,9 @@ Implementation contract updated for Phase 3 (Marketplace Discovery & Matching). 
 | Method / path | Request | Success |
 | --- | --- | --- |
 | GET /actuator/health | None | 200 with status UP when backend/database are healthy; details hidden |
-| POST /api/v1/auth/otp/request | {phone}, E.164 | 204, no OTP returned |
-| POST /api/v1/auth/otp/verify | {phone, code}, six digits | 200 {accessToken, refreshToken} |
 | POST /api/v1/auth/refresh | {refreshToken} | 200 replacement credential pair |
 | POST /api/v1/auth/logout | {refreshToken} | 204, session revoked |
 
-OTP lifetime is five minutes, maximum verification attempts three, request interval 60 seconds including after verification. Failed attempts persist. Phone transaction locks serialize requests/verification. Codes are logged only under dev without prod/production. Production SMS is unconfigured and requests fail closed with 503. No paid provider is enabled.
 
 Access tokens use symmetric HS256, issuer nammacrew, user UUID subject, session UUID sid, issue time, expiry (15 minutes by default), and random JWT ID. Every authenticated request checks the current database session, account status and roles. Outside dev/test, JWT_SECRET must contain a base64 key of at least 32 cryptographically random bytes. Development without a supplied key generates an ephemeral key at startup.
 
@@ -28,7 +25,7 @@ All routes below require a Bearer access token. Ownership comes exclusively from
 | POST /api/v1/users/me/roles | {role}; initial CUSTOMER or WORKER only; no ADMIN or role switching |
 | GET /api/v1/onboarding/catalogue | Backend-managed customer types, active trades and skills |
 | GET /api/v1/onboarding or /api/v1/profile | Current {role, state, step, data} draft |
-| PUT /api/v1/onboarding | {step, data} full snapshot; advance at most one step, validate prerequisites |
+| PUT /api/v1/onboarding | {step, data} full snapshot; validate all prerequisites through the requested step |
 | POST /api/v1/onboarding/complete | Complete after valid review; returns current user |
 | POST /api/v1/profile/customer | Full completed profile edit; CUSTOMER required |
 | POST /api/v1/profile/worker | Full completed profile edit; WORKER required |
@@ -55,7 +52,7 @@ Worker search results only include VERIFIED workers (e.g. APPROVED status) by de
 
 ## Errors and boundaries
 
-RFC 9457 errors: 400 invalid input, 401 missing/invalid/expired authentication, 403 denied role/account, 409 invalid state, 429 OTP limits, 503 unavailable production OTP delivery. Credentials, SQL errors and stack traces are not response details. Admin routes, OpenAPI and Swagger require ADMIN even when documentation generation is enabled.
+RFC 9457 errors: 400 invalid input, 401 missing/invalid/expired authentication, 403 denied role/account, 409 invalid state, 429 rate limits. Credentials, SQL errors and stack traces are not response details. Admin routes, OpenAPI and Swagger require ADMIN even when documentation generation is enabled.
 
 Mobile stores credentials in Expo SecureStore, shares one in-flight refresh, prevents recursive refresh, and loads identity/progress from the server. HTTP authentication uses bearer headers, not cookies; CSRF is disabled for this model. A future cookie-based design must revisit CSRF. Discovery, booking HTTP workflows and operational admin features remain outside Phase 2.
 

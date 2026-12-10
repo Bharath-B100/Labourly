@@ -158,6 +158,7 @@ export async function detectDeviceLocation(): Promise<DeviceLocationResult> {
       const city = address.city?.trim() || undefined;
       // subregion is the administrative subdivision; district can be a neighbourhood.
       const district = address.subregion?.trim() || undefined;
+      const locality = address.district?.trim() || undefined;
       const postalCode = /^\d{6}$/.test(address.postalCode || '')
         ? address.postalCode!
         : undefined;
@@ -171,6 +172,11 @@ export async function detectDeviceLocation(): Promise<DeviceLocationResult> {
         stateCode: state?.applicationStateCode,
         stateName: state?.name,
         exactVillageOrLocality: address.district || undefined,
+        displayLocation: [locality, city, district, state?.name]
+          .filter(
+            (part, index, values) => part && values.indexOf(part) === index,
+          )
+          .join(', '),
         error:
           state && city && district && postalCode ? undefined : fallback.error,
       };

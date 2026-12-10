@@ -1,9 +1,9 @@
+import { AnimatedPressable } from './ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -120,7 +120,7 @@ export function MyCrewSection({
     return (
       <View style={{ padding: 24, alignItems: 'center', gap: 10 }}>
         <Text style={{ color: '#991B1B', fontWeight: '700' }}>{err}</Text>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           onPress={() => void reload()}
           style={{
@@ -131,7 +131,7 @@ export function MyCrewSection({
           }}
         >
           <Text style={{ color: '#202326', fontWeight: '800' }}>Retry</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     );
   }
@@ -147,7 +147,7 @@ export function MyCrewSection({
           for 1-tap repeat hiring.
         </Text>
         {onExploreWorkers && (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             onPress={onExploreWorkers}
             style={{
@@ -160,7 +160,7 @@ export function MyCrewSection({
             <Text style={{ color: '#202326', fontWeight: '800' }}>
               Find Workers
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
     );
@@ -238,7 +238,7 @@ export function MyCrewSection({
             </Text>
           )}
 
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={`${t('rehireOneTap', 'Rehire in 1 Tap')} ${member.workerName}`}
             onPress={() => openRehireModal(member)}
@@ -254,7 +254,7 @@ export function MyCrewSection({
             <Text style={{ color: '#202326', fontWeight: '900', fontSize: 15 }}>
               ⚡ {t('rehireOneTap', 'Rehire in 1 Tap')}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       ))}
 
@@ -314,7 +314,7 @@ export function MyCrewSection({
               }}
             />
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 onPress={() => setSelected(null)}
                 style={{
@@ -329,8 +329,8 @@ export function MyCrewSection({
                 <Text style={{ fontWeight: '700', color: '#334155' }}>
                   Cancel
                 </Text>
-              </Pressable>
-              <Pressable
+              </AnimatedPressable>
+              <AnimatedPressable
                 accessibilityRole="button"
                 disabled={submitting}
                 onPress={() => void handleConfirmRehire()}
@@ -348,7 +348,7 @@ export function MyCrewSection({
                     ? 'Sending…'
                     : t('sendDirectInvite', 'Send Direct Offer')}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
         </View>

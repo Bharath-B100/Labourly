@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AnimatedPressable } from './ui';
+import { ScrollView, Text, View } from 'react-native';
 import { SUPPORTED_LANGUAGES, useAppLanguage } from '../hooks/useAppLanguage';
 
 export function LanguageStrip({ compact = false }: { compact?: boolean }) {
@@ -24,7 +25,7 @@ export function LanguageStrip({ compact = false }: { compact?: boolean }) {
         {SUPPORTED_LANGUAGES.map((lang) => {
           const active = language === lang.code;
           return (
-            <Pressable
+            <AnimatedPressable
               key={lang.code}
               accessibilityRole="button"
               accessibilityLabel={`Switch language to ${lang.name}`}
@@ -49,7 +50,7 @@ export function LanguageStrip({ compact = false }: { compact?: boolean }) {
               >
                 {lang.nativeName}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>

@@ -37,6 +37,7 @@ jest.mock('expo-router', () => ({
 jest.mock('../components/ui', () => {
   const { Text, Pressable } = jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Action: ({ label, onPress, disabled }: any) => (
       <Pressable
         accessibilityRole="button"

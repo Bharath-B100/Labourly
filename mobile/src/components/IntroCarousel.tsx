@@ -91,7 +91,10 @@ export function IntroCarousel({
         <LanguageStrip compact />
 
         {/* Slide Headlines */}
-        <View style={styles.typographyContainer} accessibilityLiveRegion="polite">
+        <View
+          style={styles.typographyContainer}
+          accessibilityLiveRegion="polite"
+        >
           <Text
             accessibilityRole="header"
             style={[

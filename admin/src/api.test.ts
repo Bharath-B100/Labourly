@@ -1,20 +1,25 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { requestOtp, verifyOtp } from './api';
+import {
+  requestGoogleChallenge,
+  verifyAdminSession,
+  verifyGoogleLogin,
+} from './api';
 
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-test('successful OTP request accepts the backend empty 204 response', async () => {
-  const json = vi.fn().mockRejectedValue(new SyntaxError('Empty response'));
+test('Google challenge returns challenge and nonce pair', async () => {
+  const payload = { challenge: 'signed-challenge', nonce: 'nonce-123' };
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ ok: true, status: 204, json }),
+    vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => payload }),
   );
-  await expect(requestOtp('+910000000000')).resolves.toBeUndefined();
-  expect(json).not.toHaveBeenCalled();
+  await expect(requestGoogleChallenge()).resolves.toEqual(payload);
 });
 
-test('verification still reads the returned tokens', async () => {
+test('Google sign-in reads the returned tokens and rejects invalid responses', async () => {
   const tokens = {
     accessToken: 'fictional-access',
     refreshToken: 'fictional-refresh',
@@ -25,10 +30,8 @@ test('verification still reads the returned tokens', async () => {
       .fn()
       .mockResolvedValue({ ok: true, status: 200, json: async () => tokens }),
   );
-  await expect(verifyOtp('+910000000000', '000000')).resolves.toEqual(tokens);
-});
+  await expect(verifyGoogleLogin('id-tok', 'chal')).resolves.toEqual(tokens);
 
-test('rejected OTP request remains an error', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue({
@@ -37,5 +40,27 @@ test('rejected OTP request remains an error', async () => {
       statusText: 'Too Many Requests',
     }),
   );
-  await expect(requestOtp('+910000000000')).rejects.toThrow('429');
+  await expect(verifyGoogleLogin('id-tok', 'chal')).rejects.toThrow('429');
+});
+
+test('verifyAdminSession enforces ADMIN role authorization before login', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+    }),
+  );
+  await expect(verifyAdminSession('non-admin-token')).rejects.toThrow('403');
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ totalUsers: 1 }),
+    }),
+  );
+  await expect(verifyAdminSession('admin-token')).resolves.toBeUndefined();
 });

@@ -29,6 +29,7 @@ jest.mock('../components/ui', () => {
   const { Text, TextInput, Pressable, View } =
     jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Screen: View,
     Input: ({ label, ...props }: any) => (
       <TextInput accessibilityLabel={label} {...props} />

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import in.nammacrew.auth.dev.DevelopmentOtpProvider;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,7 +12,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
@@ -25,9 +23,8 @@ import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-// Exercise the real unconfigured production OTP provider against an isolated database.
-// Deployment profile rejection is covered by ProductionConfigurationGuardTest;
-// this fixture is not a production TLS/deployment acceptance test.
+// Verify retired OTP endpoints against an isolated production-profile database.
+// This fixture is not a production TLS/deployment acceptance test.
 @ActiveProfiles("otp-provider-it")
 @Testcontainers
 @ExtendWith(OutputCaptureExtension.class)
@@ -50,26 +47,21 @@ class ProductionAuthIT {
   }
 
   @Autowired MockMvc mvc;
-  @Autowired ApplicationContext context;
   @Autowired JdbcTemplate sql;
 
   @Test
-  void productionApiNeverReturnsOrLogsDevelopmentOtp(CapturedOutput output) throws Exception {
-    assertTrue(context.getBeansOfType(DevelopmentOtpProvider.class).isEmpty());
-    assertInstanceOf(ProductionOtpProvider.class, context.getBean(OtpProvider.class));
-    var response =
-        mvc.perform(
-                post("/api/v1/auth/otp/request")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"phone\":\"+919199999990\"}"))
-            .andExpect(status().isServiceUnavailable())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    assertFalse(response.contains("code\""));
-    assertFalse(response.contains("token\""));
+  void productionOtpEndpointsAreNotExposed(CapturedOutput output) throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/otp/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"+919199999990\"}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/api/v1/auth/otp/verify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"+919199999990\",\"code\":\"123456\"}"))
+        .andExpect(status().isNotFound());
     assertFalse(output.getAll().contains("Sending OTP"));
-    assertFalse(output.getAll().contains("+919199999990"));
     assertEquals(0, sql.queryForObject("SELECT count(*) FROM otp_challenges", Integer.class));
   }
 }

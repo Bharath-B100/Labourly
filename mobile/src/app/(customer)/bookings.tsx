@@ -5,7 +5,7 @@ import {
   glassSurface,
   palette,
 } from '../../components/theme';
-import { Action } from '../../components/ui';
+import { Action, AnimatedPressable } from '../../components/ui';
 import { useState } from 'react';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
 import {
@@ -13,7 +13,7 @@ import {
   Text,
   ScrollView,
   ActivityIndicator,
-  Pressable,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -187,7 +187,10 @@ export default function BookingsScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <PageHeading
         title="My projects"
@@ -204,7 +207,7 @@ export default function BookingsScreen() {
         }}
       >
         {['Active', 'Completed', 'Cancelled'].map((tab) => (
-          <Pressable
+          <AnimatedPressable
             key={tab}
             accessibilityRole="button"
             accessibilityState={{ selected: statusTab === tab }}
@@ -219,25 +222,29 @@ export default function BookingsScreen() {
             }}
           >
             <Text style={{ color: palette.ink, fontWeight: '600' }}>{tab}</Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
 
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => void loadData()}
+            tintColor={palette.ink}
+            colors={[palette.yellow]}
+            progressBackgroundColor="#FFFFFF"
+          />
+        }
+        testID="bookings-scroll"
       >
         {!loading && !error && bookings.length > 0 && (
           <Text style={{ fontSize: 14, color: palette.teal, marginBottom: 16 }}>
             {bookings.length} bookings
           </Text>
         )}
-        <Action
-          label="Refresh bookings"
-          variant="secondary"
-          loading={loading}
-          onPress={() => void loadData()}
-        />
         {error ? (
           <View className="items-center mt-8">
             <Text className="text-ink text-center mb-4">{error}</Text>

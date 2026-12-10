@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { AnimatedPressable } from './ui';
+import { Image, ScrollView, Text, View } from 'react-native';
 import { environment } from '../api/client';
 import type { MediaAssetView } from '../api/media';
 import { palette } from './theme';
@@ -39,7 +40,7 @@ export function PhotoGalleryStrip({
           📷 {title}
         </Text>
         {onAddPhoto && (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={`Add photo to ${title}`}
             disabled={adding}
@@ -57,7 +58,7 @@ export function PhotoGalleryStrip({
             >
               {adding ? 'Uploading...' : '+ Add Photo'}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
 

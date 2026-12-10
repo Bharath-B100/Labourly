@@ -1,12 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
 import { getDefaultWorkerAvatar } from '../assets/defaultAvatars';
@@ -97,7 +91,7 @@ export function LabourlyLabourListingScreen({
       <View style={styles.container}>
         {/* Top Navigation Bar */}
         <View style={styles.navBar}>
-          <Pressable
+          <AnimatedPressable
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -107,9 +101,9 @@ export function LabourlyLabourListingScreen({
             ]}
           >
             <Text style={styles.navChevron}>‹</Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={styles.navTitle}>{title}</Text>
-          <Pressable
+          <AnimatedPressable
             onPress={onSearchPress}
             accessibilityRole="button"
             accessibilityLabel="Search workers"
@@ -119,7 +113,7 @@ export function LabourlyLabourListingScreen({
             ]}
           >
             <Text style={styles.searchIcon}>🔍</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {/* Quick Filter Pills */}
@@ -132,7 +126,7 @@ export function LabourlyLabourListingScreen({
             {FILTERS.map((filter) => {
               const isActive = activeFilter === filter;
               return (
-                <Pressable
+                <AnimatedPressable
                   key={filter}
                   onPress={() => setActiveFilter(filter)}
                   accessibilityRole="button"
@@ -155,7 +149,7 @@ export function LabourlyLabourListingScreen({
                   >
                     {filter}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </ScrollView>
@@ -169,7 +163,7 @@ export function LabourlyLabourListingScreen({
           {workers.map((worker) => {
             const isFavorited = !!favorites[worker.id];
             return (
-              <Pressable
+              <AnimatedPressable
                 key={worker.id}
                 onPress={() => onWorkerPress?.(worker)}
                 accessibilityRole="button"
@@ -214,7 +208,7 @@ export function LabourlyLabourListingScreen({
                 </View>
 
                 {/* Top-Right Favorite Heart */}
-                <Pressable
+                <AnimatedPressable
                   onPress={() => toggleFavorite(worker.id)}
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -230,8 +224,8 @@ export function LabourlyLabourListingScreen({
                   >
                     {isFavorited ? '❤️' : '🤍'}
                   </Text>
-                </Pressable>
-              </Pressable>
+                </AnimatedPressable>
+              </AnimatedPressable>
             );
           })}
         </ScrollView>

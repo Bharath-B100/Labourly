@@ -1,15 +1,8 @@
 import { GlassBackdrop } from '../../components/theme';
-import { Action } from '../../components/ui';
+import { Action, AnimatedPressable } from '../../components/ui';
 import { FriendlyErrorBanner } from '../../components/FriendlyErrorBanner';
 import { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Pressable,
-} from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -199,7 +192,7 @@ function QuoteCard({
               longer active.
             </Text>
           ) : (
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={`Open booking for ${quote.requirementTitle}`}
               onPress={() => onOpenBooking(quote.bookingId)}
@@ -222,7 +215,7 @@ function QuoteCard({
                   ? 'முன்பதிவைத் திற & பேசவும் (Open Booking)'
                   : 'Open Booking & Contact Customer'}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       )}
@@ -282,7 +275,10 @@ export default function MyQuotesScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View
         style={{

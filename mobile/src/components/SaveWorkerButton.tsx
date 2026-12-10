@@ -2,11 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette } from './theme';
 import { useRef } from 'react';
 import { credentialEpoch } from '../auth/credentials';
-import { Text, View, Pressable, ActivityIndicator } from 'react-native';
+import { Text, View, ActivityIndicator } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiJson } from '../api/client';
 import { useSession } from '../auth/session';
-import { Action } from './ui';
+import { Action, AnimatedPressable } from './ui';
 
 export function SaveWorkerButton({
   workerId,
@@ -95,7 +95,7 @@ export function SaveWorkerButton({
   return (
     <View style={{ gap: 8, flexShrink: 1 }}>
       {compact ? (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ disabled: loading, busy: loading }}
@@ -123,7 +123,7 @@ export function SaveWorkerButton({
               color={query.data?.saved ? palette.yellow : palette.ink}
             />
           )}
-        </Pressable>
+        </AnimatedPressable>
       ) : (
         <Action
           label={label}

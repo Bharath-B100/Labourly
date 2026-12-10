@@ -1,9 +1,9 @@
+import { AnimatedPressable } from '../components/ui';
 import React from 'react';
 import {
   View,
   Text,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   ActivityIndicator,
@@ -159,20 +159,26 @@ function AccountNotifications({ session }: { session: Session }) {
   const unreadCount = data?.unreadCount ?? 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView
+      style={[
+        styles.container,
+        { width: '100%', maxWidth: 960, alignSelf: 'center' },
+      ]}
+      edges={['top']}
+    >
       <GlassBackdrop />
 
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={() => router.back()}
             style={styles.backButton}
           >
             <Ionicons name="arrow-back" size={24} color="#202326" />
-          </Pressable>
+          </AnimatedPressable>
           <View>
             <Text style={styles.headerTitle}>Notifications</Text>
             {unreadCount > 0 && (
@@ -184,7 +190,7 @@ function AccountNotifications({ session }: { session: Session }) {
         </View>
 
         {unreadCount > 0 && (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Mark all as read"
             disabled={markAllMutation.isPending}
@@ -199,7 +205,7 @@ function AccountNotifications({ session }: { session: Session }) {
             ]}
           >
             <Text style={styles.markAllText}>Mark all read</Text>
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
 
@@ -217,7 +223,7 @@ function AccountNotifications({ session }: { session: Session }) {
           <Text accessibilityRole="alert">
             Could not load notifications. Check your connection.
           </Text>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Retry notifications"
             onPress={() => {
@@ -225,7 +231,7 @@ function AccountNotifications({ session }: { session: Session }) {
             }}
           >
             <Text style={styles.markAllText}>Retry</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       ) : isLoading ? (
         <View style={styles.centerContainer}>
@@ -293,7 +299,7 @@ function AccountNotifications({ session }: { session: Session }) {
                     {group}
                   </Text>
                 )}
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   accessibilityLabel={item.title}
                   disabled={
@@ -351,7 +357,7 @@ function AccountNotifications({ session }: { session: Session }) {
 
                     <Text style={styles.messageText}>{item.message}</Text>
                   </GlassCard>
-                </Pressable>
+                </AnimatedPressable>
               </View>
             );
           }}

@@ -1,4 +1,11 @@
-import { Image, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import {
+  Image,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type ViewProps,
+} from 'react-native';
 import type { PropsWithChildren } from 'react';
 export const palette = {
   yellow: '#FFCC25',
@@ -108,10 +115,12 @@ export function PageHeading({
   inset?: number;
   right?: React.ReactNode;
 }) {
+  const { width } = useWindowDimensions();
+  const horizontalInset = width < 360 ? Math.min(inset, 12) : inset;
   return (
     <View
       style={{
-        paddingHorizontal: inset,
+        paddingHorizontal: horizontalInset,
         paddingTop: 12,
         paddingBottom: 12,
         gap: 12,
@@ -122,6 +131,7 @@ export function PageHeading({
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
           gap: 12,
         }}
       >
@@ -130,6 +140,7 @@ export function PageHeading({
           style={{
             fontSize: 22,
             flex: 1,
+            minWidth: 0,
             fontWeight: '700',
             color: palette.ink,
           }}
@@ -155,7 +166,7 @@ export function GlassTabBackground(_props: { count?: number }) {
         {
           backgroundColor: palette.white,
           borderTopWidth: 1,
-          borderColor: palette.grey,
+          borderColor: '#E8E8E8',
         },
       ]}
     />

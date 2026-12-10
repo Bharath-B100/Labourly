@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AnimatedPressable } from './ui';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
 
@@ -64,7 +65,7 @@ export function LabourlyOnboardingScreen({
           </View>
 
           {/* Floating Action Button (Bottom-Right) */}
-          <Pressable
+          <AnimatedPressable
             onPress={onNext}
             style={({ pressed }) => [
               styles.fabButton,
@@ -74,7 +75,7 @@ export function LabourlyOnboardingScreen({
             accessibilityLabel="Continue to next slide"
           >
             <Text style={styles.fabArrow}>→</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>

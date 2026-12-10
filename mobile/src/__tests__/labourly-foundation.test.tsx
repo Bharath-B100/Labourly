@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -258,6 +259,32 @@ test('Home catalogue failure provides a working retry', async () => {
     await screen.findByRole('button', { name: 'Retry trades' }),
   );
   expect(await screen.findByText('No trades are available yet.')).toBeTruthy();
+});
+
+test('pulling down Home refreshes the profile and current trade catalogue', async () => {
+  jest
+    .mocked(getTrades)
+    .mockResolvedValue([
+      { id: 'mason', code: 'MASON', name: 'Mason', skills: [] },
+    ]);
+  jest.mocked(apiJson).mockResolvedValue({ data: {} } as any);
+  const home = await mount(<CustomerHome />);
+  await screen.findByRole('button', { name: 'Find Mason workers' });
+  await waitFor(() => expect(getTrades).toHaveBeenCalledTimes(1));
+  const initialProfileCalls = jest.mocked(apiJson).mock.calls.length;
+
+  const scroll = home.getByTestId('screen-pull-refresh');
+  expect(scroll.props.refreshControl).toBeTruthy();
+  await act(async () => {
+    scroll.props.refreshControl.props.onRefresh();
+  });
+  await waitFor(() => expect(getTrades).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(jest.mocked(apiJson).mock.calls.length).toBeGreaterThan(
+      initialProfileCalls,
+    ),
+  );
+  expect(apiJson).toHaveBeenCalledWith('/api/v1/profile/customer');
 });
 
 test('Home search filters the server catalogue and clear restores all trades', async () => {

@@ -1,12 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
 
@@ -122,7 +116,7 @@ export function LabourlyMyProjectsScreen({
           {FILTER_TABS.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={tab.key}
                 onPress={() => handleTabPress(tab.key)}
                 accessibilityRole="button"
@@ -144,7 +138,7 @@ export function LabourlyMyProjectsScreen({
                 >
                   {tab.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -173,7 +167,7 @@ export function LabourlyMyProjectsScreen({
                 : 0;
 
             return (
-              <Pressable
+              <AnimatedPressable
                 key={project.id}
                 onPress={() => onProjectPress?.(project)}
                 accessibilityRole="button"
@@ -257,7 +251,7 @@ export function LabourlyMyProjectsScreen({
                     </Text>
                   </View>
                 </View>
-              </Pressable>
+              </AnimatedPressable>
             );
           })
         )}
@@ -269,7 +263,7 @@ export function LabourlyMyProjectsScreen({
           const isActive = activeNav === tab.key;
 
           return (
-            <Pressable
+            <AnimatedPressable
               key={tab.key}
               onPress={() => handleNavPress(tab.key)}
               accessibilityRole="button"
@@ -295,7 +289,7 @@ export function LabourlyMyProjectsScreen({
               >
                 {tab.label}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>

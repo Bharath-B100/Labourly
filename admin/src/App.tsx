@@ -8,8 +8,9 @@ import {
   fetchTrades,
   fetchWorkers,
   fetchOpportunities,
-  requestOtp,
-  verifyOtp,
+  requestGoogleChallenge,
+  verifyGoogleLogin,
+  verifyAdminSession,
   getToken,
   setToken,
   type HealthStatus,
@@ -283,36 +284,131 @@ function AvailBar({ pct }: { pct: number }) {
 }
 
 // ── Login Panel ───────────────────────────────────────────────────────────────
+const GOOGLE_WEB_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+  '208033395266-ejqs8vqco559j25r4bugo2kj6co45bvl.apps.googleusercontent.com';
+
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleIdentityApi {
+  initialize: (config: {
+    client_id: string;
+    nonce?: string;
+    callback: (response: GoogleCredentialResponse) => void;
+  }) => void;
+  renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+}
+
+function getGoogleAccountsId(): GoogleIdentityApi | undefined {
+  return (
+    window as unknown as {
+      google?: { accounts?: { id?: GoogleIdentityApi } };
+    }
+  ).google?.accounts?.id;
+}
+
 function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
-  const isDev = import.meta.env.DEV;
-  const [phone, setPhone] = useState(isDev ? '+919999999990' : '+91');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [adminToken, setAdminToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [googleReady, setGoogleReady] = useState(false);
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const activeChallengeRef = useRef<string | null>(null);
 
-  const sendOtp = async () => {
+  useEffect(() => {
+    let active = true;
+    const initGoogle = async () => {
+      try {
+        const challenge = await requestGoogleChallenge();
+        if (!active) return;
+        activeChallengeRef.current = challenge.challenge;
+        const bindButton = () => {
+          const gsi = getGoogleAccountsId();
+          if (!gsi || !googleButtonRef.current || !active) return false;
+          gsi.initialize({
+            client_id: GOOGLE_WEB_CLIENT_ID,
+            nonce: challenge.nonce,
+            callback: (res) => {
+              const idToken = res.credential;
+              const currentChallenge = activeChallengeRef.current;
+              if (!idToken || !currentChallenge) {
+                setError('Google sign-in did not return a credential.');
+                return;
+              }
+              void (async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  const tokens = await verifyGoogleLogin(
+                    idToken,
+                    currentChallenge,
+                  );
+                  await verifyAdminSession(tokens.accessToken);
+                  setToken(tokens.accessToken);
+                  onLogin(tokens.accessToken);
+                } catch (e: unknown) {
+                  setError(
+                    e instanceof Error ? e.message : 'Google sign-in failed',
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            },
+          });
+          googleButtonRef.current.innerHTML = '';
+          gsi.renderButton(googleButtonRef.current, {
+            theme: 'outline',
+            size: 'large',
+            width: 308,
+            text: 'signin_with',
+          });
+          setGoogleReady(true);
+          return true;
+        };
+
+        if (bindButton()) return;
+        const existing = document.querySelector<HTMLScriptElement>(
+          'script[src="https://accounts.google.com/gsi/client"]',
+        );
+        if (existing) {
+          existing.addEventListener('load', () => {
+            bindButton();
+          });
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          bindButton();
+        };
+        document.head.appendChild(script);
+      } catch {
+        // Offline / server down: admin token entry remains usable once backend is up.
+      }
+    };
+    void initGoogle();
+    return () => {
+      active = false;
+    };
+  }, [onLogin]);
+
+  const signInWithToken = async () => {
     setBusy(true);
     setError('');
     try {
-      await requestOtp(phone);
-      setStep('otp');
+      const trimmed = adminToken.trim();
+      await verifyAdminSession(trimmed);
+      setToken(trimmed);
+      onLogin(trimmed);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to send OTP');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const tokens = await verifyOtp(phone, otp);
-      setToken(tokens.accessToken);
-      onLogin(tokens.accessToken);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Invalid OTP');
+      setError(
+        e instanceof Error ? e.message : 'Unable to verify administrator token',
+      );
     } finally {
       setBusy(false);
     }
@@ -421,7 +517,7 @@ function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
         <h2
           style={{ fontSize: 20, fontWeight: 800, color: INK, marginBottom: 6 }}
         >
-          {step === 'phone' ? 'Sign in with phone' : 'Enter OTP'}
+          Sign in to Operations
         </h2>
         <p
           style={{
@@ -431,69 +527,38 @@ function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
             lineHeight: 1.5,
           }}
         >
-          {step === 'phone'
-            ? isDev
-              ? 'Use a registered admin phone number. Dev shortcut: +919999999990'
-              : 'Sign in with your registered Labourly administrator phone number.'
-            : isDev
-              ? `OTP sent to ${phone}. Dev shortcut: 123456`
-              : `Enter the 6-digit OTP sent to ${phone}.`}
+          Sign in with an authorized administrator Google account or verify an
+          administrator access token.
         </p>
 
-        {step === 'phone' ? (
-          <>
-            <input
-              style={inputStyle}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91XXXXXXXXXX"
-              type="tel"
-            />
-            <div style={{ height: 12 }} />
-            <button style={btnStyle} onClick={sendOtp} disabled={busy}>
-              {busy ? 'Sending…' : 'Send OTP →'}
-            </button>
-          </>
-        ) : (
-          <>
-            <input
-              style={inputStyle}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              placeholder="6-digit OTP"
-              type="text"
-              maxLength={6}
-              autoFocus
-            />
-            <div style={{ height: 12 }} />
-            <button
-              style={btnStyle}
-              onClick={verify}
-              disabled={busy || otp.length < 6}
-            >
-              {busy ? 'Verifying…' : 'Sign In →'}
-            </button>
-            <button
-              style={{
-                ...btnStyle,
-                background: 'transparent',
-                color: '#6b7280',
-                border: `1px solid ${G}`,
-                marginTop: 10,
-              }}
-              onClick={() => {
-                setStep('phone');
-                setOtp('');
-                setError('');
-              }}
-            >
-              ← Change number
-            </button>
-          </>
-        )}
+        <div
+          ref={googleButtonRef}
+          style={{
+            minHeight: googleReady ? 44 : 0,
+            marginBottom: googleReady ? 16 : 0,
+          }}
+        />
+
+        <input
+          aria-label="Administrator access token"
+          style={inputStyle}
+          value={adminToken}
+          onChange={(e) => setAdminToken(e.target.value)}
+          placeholder="Paste administrator Bearer token"
+          type="password"
+        />
+        <div style={{ height: 12 }} />
+        <button
+          style={btnStyle}
+          onClick={() => void signInWithToken()}
+          disabled={busy || !adminToken.trim()}
+        >
+          {busy ? 'Verifying…' : 'Sign In →'}
+        </button>
 
         {error && (
           <div
+            role="alert"
             style={{
               marginTop: 14,
               background: '#fef2f2',
@@ -505,54 +570,6 @@ function LoginPanel({ onLogin }: { onLogin: (token: string) => void }) {
             }}
           >
             ⚠ {error}
-          </div>
-        )}
-
-        {isDev && (
-          <div
-            style={{
-              marginTop: 24,
-              padding: '14px',
-              background: '#fffbeb',
-              border: `1px solid #fde68a`,
-              borderRadius: 10,
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: '#92400e',
-                textTransform: 'uppercase',
-                letterSpacing: 0.5,
-                marginBottom: 4,
-              }}
-            >
-              Dev shortcut
-            </div>
-            <div style={{ fontSize: 12, color: '#78350f', lineHeight: 1.5 }}>
-              Phone:{' '}
-              <code
-                style={{
-                  background: '#fef3c7',
-                  padding: '1px 5px',
-                  borderRadius: 4,
-                }}
-              >
-                +919999999990
-              </code>
-              <br />
-              OTP:{' '}
-              <code
-                style={{
-                  background: '#fef3c7',
-                  padding: '1px 5px',
-                  borderRadius: 4,
-                }}
-              >
-                123456
-              </code>
-            </div>
           </div>
         )}
       </div>

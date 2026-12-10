@@ -41,7 +41,8 @@ describe('networkError formatting', () => {
   });
 
   test('preserves validation and domain errors untouched', () => {
-    const validation = 'Enter a valid phone number, including the country code.';
+    const validation =
+      'Enter a valid phone number, including the country code.';
     const otpMsg = 'Code is invalid, expired or already used.';
     expect(isConnectivityFailure(validation)).toBe(false);
     expect(isConnectivityFailure(otpMsg)).toBe(false);

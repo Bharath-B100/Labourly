@@ -1,5 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../components/ui';
 import { GlassTabBackground } from '../../components/theme';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,21 +48,21 @@ export default function CustomerLayout() {
           headerStyle: { backgroundColor: '#FFFFFF' },
           headerTintColor: '#202326',
           headerShadowVisible: false,
-          tabBarActiveTintColor: '#202326',
-          tabBarInactiveTintColor: '#202326',
+          tabBarActiveTintColor: '#202124',
+          tabBarInactiveTintColor: '#737373',
           tabBarHideOnKeyboard: true,
           tabBarButton: (props) => <GlassTabButton {...props} />,
-          tabBarActiveBackgroundColor: '#FFCC25',
-          tabBarInactiveBackgroundColor: '#FFFFFF',
+          tabBarActiveBackgroundColor: 'transparent',
+          tabBarInactiveBackgroundColor: 'transparent',
           tabBarBackground: () => <GlassTabBackground count={4} />,
           tabBarItemStyle: {
             borderRadius: 0,
             marginHorizontal: 0,
-            paddingVertical: 8,
+            paddingVertical: 6,
             borderWidth: 0,
           },
           tabBarStyle: {
-            backgroundColor: 'transparent',
+            backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
             height: 64 + insets.bottom + Math.max(0, fontScale - 1) * 24,
             paddingTop: 0,
@@ -79,11 +80,18 @@ export default function CustomerLayout() {
           options={{
             title: 'Home',
             tabBarAccessibilityLabel: 'Home',
-            tabBarLabel: () => (
-              <CustomerTabLabel label={t('tabHome', 'Home')} />
+            tabBarLabel: ({ focused }) => (
+              <CustomerTabLabel
+                label={t('tabHome', 'Home')}
+                focused={focused}
+              />
             ),
             tabBarIcon: ({ color, focused }) => (
-              <TabIcon name="home-outline" color={color} focused={focused} />
+              <TabIcon
+                name={focused ? 'home' : 'home-outline'}
+                color={color}
+                focused={focused}
+              />
             ),
           }}
         />
@@ -92,11 +100,18 @@ export default function CustomerLayout() {
           options={{
             title: 'Workers',
             tabBarAccessibilityLabel: 'Workers',
-            tabBarLabel: () => (
-              <CustomerTabLabel label={t('tabWorkers', 'Workers')} />
+            tabBarLabel: ({ focused }) => (
+              <CustomerTabLabel
+                label={t('tabWorkers', 'Workers')}
+                focused={focused}
+              />
             ),
             tabBarIcon: ({ color, focused }) => (
-              <TabIcon name="search" color={color} focused={focused} />
+              <TabIcon
+                name={focused ? 'search' : 'search-outline'}
+                color={color}
+                focused={focused}
+              />
             ),
           }}
         />
@@ -105,11 +120,18 @@ export default function CustomerLayout() {
           options={{
             title: 'My Requirements',
             tabBarAccessibilityLabel: 'My Requirements',
-            tabBarLabel: () => (
-              <CustomerTabLabel label={t('tabJobs', 'Jobs')} />
+            tabBarLabel: ({ focused }) => (
+              <CustomerTabLabel
+                label={t('tabJobs', 'Jobs')}
+                focused={focused}
+              />
             ),
             tabBarIcon: ({ color, focused }) => (
-              <TabIcon name="list" color={color} focused={focused} />
+              <TabIcon
+                name={focused ? 'briefcase' : 'briefcase-outline'}
+                color={color}
+                focused={focused}
+              />
             ),
           }}
         />
@@ -133,11 +155,18 @@ export default function CustomerLayout() {
           options={{
             title: 'Profile',
             tabBarAccessibilityLabel: 'Profile',
-            tabBarLabel: () => (
-              <CustomerTabLabel label={t('tabProfile', 'Profile')} />
+            tabBarLabel: ({ focused }) => (
+              <CustomerTabLabel
+                label={t('tabProfile', 'Profile')}
+                focused={focused}
+              />
             ),
             tabBarIcon: ({ color, focused }) => (
-              <TabIcon name="person-outline" color={color} focused={focused} />
+              <TabIcon
+                name={focused ? 'person' : 'person-outline'}
+                color={color}
+                focused={focused}
+              />
             ),
           }}
         />
@@ -148,7 +177,7 @@ export default function CustomerLayout() {
             headerShown: true,
             title: 'Worker Details',
             headerLeft: () => (
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -160,7 +189,7 @@ export default function CustomerLayout() {
                 }}
               >
                 <Ionicons name="arrow-back" size={24} color="#202326" />
-              </Pressable>
+              </AnimatedPressable>
             ),
           }}
         />
@@ -171,7 +200,7 @@ export default function CustomerLayout() {
             headerShown: true,
             title: 'Requirement Details',
             headerLeft: () => (
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -183,7 +212,7 @@ export default function CustomerLayout() {
                 }}
               >
                 <Ionicons name="arrow-back" size={24} color="#202326" />
-              </Pressable>
+              </AnimatedPressable>
             ),
           }}
         />
@@ -194,7 +223,7 @@ export default function CustomerLayout() {
             headerShown: true,
             title: 'Booking Details',
             headerLeft: () => (
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -206,7 +235,7 @@ export default function CustomerLayout() {
                 }}
               >
                 <Ionicons name="arrow-back" size={24} color="#202326" />
-              </Pressable>
+              </AnimatedPressable>
             ),
           }}
         />
@@ -217,7 +246,7 @@ export default function CustomerLayout() {
             headerShown: true,
             title: 'Quotes Received',
             headerLeft: () => (
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -229,7 +258,7 @@ export default function CustomerLayout() {
                 }}
               >
                 <Ionicons name="arrow-back" size={24} color="#202326" />
-              </Pressable>
+              </AnimatedPressable>
             ),
           }}
         />
@@ -242,7 +271,7 @@ export default function CustomerLayout() {
             headerShown: true,
             title: 'Dispute & Rework',
             headerLeft: () => (
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -254,7 +283,7 @@ export default function CustomerLayout() {
                 }}
               >
                 <Ionicons name="arrow-back" size={24} color="#202326" />
-              </Pressable>
+              </AnimatedPressable>
             ),
           }}
         />

@@ -21,6 +21,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('../components/ui', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Action: ({ label, onPress, disabled, loading }: any) => (
       <Pressable
         accessibilityRole="button"

@@ -20,6 +20,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('../components/ui', () => {
   const { Text, TextInput, Pressable } = jest.requireActual('react-native');
   return {
+    AnimatedPressable: Pressable,
     Input: ({ label, ...props }: any) => (
       <TextInput accessibilityLabel={label} {...props} />
     ),

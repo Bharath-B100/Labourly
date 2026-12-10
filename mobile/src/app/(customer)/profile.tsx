@@ -67,9 +67,10 @@ export default function Profile() {
     <LabourlyMyProfileScreen
       user={{
         fullName: profileData?.fullName || session?.fullName || 'Your account',
+        profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Customer',
-        isPhoneVerified: !!session?.phone,
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,

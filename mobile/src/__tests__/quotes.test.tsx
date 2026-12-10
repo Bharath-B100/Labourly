@@ -19,9 +19,10 @@ import {
 import { Alert } from 'react-native';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'req-1' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
   useFocusEffect: (cb: any) => {
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(() => {
@@ -215,12 +216,14 @@ describe('Customer Quote Management', () => {
         buttons[1].onPress();
       }
     });
-    (acceptQuote as jest.Mock).mockResolvedValue({});
+    (acceptQuote as jest.Mock).mockResolvedValue('booking-1');
 
-    await fireEvent.press(screen.getByText('Accept'));
+    await fireEvent.press(screen.getByText('Hire worker'));
 
     await waitFor(() => expect(acceptQuote).toHaveBeenCalledWith('quote-1'));
-    await waitFor(() => expect(mockAlert).toHaveBeenCalled());
+    await screen.findByText('Booking created');
+    await fireEvent.press(screen.getByRole('button', { name: 'View booking' }));
+    expect(mockPush).toHaveBeenCalledWith('/(customer)/booking/booking-1');
     await waitFor(() => expect(screen.getByText('Worker A')).toBeTruthy(), {
       timeout: 5000,
     });

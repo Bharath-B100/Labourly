@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { hasRole, useSession, type Role } from '../auth/session';
-import { Action, Screen } from './ui';
+import { Action, AnimatedPressable, Screen } from './ui';
 import { GlassCard, palette } from './theme';
 
 export function ProfileSettings({ role }: { role: 'CUSTOMER' | 'WORKER' }) {
@@ -20,7 +20,7 @@ export function ProfileSettings({ role }: { role: 'CUSTOMER' | 'WORKER' }) {
     onPress: () => void,
     detail?: string,
   ) => (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -44,7 +44,7 @@ export function ProfileSettings({ role }: { role: 'CUSTOMER' | 'WORKER' }) {
         )}
       </View>
       <Ionicons name="chevron-forward" size={18} color={palette.ink} />
-    </Pressable>
+    </AnimatedPressable>
   );
   return (
     <Screen branded={false}>

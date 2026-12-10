@@ -1,16 +1,9 @@
 import { GlassBackdrop } from '../../../components/theme';
-import { Action } from '../../../components/ui';
+import { Action, AnimatedPressable } from '../../../components/ui';
 import { FriendlyErrorBanner } from '../../../components/FriendlyErrorBanner';
 import { ChatHeaderButton } from '../../../components/ChatHeaderButton';
 import { useState, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Pressable,
-} from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router';
@@ -264,7 +257,7 @@ function QuoteCard({
         <View className="flex-row gap-3 mt-1">
           <View className="flex-1">
             <Action
-              label="Accept"
+              label="Hire worker"
               variant="primary"
               onPress={() => onAccept(quote.id)}
             />
@@ -280,7 +273,7 @@ function QuoteCard({
       )}
 
       {isAccepted && (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={`Chat with ${quote.workerName}`}
           onPress={() => onOpenChat(quote.bookingId)}
@@ -299,7 +292,7 @@ function QuoteCard({
           <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>
             Chat & Call {quote.workerName}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
     </View>
   );
@@ -313,6 +306,10 @@ export default function RequirementQuotesScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [acting, setActing] = useState(false);
+  const [bookingCreated, setBookingCreated] = useState<{
+    id: string;
+    workerName: string;
+  } | null>(null);
   const mutationPending = useRef(false);
 
   const fetchQuotes = useCallback(
@@ -390,27 +387,34 @@ export default function RequirementQuotesScreen() {
       }
     }
 
-    Alert.alert('Accept Quote', 'Hire this worker and create a booking?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Accept',
-        onPress: async () => {
-          if (mutationPending.current) return;
-          mutationPending.current = true;
-          try {
-            setActing(true);
-            await acceptQuote(quoteId);
-            Alert.alert('✅ Hired!', 'Booking created. Check My Bookings.');
-            await fetchQuotes({ current: true });
-          } catch (e: any) {
-            Alert.alert('Error', e.message ?? 'Failed to accept quote');
-          } finally {
-            mutationPending.current = false;
-            setActing(false);
-          }
+    Alert.alert(
+      'Hire this worker?',
+      'Accepting this quote creates a booking with the worker. Review the price and schedule above before confirming.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Create booking',
+          onPress: async () => {
+            if (mutationPending.current) return;
+            mutationPending.current = true;
+            try {
+              setActing(true);
+              const bookingId = await acceptQuote(quoteId);
+              const workerName =
+                quotes.find((quote) => quote.id === quoteId)?.workerName ||
+                'Your worker';
+              setBookingCreated({ id: bookingId, workerName });
+              await fetchQuotes({ current: true });
+            } catch (e: any) {
+              Alert.alert('Error', e.message ?? 'Failed to accept quote');
+            } finally {
+              mutationPending.current = false;
+              setActing(false);
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const handleReject = (quoteId: string) => {
@@ -455,7 +459,10 @@ export default function RequirementQuotesScreen() {
       : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View
         className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10"
@@ -475,6 +482,41 @@ export default function RequirementQuotesScreen() {
       </View>
 
       <ScrollView className="flex-1 p-4">
+        {bookingCreated && (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{
+              backgroundColor: '#F0FDF4',
+              borderColor: '#86EFAC',
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+              gap: 8,
+              marginBottom: 16,
+            }}
+          >
+            <Text style={{ color: '#166534', fontWeight: '800', fontSize: 17 }}>
+              Booking created
+            </Text>
+            <Text style={{ color: '#202326' }}>
+              {bookingCreated.workerName} is booked. Open the booking to review
+              the details and continue the conversation.
+            </Text>
+            <Action
+              label="View booking"
+              onPress={() => {
+                const bookingId = bookingCreated.id;
+                setBookingCreated(null);
+                router.push(`/(customer)/booking/${bookingId}`);
+              }}
+            />
+            <Action
+              label="Dismiss booking message"
+              variant="quiet"
+              onPress={() => setBookingCreated(null)}
+            />
+          </View>
+        )}
         {error ? (
           <FriendlyErrorBanner
             error={error}

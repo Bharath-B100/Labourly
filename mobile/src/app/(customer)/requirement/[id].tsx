@@ -12,6 +12,7 @@ import {
   RequirementView,
 } from '../../../api/marketplace';
 import { WorkerCard } from '../../../components/WorkerCard';
+import { formatNetworkError } from '../../../utils/networkError';
 
 export default function RequirementDetailsScreen() {
   const { id, refresh } = useLocalSearchParams();
@@ -33,8 +34,8 @@ export default function RequirementDetailsScreen() {
       ]);
       setRequirement(reqData);
       setMatches(matchesData);
-    } catch (e: any) {
-      setError(e.message || 'Failed to load details');
+    } catch (e: unknown) {
+      setError(formatNetworkError(e, 'Failed to load details'));
     } finally {
       setLoading(false);
     }
@@ -54,7 +55,7 @@ export default function RequirementDetailsScreen() {
         }
       })
       .catch((e: Error) => {
-        if (mounted) setError(e.message || 'Failed to load details');
+        if (mounted) setError(formatNetworkError(e, 'Failed to load details'));
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -152,7 +153,10 @@ export default function RequirementDetailsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <View className="px-4 pt-4 pb-2 bg-surface shadow-sm z-10 border-b border-outline flex-row justify-between items-center">
         <Text className="text-xl font-bold text-ink">Requirement Details</Text>

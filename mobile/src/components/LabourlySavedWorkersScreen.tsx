@@ -1,8 +1,8 @@
+import { AnimatedPressable } from './ui';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -84,7 +84,7 @@ export function LabourlySavedWorkersScreen({
       {/* Real Top Header Bar (No fake status bar) */}
       <View style={styles.headerBar}>
         <View style={styles.navBar}>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={onBack}
@@ -94,7 +94,7 @@ export function LabourlySavedWorkersScreen({
             ]}
           >
             <Text style={styles.backChevron}>‹</Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={styles.headerTitle}>Saved Workers</Text>
         </View>
       </View>
@@ -119,14 +119,14 @@ export function LabourlySavedWorkersScreen({
           <Text style={styles.errorTitle}>Could not load saved workers</Text>
           <Text style={styles.errorSubtitle}>{error}</Text>
           {onRefresh && (
-            <Pressable
+            <AnimatedPressable
               onPress={onRefresh}
               accessibilityRole="button"
               accessibilityLabel="Retry"
               style={styles.retryButton}
             >
               <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       ) : displayedWorkers.length === 0 ? (
@@ -140,14 +140,14 @@ export function LabourlySavedWorkersScreen({
             save button to keep them handy here.
           </Text>
           {onExploreWorkers && (
-            <Pressable
+            <AnimatedPressable
               onPress={onExploreWorkers}
               accessibilityRole="button"
               accessibilityLabel="Explore workers"
               style={styles.exploreButton}
             >
               <Text style={styles.exploreButtonText}>Explore Workers</Text>
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       ) : (
@@ -157,7 +157,7 @@ export function LabourlySavedWorkersScreen({
         >
           {displayedWorkers.map((worker) => (
             <View key={worker.id} style={styles.cardContainer}>
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Worker ${worker.name}, ${worker.trade}`}
                 onPress={() => onSelectWorker?.(worker)}
@@ -231,7 +231,7 @@ export function LabourlySavedWorkersScreen({
                 </View>
 
                 {/* Top-Right Heart Toggle */}
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   accessibilityLabel={`Heart for ${worker.name}`}
                   onPress={(e) => {
@@ -251,8 +251,8 @@ export function LabourlySavedWorkersScreen({
                   >
                     {worker.isSaved ? '♥' : '♡'}
                   </Text>
-                </Pressable>
-              </Pressable>
+                </AnimatedPressable>
+              </AnimatedPressable>
             </View>
           ))}
         </ScrollView>

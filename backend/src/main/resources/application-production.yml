@@ -39,16 +39,6 @@ jwt:
   secret: ${JWT_SECRET}
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
-otp:
-  provider: ${OTP_PROVIDER:none}
-  msg91:
-    auth-key: ${MSG91_AUTH_KEY:}
-    template-id: ${MSG91_TEMPLATE_ID:}
-  fast2sms:
-    api-key: ${FAST2SMS_API_KEY:}
-  webhook:
-    url: ${OTP_WEBHOOK_URL:}
-    secret: ${OTP_WEBHOOK_SECRET:}
 push:
   expo:
     enabled: ${EXPO_PUSH_ENABLED:true}

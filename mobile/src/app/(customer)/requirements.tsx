@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMyRequirements, RequirementView } from '../../api/marketplace';
 import { RequirementCard } from '../../components/RequirementCard';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { formatNetworkError } from '../../utils/networkError';
 
 export default function RequirementsScreen() {
   const [requirements, setRequirements] = useState<RequirementView[]>([]);
@@ -21,8 +22,8 @@ export default function RequirementsScreen() {
       setError('');
       const page = await getMyRequirements();
       setRequirements(page.items);
-    } catch (e: any) {
-      setError(e.message || 'Failed to load requirements');
+    } catch (e: unknown) {
+      setError(formatNetworkError(e, 'Failed to load requirements'));
     } finally {
       setLoading(false);
     }
@@ -35,7 +36,10 @@ export default function RequirementsScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+    >
       <GlassBackdrop />
       <PageHeading
         title="My jobs"

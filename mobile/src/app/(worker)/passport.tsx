@@ -1,9 +1,9 @@
+import { AnimatedPressable } from '../../components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Linking,
-  Pressable,
   ScrollView,
   Share,
   Switch,
@@ -164,7 +164,7 @@ export default function WorkerPassportScreen() {
         <Text style={{ fontSize: 18, fontWeight: '800', color: '#991B1B' }}>
           {err ?? 'Work Passport unavailable'}
         </Text>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           onPress={() => void refresh()}
           style={{
@@ -177,7 +177,7 @@ export default function WorkerPassportScreen() {
           }}
         >
           <Text style={{ fontWeight: '800', color: '#202326' }}>Retry</Text>
-        </Pressable>
+        </AnimatedPressable>
       </SafeAreaView>
     );
   }
@@ -185,7 +185,15 @@ export default function WorkerPassportScreen() {
   const tierStyle = TIER_STYLE[passport.tier] ?? TIER_STYLE.STARTER!;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+    <SafeAreaView
+      style={{
+        flex: 1,
+        width: '100%',
+        maxWidth: 960,
+        alignSelf: 'center',
+        backgroundColor: '#F8FAFC',
+      }}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}
       >
@@ -283,7 +291,7 @@ export default function WorkerPassportScreen() {
             {passport.publicUrl}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               onPress={() => void handleShare()}
               style={{
@@ -298,8 +306,8 @@ export default function WorkerPassportScreen() {
               <Text style={{ color: '#202326', fontWeight: '800' }}>
                 Share Link
               </Text>
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
               accessibilityRole="button"
               onPress={() => void handleOpenPrintable()}
               style={{
@@ -314,7 +322,7 @@ export default function WorkerPassportScreen() {
               <Text style={{ color: '#FFCC25', fontWeight: '800' }}>
                 Printable Certificate
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
 

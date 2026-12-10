@@ -48,7 +48,7 @@ test('cleans up the timeout after a successful response', async () => {
 
 test('publicJson waits through Render cold-start up to 60 seconds and app config cleans up timers', async () => {
   const stalled = expect(
-    publicJson('/api/v1/auth/otp/request', { phone: '+919000000001' }),
+    publicJson('/api/v1/test/slow', { probe: true }),
   ).rejects.toThrow('aborted');
   await jest.advanceTimersByTimeAsync(15_000);
   expect(jest.getTimerCount()).toBe(1);

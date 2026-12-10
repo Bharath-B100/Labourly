@@ -1,12 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
 
@@ -88,7 +82,7 @@ export function LabourlySelectScheduleScreen({
     >
       {/* Navigation Header */}
       <View style={styles.navBar}>
-        <Pressable
+        <AnimatedPressable
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -98,7 +92,7 @@ export function LabourlySelectScheduleScreen({
           ]}
         >
           <Text style={styles.backChevron}>‹</Text>
-        </Pressable>
+        </AnimatedPressable>
         <Text style={styles.navTitle}>Select Schedule</Text>
         <View style={styles.navSpacer} />
       </View>
@@ -108,7 +102,7 @@ export function LabourlySelectScheduleScreen({
         {PILL_OPTIONS.map((pill) => {
           const isActive = schedule.durationMode === pill;
           return (
-            <Pressable
+            <AnimatedPressable
               key={pill}
               onPress={() => handlePillSelect(pill)}
               accessibilityRole="button"
@@ -125,7 +119,7 @@ export function LabourlySelectScheduleScreen({
               >
                 {pill}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </View>
@@ -139,7 +133,7 @@ export function LabourlySelectScheduleScreen({
         {/* Calendar Card */}
         <View style={styles.calendarCard}>
           <View style={styles.calendarHeader}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Previous month"
               style={({ pressed }) => [
@@ -148,9 +142,9 @@ export function LabourlySelectScheduleScreen({
               ]}
             >
               <Text style={styles.calNavText}>‹</Text>
-            </Pressable>
+            </AnimatedPressable>
             <Text style={styles.calendarTitle}>{schedule.selectedMonth}</Text>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Next month"
               style={({ pressed }) => [
@@ -159,7 +153,7 @@ export function LabourlySelectScheduleScreen({
               ]}
             >
               <Text style={styles.calNavText}>›</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* Weekday Row */}
@@ -184,7 +178,7 @@ export function LabourlySelectScheduleScreen({
               const isEnd = day === schedule.rangeEnd;
 
               return (
-                <Pressable
+                <AnimatedPressable
                   key={day}
                   onPress={() => handleDatePick(day)}
                   accessibilityRole="button"
@@ -206,7 +200,7 @@ export function LabourlySelectScheduleScreen({
                   >
                     {day}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </View>
@@ -215,7 +209,7 @@ export function LabourlySelectScheduleScreen({
         {/* Preferred Time Dropdown */}
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Preferred Time</Text>
-          <Pressable
+          <AnimatedPressable
             onPress={onTimePress}
             accessibilityRole="button"
             accessibilityLabel={`Preferred Time: ${schedule.preferredTime}`}
@@ -228,7 +222,7 @@ export function LabourlySelectScheduleScreen({
               {schedule.preferredTime}
             </Text>
             <Text style={styles.dropdownChevron}>›</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {/* Duration Stepper */}
@@ -236,7 +230,7 @@ export function LabourlySelectScheduleScreen({
           <View style={styles.stepperRow}>
             <Text style={styles.fieldLabel}>Duration</Text>
             <View style={styles.stepperWidget}>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => handleDurationDelta(-1)}
                 accessibilityRole="button"
                 accessibilityLabel="Decrease duration weeks"
@@ -248,12 +242,12 @@ export function LabourlySelectScheduleScreen({
                 ]}
               >
                 <Text style={styles.stepperBtnText}>–</Text>
-              </Pressable>
+              </AnimatedPressable>
               <Text style={styles.stepperValueText}>
                 {schedule.durationWeeks}{' '}
                 {schedule.durationWeeks === 1 ? 'week' : 'weeks'}
               </Text>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => handleDurationDelta(1)}
                 accessibilityRole="button"
                 accessibilityLabel="Increase duration weeks"
@@ -263,7 +257,7 @@ export function LabourlySelectScheduleScreen({
                 ]}
               >
                 <Text style={styles.stepperBtnText}>+</Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
         </View>
@@ -271,7 +265,7 @@ export function LabourlySelectScheduleScreen({
 
       {/* Sticky Bottom Action CTA */}
       <View style={styles.stickyFooter}>
-        <Pressable
+        <AnimatedPressable
           onPress={handleConfirm}
           accessibilityRole="button"
           accessibilityLabel="Confirm Schedule"
@@ -281,7 +275,7 @@ export function LabourlySelectScheduleScreen({
           ]}
         >
           <Text style={styles.confirmBtnText}>Confirm Schedule</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </SafeAreaView>
   );

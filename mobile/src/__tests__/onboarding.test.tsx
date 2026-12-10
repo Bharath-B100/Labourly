@@ -7,13 +7,12 @@ import {
   cleanup,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import LoginScreen from '../app/auth/phone-login';
 import GoogleLoginScreen from '../app/auth/login';
-import VerifyScreen from '../app/auth/verify';
 import ProfileEditor from '../onboarding/ProfileEditor';
-import { apiJson, publicJson } from '../api/client';
+import { apiJson } from '../api/client';
 import { useSession, type Session } from '../auth/session';
-import { normalizePhone, validateOtp } from '../auth/validation';
+import { normalizePhone } from '../auth/validation';
+import { detectDeviceLocation } from '../location/deviceLocation';
 import {
   emptyProfile,
   validateStep,
@@ -31,9 +30,11 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../api/client', () => ({
   apiJson: jest.fn(),
-  publicJson: jest.fn(),
 }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
+jest.mock('../location/deviceLocation', () => ({
+  detectDeviceLocation: jest.fn(),
+}));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
@@ -70,6 +71,10 @@ let draft: Draft;
 let client: QueryClient;
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(detectDeviceLocation).mockResolvedValue({
+    granted: false,
+    error: 'Location permission denied.',
+  });
   mockLoad.mockResolvedValue(undefined);
   mockSignIn.mockResolvedValue(undefined);
   useSession.setState({
@@ -106,61 +111,17 @@ async function show(element: React.ReactElement) {
 async function fill(label: string, value: string) {
   await fireEvent.changeText(screen.getByLabelText(label), value);
 }
+async function selectState(stateName: string) {
+  await fireEvent.press(screen.getByRole('button', { name: /State:/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: stateName }));
+}
 async function press(label: string) {
   await fireEvent.press(screen.getByRole('button', { name: label }));
 }
 
-test('phone and OTP validation reject invalid input', () => {
+test('profile phone normalization remains available for contact details', () => {
   expect(normalizePhone('98765 43210')).toBe('+919876543210');
   expect(() => normalizePhone('123')).toThrow();
-  expect(validateOtp('012345')).toBe('012345');
-  for (const code of ['12345', '1234567', 'abcdef'])
-    expect(() => validateOtp(code)).toThrow();
-});
-test('login validates phone and requests the correct OTP endpoint', async () => {
-  await show(<LoginScreen />);
-  await fill('Phone number', '123');
-  await press('Send code');
-  await screen.findByText(/Enter a valid phone/);
-  expect(publicJson).not.toHaveBeenCalled();
-  jest.mocked(publicJson).mockResolvedValue(undefined);
-  await fill('Phone number', '+919100000001');
-  await press('Send code');
-  await waitFor(() =>
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/auth/verify',
-      params: { phone: '+919100000001' },
-    }),
-  );
-  expect(publicJson).toHaveBeenCalledWith('/api/v1/auth/otp/request', {
-    phone: '+919100000001',
-  });
-});
-test('incorrect OTP stays on verification and displays the server failure', async () => {
-  jest
-    .mocked(publicJson)
-    .mockRejectedValue(new Error('Code is invalid, expired or already used.'));
-  await show(<VerifyScreen />);
-  await fill('Verification code', '000000');
-  await press('Verify and continue');
-  await waitFor(() =>
-    expect(
-      screen.getByText('Code is invalid, expired or already used.'),
-    ).toBeTruthy(),
-  );
-  expect(mockSignIn).not.toHaveBeenCalled();
-});
-test('successful OTP stores credentials through the session service', async () => {
-  const tokens = { accessToken: 'access', refreshToken: 'refresh' };
-  jest.mocked(publicJson).mockResolvedValue(tokens);
-  await show(<VerifyScreen />);
-  await fill('Verification code', '123456');
-  await press('Verify and continue');
-  await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith(tokens));
-  expect(publicJson).toHaveBeenCalledWith('/api/v1/auth/otp/verify', {
-    phone: '+919100000001',
-    code: '123456',
-  });
 });
 test('role selection persists on server before reloading identity', async () => {
   await show(<ProfileEditor />);
@@ -177,32 +138,106 @@ test('role selection persists on server before reloading identity', async () => 
   );
   expect(mockLoad).toHaveBeenCalled();
 });
-test('customer onboarding requires name and location, reviews and completes', async () => {
+test('customer onboarding collects profile and location together, then completes', async () => {
   draft = { role: 'CUSTOMER', state: 'IN_PROGRESS', step: 0, data: {} };
   await show(<ProfileEditor />);
-  await screen.findByText('Your details');
-  await press('Save and continue');
+  await screen.findByText('Your profile and location');
+  await press('Complete profile');
   await waitFor(() =>
     expect(screen.getByText(/Enter your full name/)).toBeTruthy(),
   );
   await fill('Full name', 'Test Customer');
   await fireEvent.press(screen.getByRole('button', { name: /Customer type:/ }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Other' }));
-  await press('Save and continue');
-  await screen.findByText('Your location');
-  await fill('State code (for example KA)', 'KA');
+  await selectState('Karnataka');
   await fill('District', 'Bengaluru Urban');
   await fill('City', 'Bengaluru');
   await fill('Postal code', '560001');
-  await press('Save and continue');
-  await screen.findByText('Review your profile');
-  expect(screen.getByText('Test Customer')).toBeTruthy();
   await press('Complete profile');
   await waitFor(() =>
     expect(apiJson).toHaveBeenCalledWith('/api/v1/onboarding/complete', {
       method: 'POST',
     }),
   );
+});
+test('combined onboarding auto-fills a resolved address and hides fields until edit', async () => {
+  draft = {
+    role: 'CUSTOMER',
+    state: 'IN_PROGRESS',
+    step: 0,
+    data: {
+      fullName: 'Test Customer',
+      customerType: 'HOMEOWNER',
+    },
+  };
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: true,
+    stateCode: 'KA',
+    stateName: 'Karnataka',
+    district: 'Bengaluru Urban',
+    city: 'Bengaluru',
+    postalCode: '560001',
+    latitude: 12.97,
+    longitude: 77.59,
+  });
+  await show(<ProfileEditor />);
+  await screen.findByText('Location detected');
+  expect(
+    screen.getByText('Bengaluru, Bengaluru Urban, Karnataka 560001'),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('District')).toBeNull();
+  await press('Edit location details');
+  expect(screen.getByLabelText('District')).toBeTruthy();
+  expect(screen.getByLabelText('Postal code')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /State: Karnataka/ })).toBeTruthy();
+});
+test('manual location fields stay visible while the user enters an address', async () => {
+  draft = {
+    role: 'CUSTOMER',
+    state: 'IN_PROGRESS',
+    step: 1,
+    data: { fullName: 'Test Customer', customerType: 'HOMEOWNER' },
+  };
+  await show(<ProfileEditor />);
+  await screen.findByText('Your location');
+  await selectState('Tamil Nadu');
+  expect(screen.getByLabelText('District')).toBeTruthy();
+  await fill('District', 'C');
+  expect(screen.getByLabelText('District')).toBeTruthy();
+  expect(screen.getByLabelText('City')).toBeTruthy();
+  expect(screen.getByLabelText('Postal code')).toBeTruthy();
+  await fill('District', 'Chennai');
+  await fill('City', 'Chennai');
+  expect(screen.getByLabelText('District').props.value).toBe('Chennai');
+  expect(screen.getByLabelText('City').props.value).toBe('Chennai');
+});
+test('location step tries GPS when an existing address is only partially filled', async () => {
+  draft = {
+    role: 'CUSTOMER',
+    state: 'IN_PROGRESS',
+    step: 1,
+    data: {
+      fullName: 'Test Customer',
+      customerType: 'HOMEOWNER',
+      state: 'TN',
+    },
+  };
+  jest.mocked(detectDeviceLocation).mockResolvedValueOnce({
+    granted: true,
+    stateCode: 'KA',
+    stateName: 'Karnataka',
+    district: 'Bengaluru Urban',
+    city: 'Bengaluru',
+    postalCode: '560001',
+    latitude: 12.97,
+    longitude: 77.59,
+  });
+  await show(<ProfileEditor />);
+  await screen.findByText('Location detected');
+  expect(detectDeviceLocation).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByText('Bengaluru, Bengaluru Urban, Tamil Nadu 560001'),
+  ).toBeTruthy();
 });
 test('worker resumes the server draft step and completes trade, skills and availability', async () => {
   draft = {
@@ -212,22 +247,20 @@ test('worker resumes the server draft step and completes trade, skills and avail
     data: { fullName: 'Test Worker', workerType: 'INDIVIDUAL' },
   };
   await show(<ProfileEditor />);
-  await screen.findByText('Your trade and skills');
+  await screen.findByRole('header', { name: 'About you and your trade' });
   await fireEvent.press(screen.getByRole('button', { name: /Primary trade:/ }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Carpenter' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Furniture' }));
   await fill('Years of experience', '5');
-  await press('Save and continue');
+  await press('Continue to location');
   await screen.findByText('Location and availability');
-  await fill('State code (for example KA)', 'KA');
+  await selectState('Karnataka');
   await fill('District', 'Bengaluru Urban');
   await fill('City', 'Bengaluru');
   await fill('Postal code', '560001');
   await fireEvent.press(screen.getByRole('radio', { name: 'Available' }));
-  await press('Save and continue');
-  await screen.findByText('Review your profile');
-  expect(screen.getByText('Test Worker')).toBeTruthy();
   await press('Complete profile');
+  expect(screen.getByText('Test Worker')).toBeTruthy();
   await waitFor(() =>
     expect(apiJson).toHaveBeenCalledWith('/api/v1/onboarding/complete', {
       method: 'POST',
@@ -246,8 +279,7 @@ test('reopening onboarding replaces cached progress with the authoritative serve
     data: { fullName: 'Saved Worker', workerType: 'INDIVIDUAL' },
   };
   await show(<ProfileEditor />);
-  await screen.findByText('Your trade and skills');
-  expect(screen.queryByText('Your details')).toBeNull();
+  await screen.findByRole('header', { name: 'About you and your trade' });
   expect(apiJson).toHaveBeenCalledWith('/api/v1/onboarding');
 });
 test('worker team fields and review prerequisites are validated', () => {
@@ -339,7 +371,7 @@ test('dual-role editor requires an explicit authorized role before reading data'
   expect(apiJson).not.toHaveBeenCalledWith('/api/v1/profile/worker');
 });
 
-test('primary login offers Google and preserves explicit existing-phone access', async () => {
+test('primary login offers Google without a phone or OTP login path', async () => {
   jest.mocked(Linking.openURL).mockResolvedValue(true);
   await render(
     <QueryClientProvider client={client}>
@@ -349,7 +381,8 @@ test('primary login offers Google and preserves explicit existing-phone access',
   expect(
     screen.getByRole('button', { name: 'Continue with Google' }),
   ).toBeTruthy();
-  expect(screen.queryByLabelText('Phone number')).toBeNull();
+  expect(screen.queryByText(/mobile number|phone account|OTP/i)).toBeNull();
+  expect(screen.queryByRole('button', { name: /phone/i })).toBeNull();
   await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
   await fireEvent.press(
     screen.getByRole('link', { name: 'Terms & Conditions' }),
@@ -364,6 +397,4 @@ test('primary login offers Google and preserves explicit existing-phone access',
   expect(Linking.openURL).toHaveBeenCalledWith(
     expect.stringMatching(/\/legal\/delete-account\.html$/),
   );
-  await press('Existing phone account');
-  expect(mockPush).toHaveBeenCalledWith('/auth/phone-login');
 });

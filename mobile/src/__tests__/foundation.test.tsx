@@ -28,7 +28,7 @@ beforeEach(() => {
   useSession.setState({ session: null, isLoading: false, error: null });
   mockPush.mockClear();
 });
-test('intro completes before opening OTP login', async () => {
+test('intro completes before opening Google sign-in', async () => {
   await render(<Welcome />);
   expect(screen.getByText('Reliable people.\nStronger projects.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));

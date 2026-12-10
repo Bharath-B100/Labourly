@@ -1,5 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
+import { AnimatedPressable } from '../../components/ui';
 import { GlassTabBackground } from '../../components/theme';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -104,7 +105,7 @@ export default function WorkerLayout() {
           headerShown: true,
           title: 'Opportunity Details',
           headerLeft: () => (
-            <Pressable
+            <AnimatedPressable
               onPress={() => router.back()}
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -116,7 +117,7 @@ export default function WorkerLayout() {
               }}
             >
               <Ionicons name="arrow-back" size={24} color="#202326" />
-            </Pressable>
+            </AnimatedPressable>
           ),
         }}
       />
@@ -127,7 +128,7 @@ export default function WorkerLayout() {
           headerShown: true,
           title: 'Booking Details',
           headerLeft: () => (
-            <Pressable
+            <AnimatedPressable
               onPress={() => router.back()}
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -139,7 +140,7 @@ export default function WorkerLayout() {
               }}
             >
               <Ionicons name="arrow-back" size={24} color="#202326" />
-            </Pressable>
+            </AnimatedPressable>
           ),
         }}
       />
@@ -150,7 +151,7 @@ export default function WorkerLayout() {
           headerShown: true,
           title: 'Work Passport',
           headerLeft: () => (
-            <Pressable
+            <AnimatedPressable
               onPress={() => router.back()}
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -162,7 +163,7 @@ export default function WorkerLayout() {
               }}
             >
               <Ionicons name="arrow-back" size={24} color="#202326" />
-            </Pressable>
+            </AnimatedPressable>
           ),
         }}
       />
@@ -173,7 +174,7 @@ export default function WorkerLayout() {
           headerShown: true,
           title: 'Crew Team (Mestri)',
           headerLeft: () => (
-            <Pressable
+            <AnimatedPressable
               onPress={() => router.back()}
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -185,7 +186,7 @@ export default function WorkerLayout() {
               }}
             >
               <Ionicons name="arrow-back" size={24} color="#202326" />
-            </Pressable>
+            </AnimatedPressable>
           ),
         }}
       />

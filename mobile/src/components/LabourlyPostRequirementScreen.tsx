@@ -1,8 +1,8 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -92,7 +92,7 @@ export function LabourlyPostRequirementScreen({
       >
         {/* Navigation Bar */}
         <View style={styles.navBar}>
-          <Pressable
+          <AnimatedPressable
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -102,7 +102,7 @@ export function LabourlyPostRequirementScreen({
             ]}
           >
             <Text style={styles.backChevron}>‹</Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={styles.navTitle}>Post a Requirement</Text>
           <View style={styles.navSpacer} />
         </View>
@@ -132,7 +132,7 @@ export function LabourlyPostRequirementScreen({
           {/* 2. Skill Required Dropdown */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Skill Required</Text>
-            <Pressable
+            <AnimatedPressable
               onPress={onSkillPress}
               accessibilityRole="button"
               accessibilityLabel={`Skill required: ${form.skill}`}
@@ -143,13 +143,13 @@ export function LabourlyPostRequirementScreen({
             >
               <Text style={styles.inputValueText}>{form.skill}</Text>
               <Text style={styles.inputChevron}>›</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* 3. Location Input */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Location</Text>
-            <Pressable
+            <AnimatedPressable
               onPress={onLocationPress}
               accessibilityRole="button"
               accessibilityLabel={`Location: ${form.location}`}
@@ -167,13 +167,13 @@ export function LabourlyPostRequirementScreen({
                 accessibilityLabel="Location"
               />
               <Text style={styles.inputGlyph}>📍</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* 4. Start Date Input */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Start Date</Text>
-            <Pressable
+            <AnimatedPressable
               onPress={onDatePress}
               accessibilityRole="button"
               accessibilityLabel={`Start Date: ${form.startDate}`}
@@ -191,7 +191,7 @@ export function LabourlyPostRequirementScreen({
                 accessibilityLabel="Start Date"
               />
               <Text style={styles.inputGlyph}>📅</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* Duration Selector */}
@@ -201,7 +201,7 @@ export function LabourlyPostRequirementScreen({
               {DURATION_OPTIONS.map((opt) => {
                 const isActive = form.duration === opt;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={opt}
                     onPress={() => handleUpdate('duration', opt)}
                     accessibilityRole="button"
@@ -221,7 +221,7 @@ export function LabourlyPostRequirementScreen({
                     >
                       {opt}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
@@ -232,7 +232,7 @@ export function LabourlyPostRequirementScreen({
             <View style={styles.stepperRow}>
               <Text style={styles.fieldLabel}>Number of Workers</Text>
               <View style={styles.stepperContainer}>
-                <Pressable
+                <AnimatedPressable
                   onPress={() => handleWorkerCountChange(-1)}
                   accessibilityRole="button"
                   accessibilityLabel="Decrease number of workers"
@@ -244,9 +244,9 @@ export function LabourlyPostRequirementScreen({
                   ]}
                 >
                   <Text style={styles.stepperBtnText}>–</Text>
-                </Pressable>
+                </AnimatedPressable>
                 <Text style={styles.stepperValue}>{form.workerCount}</Text>
-                <Pressable
+                <AnimatedPressable
                   onPress={() => handleWorkerCountChange(1)}
                   accessibilityRole="button"
                   accessibilityLabel="Increase number of workers"
@@ -256,7 +256,7 @@ export function LabourlyPostRequirementScreen({
                   ]}
                 >
                   <Text style={styles.stepperBtnText}>+</Text>
-                </Pressable>
+                </AnimatedPressable>
               </View>
             </View>
           </View>
@@ -282,7 +282,7 @@ export function LabourlyPostRequirementScreen({
 
         {/* Sticky Footer CTA */}
         <View style={styles.stickyFooter}>
-          <Pressable
+          <AnimatedPressable
             onPress={handleSubmit}
             accessibilityRole="button"
             accessibilityLabel="Post Requirement"
@@ -292,7 +292,7 @@ export function LabourlyPostRequirementScreen({
             ]}
           >
             <Text style={styles.postBtnText}>Post Requirement</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

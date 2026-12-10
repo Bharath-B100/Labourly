@@ -1,5 +1,6 @@
 import { AppState, Alert } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -62,6 +63,18 @@ describe('Bookings List', () => {
     await waitFor(() =>
       expect(screen.getByText('No bookings yet')).toBeTruthy(),
     );
+  });
+
+  test('pulling down the bookings list reloads bookings', async () => {
+    (getMyBookings as jest.Mock).mockResolvedValue([]);
+    await render(<BookingsScreen />);
+    await waitFor(() => expect(getMyBookings).toHaveBeenCalledTimes(1));
+
+    const scroll = screen.getByTestId('bookings-scroll');
+    await act(async () => {
+      scroll.props.refreshControl.props.onRefresh();
+    });
+    await waitFor(() => expect(getMyBookings).toHaveBeenCalledTimes(2));
   });
 
   test('renders booking cards', async () => {

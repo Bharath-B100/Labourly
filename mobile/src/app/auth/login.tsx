@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Text, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { Action, Screen } from '../../components/ui';
+import { Action, AnimatedPressable, Screen } from '../../components/ui';
 import {
   AuthErrorFeedback,
   RequestProgressHint,
@@ -21,7 +20,6 @@ const LEGAL_LINKS: readonly { label: string; doc: LegalDocument }[] = [
 ];
 
 export default function LoginScreen() {
-  const router = useRouter();
   const { language, t } = useAppLanguage();
   const [cancelled, setCancelled] = useState(false);
   const [legalError, setLegalError] = useState('');
@@ -88,7 +86,7 @@ export default function LoginScreen() {
         >
           {language !== 'en'
             ? t('loginHelper')
-            : 'Sign in easily with Google or your 10-digit mobile number to find jobs and manage bookings.'}
+            : 'Sign in with Google to find jobs and manage bookings.'}
         </Text>
       </View>
 
@@ -114,35 +112,6 @@ export default function LoginScreen() {
 
       <View
         style={{
-          backgroundColor: '#FFFFFF',
-          borderColor: '#D1D5DB',
-          borderWidth: 1.5,
-          borderRadius: 14,
-          padding: 14,
-          gap: 10,
-          marginTop: 4,
-        }}
-      >
-        <Text style={{ color: palette.ink, fontWeight: '800', fontSize: 15 }}>
-          📱{' '}
-          {language === 'ta'
-            ? 'மொபைல் எண் மூலம் உள்நுழைய (Phone Number OTP)'
-            : 'Use Mobile Number (OTP)'}
-        </Text>
-        <Action
-          label="Existing phone account"
-          variant="secondary"
-          disabled={login.isPending}
-          onPress={() => router.push('/auth/phone-login')}
-        />
-        <Text style={{ color: '#4B5563', fontSize: 13, lineHeight: 19 }}>
-          Already used a phone account? Use that account to keep your existing
-          bookings. Google does not automatically merge accounts.
-        </Text>
-      </View>
-
-      <View
-        style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
           justifyContent: 'center',
@@ -152,7 +121,7 @@ export default function LoginScreen() {
         }}
       >
         {LEGAL_LINKS.map((item) => (
-          <Pressable
+          <AnimatedPressable
             key={item.doc}
             accessibilityRole="link"
             accessibilityLabel={item.label}
@@ -177,7 +146,7 @@ export default function LoginScreen() {
             >
               {item.label}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
       {!!legalError && (

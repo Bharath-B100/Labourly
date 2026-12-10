@@ -1,14 +1,8 @@
 import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
+import { AnimatedPressable } from './ui';
 
 export interface FilterState {
   location: string;
@@ -63,7 +57,7 @@ export function LabourlySmartFiltersScreen({
       <View style={styles.container}>
         {/* Navigation Bar */}
         <View style={styles.navBar}>
-          <Pressable
+          <AnimatedPressable
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Close filters"
@@ -73,9 +67,9 @@ export function LabourlySmartFiltersScreen({
             ]}
           >
             <Text style={styles.navChevron}>‹</Text>
-          </Pressable>
+          </AnimatedPressable>
           <Text style={styles.navTitle}>Filters</Text>
-          <Pressable
+          <AnimatedPressable
             onPress={handleReset}
             accessibilityRole="button"
             accessibilityLabel="Reset all filters"
@@ -85,7 +79,7 @@ export function LabourlySmartFiltersScreen({
             ]}
           >
             <Text style={styles.resetText}>Reset</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         {/* Scrollable Filters Body */}
@@ -96,7 +90,7 @@ export function LabourlySmartFiltersScreen({
           {/* Dropdown Selectors */}
           <View style={styles.dropdownGroup}>
             {/* Location Dropdown */}
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="combobox"
               accessibilityLabel={`Location: ${filters.location}`}
               style={styles.dropdownField}
@@ -106,10 +100,10 @@ export function LabourlySmartFiltersScreen({
                 <Text style={styles.dropdownValue}>{filters.location}</Text>
               </View>
               <Text style={styles.dropdownChevron}>⌄</Text>
-            </Pressable>
+            </AnimatedPressable>
 
             {/* Skill Dropdown */}
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="combobox"
               accessibilityLabel={`Skill: ${filters.skill}`}
               style={styles.dropdownField}
@@ -119,7 +113,7 @@ export function LabourlySmartFiltersScreen({
                 <Text style={styles.dropdownValue}>{filters.skill}</Text>
               </View>
               <Text style={styles.dropdownChevron}>⌄</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* Rate (per day) Slider */}
@@ -145,7 +139,7 @@ export function LabourlySmartFiltersScreen({
               {(['Any', 'Today', 'This Week'] as const).map((opt) => {
                 const isActive = filters.availability === opt;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={opt}
                     onPress={() =>
                       setFilters((prev) => ({ ...prev, availability: opt }))
@@ -169,7 +163,7 @@ export function LabourlySmartFiltersScreen({
                     >
                       {opt}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
@@ -183,7 +177,7 @@ export function LabourlySmartFiltersScreen({
                 (opt) => {
                   const isActive = filters.duration === opt;
                   return (
-                    <Pressable
+                    <AnimatedPressable
                       key={opt}
                       onPress={() =>
                         setFilters((prev) => ({ ...prev, duration: opt }))
@@ -207,7 +201,7 @@ export function LabourlySmartFiltersScreen({
                       >
                         {opt}
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   );
                 },
               )}
@@ -221,7 +215,7 @@ export function LabourlySmartFiltersScreen({
               {(['4+', '4.5+', '4.8+'] as const).map((opt) => {
                 const isActive = filters.minRating === opt;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={opt}
                     onPress={() =>
                       setFilters((prev) => ({ ...prev, minRating: opt }))
@@ -243,7 +237,7 @@ export function LabourlySmartFiltersScreen({
                     >
                       {opt} {opt === '4+' && '★'}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
@@ -266,7 +260,7 @@ export function LabourlySmartFiltersScreen({
 
         {/* Bottom Full-Width CTA */}
         <View style={styles.bottomSection}>
-          <Pressable
+          <AnimatedPressable
             onPress={() => onApply?.(filters)}
             accessibilityRole="button"
             accessibilityLabel="Apply filters"
@@ -276,7 +270,7 @@ export function LabourlySmartFiltersScreen({
             ]}
           >
             <Text style={styles.applyBtnText}>Apply Filters</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>

@@ -100,7 +100,7 @@ export function validateStep(
       !data.city.trim() ||
       !/^[1-9][0-9]{5}$/.test(data.postalCode)
     )
-      return 'Enter state code, district, city, and a six-digit postal code.';
+      return 'Choose your state and enter your district, city, and a valid six-digit postal code.';
     if (
       role === 'WORKER' &&
       !['AVAILABLE', 'BUSY', 'UNAVAILABLE'].includes(data.availability)

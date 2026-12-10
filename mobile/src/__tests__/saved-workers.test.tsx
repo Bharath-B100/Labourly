@@ -39,8 +39,11 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
-  await cleanup();
-  client.clear();
+  await act(async () => {
+    await client.cancelQueries();
+    client.clear();
+    await cleanup();
+  });
 });
 const show = () =>
   render(

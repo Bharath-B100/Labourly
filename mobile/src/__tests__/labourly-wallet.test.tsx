@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react-native';
 import { LabourlyWalletScreen } from '../components/LabourlyWalletScreen';
 import WalletScreen from '../app/(customer)/wallet';
+import * as paymentsApi from '../api/payments';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 const mockBack = jest.fn();
@@ -17,6 +18,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 afterEach(async () => {
   await cleanup();
+  jest.restoreAllMocks();
   jest.clearAllMocks();
 });
 
@@ -56,4 +58,36 @@ test('direct wallet route cannot expose demo financial data or mutation actions'
   expectUnavailableWallet();
   await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+test('enabled wallet surfaces friendly offline error and retries cleanly', async () => {
+  const spy = jest
+    .spyOn(paymentsApi, 'getMyWalletSummary')
+    .mockRejectedValueOnce(new Error('fetch failed: java.net.ConnectException'))
+    .mockResolvedValueOnce({
+      userId: 'user-1',
+      heldEscrowPaise: 50000,
+      releasedNetPaise: 125000,
+      totalFeePaise: 10000,
+      refundedPaise: 0,
+      payoutAccount: {
+        workerId: 'user-1',
+        provider: 'RAZORPAY',
+        upiHandleMasked: null,
+        accountHolderName: null,
+        accountStatus: 'PENDING_SETUP',
+        routeLinked: false,
+      },
+      contracts: [],
+      recentTransfers: [],
+    });
+  await render(
+    <LabourlyWalletScreen onBack={jest.fn()} enabledOverride={true} />,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    /No internet connection or server unreachable/,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText(/500/)).toBeTruthy();
+  expect(spy).toHaveBeenCalledTimes(2);
 });

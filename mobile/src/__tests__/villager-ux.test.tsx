@@ -84,7 +84,9 @@ describe('Villager Carpenter Accessible UI/UX', () => {
 
     // Agreed wage badge in Tamil
     expect(
-      screen.getByText('ஒப்புக்கொண்ட கூலி பதிவு செய்யப்பட்டது'),
+      screen.getByText(
+        'Labourly-ல் பணம் செலுத்தும் வசதி இன்னும் கிடைக்கவில்லை',
+      ),
     ).toBeTruthy();
 
     // Tap Listen to Job button
@@ -113,8 +115,10 @@ describe('Villager Carpenter Accessible UI/UX', () => {
       expect(screen.getByText('Teak Door Frame Repair')).toBeTruthy();
     });
 
-    // Agreed wage banner visible
-    expect(screen.getByText(/Agreed Wage Recorded/)).toBeTruthy();
+    // Payment availability is stated honestly; escrow is not offered yet.
+    expect(
+      screen.getByText(/Payment handling is not available in Labourly yet/),
+    ).toBeTruthy();
 
     // Tap quick wage preset ₹750 and stepper +₹100 -> ₹850
     await fireEvent.press(screen.getByLabelText('Set amount ₹750'));

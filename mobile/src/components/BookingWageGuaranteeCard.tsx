@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   formatPaiseInr,
@@ -227,7 +228,7 @@ export function BookingWageGuaranteeCard({
       </View>
 
       {features.voiceUxEnabled && (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={
             speaking
@@ -276,7 +277,7 @@ export function BookingWageGuaranteeCard({
               ? t('voiceStopAudio', 'Stop Audio')
               : `🔊 ${t('voiceReadAloud', 'Listen')}`}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       <View
@@ -342,7 +343,7 @@ export function BookingWageGuaranteeCard({
       </Text>
 
       {isCustomer && payment.state === 'PENDING' && (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={t('payViaUpi', 'Pay Safely via UPI')}
           disabled={paying}
@@ -361,7 +362,7 @@ export function BookingWageGuaranteeCard({
               ? 'Opening UPI Checkout…'
               : `${t('payViaUpi', 'Pay Safely via UPI')} (${formatPaiseInr(payment.customerPayablePaise)})`}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
 
       {payment.transfers.length > 0 && (

@@ -1,7 +1,7 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
 import {
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -83,7 +83,7 @@ export function LabourlyHomeDashboardScreen({
                 </View>
                 <Text style={styles.logoWordmark}>Labourly</Text>
               </View>
-              <Pressable
+              <AnimatedPressable
                 onPress={onLocationPress}
                 accessibilityRole="button"
                 accessibilityLabel={`Location: ${location}`}
@@ -92,11 +92,11 @@ export function LabourlyHomeDashboardScreen({
                 <Text style={styles.locationPin}>📍</Text>
                 <Text style={styles.locationText}>{location}</Text>
                 <Text style={styles.dropdownChevron}>⌄</Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
 
             {/* Notification Bell */}
-            <Pressable
+            <AnimatedPressable
               onPress={onNotificationPress}
               accessibilityRole="button"
               accessibilityLabel="Notifications"
@@ -107,7 +107,7 @@ export function LabourlyHomeDashboardScreen({
             >
               <Text style={styles.bellIcon}>🔔</Text>
               <View style={styles.notificationDot} />
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* Search Bar */}
@@ -124,14 +124,14 @@ export function LabourlyHomeDashboardScreen({
               style={styles.searchInput}
               accessibilityLabel="Search labour, skills, or jobs"
             />
-            <Pressable
+            <AnimatedPressable
               onPress={onFilterPress}
               accessibilityRole="button"
               accessibilityLabel="Filter options"
               style={styles.filterButton}
             >
               <Text style={styles.filterIcon}>⚙️</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {/* Trade Categories Grid (7 Items) */}
@@ -141,7 +141,7 @@ export function LabourlyHomeDashboardScreen({
               {DEFAULT_CATEGORIES.map((cat, index) => {
                 const isHelper = cat.id === 'helper';
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={cat.id}
                     onPress={() => onCategorySelect?.(cat.id)}
                     accessibilityRole="button"
@@ -160,14 +160,14 @@ export function LabourlyHomeDashboardScreen({
                       />
                     </View>
                     <Text style={styles.categoryLabel}>{cat.name}</Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
           </View>
 
           {/* Promo Banner */}
-          <Pressable
+          <AnimatedPressable
             onPress={onBannerPress}
             accessibilityRole="button"
             accessibilityLabel="Get skilled labour near you. Verified, reliable, on demand"
@@ -194,13 +194,13 @@ export function LabourlyHomeDashboardScreen({
             <View style={styles.bannerArrowBtn}>
               <Text style={styles.bannerArrowText}>→</Text>
             </View>
-          </Pressable>
+          </AnimatedPressable>
         </ScrollView>
 
         {/* Bottom 5-Tab Navigation Bar */}
         <View style={styles.bottomTabBar}>
           {/* 1. Home (Active) */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleTabPress('home')}
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -223,10 +223,10 @@ export function LabourlyHomeDashboardScreen({
             >
               Home
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* 2. Workers */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleTabPress('workers')}
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -249,10 +249,10 @@ export function LabourlyHomeDashboardScreen({
             >
               Workers
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* 3. Jobs */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleTabPress('jobs')}
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -275,10 +275,10 @@ export function LabourlyHomeDashboardScreen({
             >
               Jobs
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* 4. Chat */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleTabPress('chat')}
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -301,10 +301,10 @@ export function LabourlyHomeDashboardScreen({
             >
               Chat
             </Text>
-          </Pressable>
+          </AnimatedPressable>
 
           {/* 5. Profile */}
-          <Pressable
+          <AnimatedPressable
             onPress={() => handleTabPress('profile')}
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -327,7 +327,7 @@ export function LabourlyHomeDashboardScreen({
             >
               Profile
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>

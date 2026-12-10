@@ -10,6 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -38,6 +39,12 @@ public class ApiExceptionHandler {
   @ExceptionHandler(AccessDeniedException.class)
   ProblemDetail forbidden(AccessDeniedException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied.");
+  }
+
+  @ExceptionHandler(NoResourceFoundException.class)
+  ProblemDetail notFound(NoResourceFoundException ex) {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.NOT_FOUND, "The requested endpoint was not found.");
   }
 
   @ExceptionHandler(Exception.class)

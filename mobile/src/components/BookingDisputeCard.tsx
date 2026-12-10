@@ -1,9 +1,9 @@
+import { AnimatedPressable } from './ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   Switch,
   Text,
   TextInput,
@@ -119,7 +119,7 @@ export function BookingDisputeCard({
     if (!eligibleToOpen) return null;
     return (
       <View style={{ marginBottom: 14 }}>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel={t(
             'reportWorkIssue',
@@ -140,7 +140,7 @@ export function BookingDisputeCard({
           <Text style={{ color: '#991B1B', fontWeight: '800', fontSize: 15 }}>
             🛠️ {t('reportWorkIssue', 'Work Issue / Request Rework')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     );
   }
@@ -376,7 +376,7 @@ export function BookingDisputeCard({
             }}
           />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={t('uploadSitePhoto', 'Upload Site Photo')}
               onPress={() => void handleUploadPhoto()}
@@ -397,8 +397,8 @@ export function BookingDisputeCard({
                 📷 {t('uploadSitePhoto', 'Upload Site Photo')} (
                 {uploadedMediaIds.length})
               </Text>
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={t(
                 'sendWorkerResponse',
@@ -422,7 +422,7 @@ export function BookingDisputeCard({
                   ? 'Sending…'
                   : t('sendWorkerResponse', 'Submit Response & Evidence')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       )}

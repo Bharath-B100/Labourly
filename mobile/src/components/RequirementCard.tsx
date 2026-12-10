@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import { View, Text, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { glassSurface, GlassRim, palette } from './theme';
@@ -80,7 +81,7 @@ export function RequirementCard({
   ];
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress ?? (() => router.push(`/requirement/${requirement.id}`))}
       accessibilityRole="button"
       accessibilityLabel={`View ${requirement.title}`}
@@ -248,7 +249,7 @@ export function RequirementCard({
               gap: 8,
             }}
           >
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={`Listen to ${requirement.title}`}
               onPress={(e) => {
@@ -280,7 +281,7 @@ export function RequirementCard({
                     : 'Stop Audio'
                   : t('listenToJob', 'Listen to Job')}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
 
             {requirement.status === 'OPEN' && (
               <View
@@ -290,25 +291,32 @@ export function RequirementCard({
                   alignItems: 'center',
                   justifyContent: 'flex-end',
                   gap: 4,
-                  backgroundColor: '#ECFDF5',
+                  backgroundColor: '#FFFBEB',
                   paddingHorizontal: 10,
                   paddingVertical: 8,
                   borderRadius: 10,
                   borderWidth: 1,
-                  borderColor: '#A7F3D0',
+                  borderColor: '#FDE68A',
                 }}
               >
-                <Ionicons name="shield-checkmark" size={16} color="#059669" />
+                <Ionicons
+                  name="information-circle-outline"
+                  size={16}
+                  color="#B45309"
+                />
                 <Text
                   numberOfLines={1}
                   style={{
-                    color: '#065F46',
+                    color: '#92400E',
                     fontSize: 12,
                     fontWeight: '700',
                     flexShrink: 1,
                   }}
                 >
-                  {t('paymentGuaranteed', 'Payment Protected')}
+                  {t(
+                    'paymentUnavailable',
+                    'Payment handling is not available in Labourly yet',
+                  )}
                 </Text>
               </View>
             )}
@@ -343,6 +351,6 @@ export function RequirementCard({
           )}
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

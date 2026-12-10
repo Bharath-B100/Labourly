@@ -1,12 +1,6 @@
+import { AnimatedPressable } from './ui';
 import { useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
 import { getDefaultWorkerAvatar } from '../assets/defaultAvatars';
@@ -109,17 +103,17 @@ export function LabourlyWorkerProfileScreen({
 
             {/* Overlaid Floating Header Buttons */}
             <View style={styles.floatingHeaderRow}>
-              <Pressable
+              <AnimatedPressable
                 onPress={onBack}
                 accessibilityRole="button"
                 accessibilityLabel="Go back"
                 style={styles.circleBtn}
               >
                 <Text style={styles.circleBtnChevron}>‹</Text>
-              </Pressable>
+              </AnimatedPressable>
 
               <View style={styles.rightButtonsRow}>
-                <Pressable
+                <AnimatedPressable
                   onPress={handleFavoriteToggle}
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -130,15 +124,15 @@ export function LabourlyWorkerProfileScreen({
                   <Text style={styles.circleBtnIcon}>
                     {isFavorited ? '❤️' : '🤍'}
                   </Text>
-                </Pressable>
-                <Pressable
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={onMenu}
                   accessibilityRole="button"
                   accessibilityLabel="More options"
                   style={styles.circleBtn}
                 >
                   <Text style={styles.circleBtnIcon}>⋯</Text>
-                </Pressable>
+                </AnimatedPressable>
               </View>
             </View>
           </View>
@@ -217,9 +211,12 @@ export function LabourlyWorkerProfileScreen({
                 <Text style={styles.reviewsTitle}>
                   Reviews ({data.reviewCount})
                 </Text>
-                <Pressable onPress={onSeeAllReviews} accessibilityRole="button">
+                <AnimatedPressable
+                  onPress={onSeeAllReviews}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.seeAllText}>See all</Text>
-                </Pressable>
+                </AnimatedPressable>
               </View>
 
               <View style={styles.reviewCard}>
@@ -244,7 +241,7 @@ export function LabourlyWorkerProfileScreen({
 
         {/* Sticky Bottom Actions Bar */}
         <View style={styles.stickyFooter}>
-          <Pressable
+          <AnimatedPressable
             onPress={onCall}
             accessibilityRole="button"
             accessibilityLabel="Call worker"
@@ -255,9 +252,9 @@ export function LabourlyWorkerProfileScreen({
           >
             <Text style={styles.callIcon}>📞</Text>
             <Text style={styles.callBtnText}>Call</Text>
-          </Pressable>
+          </AnimatedPressable>
 
-          <Pressable
+          <AnimatedPressable
             onPress={onHireNow}
             accessibilityRole="button"
             accessibilityLabel="Hire worker now"
@@ -267,7 +264,7 @@ export function LabourlyWorkerProfileScreen({
             ]}
           >
             <Text style={styles.hireBtnText}>Hire Now</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>

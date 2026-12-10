@@ -3,6 +3,13 @@ dist/
 .expo/
 coverage/
 package-lock.json
+.tools/
+android/.gradle/
+android/build/
+android/app/build/
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
 
 # Imported design references and immutable audit evidence (UTF-16 originals retained).
 .stitch/

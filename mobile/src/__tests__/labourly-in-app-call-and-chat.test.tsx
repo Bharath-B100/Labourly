@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import { useSession } from '../auth/session';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -20,8 +21,12 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const clients: QueryClient[] = [];
 afterEach(async () => {
-  await cleanup();
-  clients.splice(0).forEach((client) => client.clear());
+  await act(async () => {
+    const active = clients.splice(0);
+    await Promise.all(active.map((client) => client.cancelQueries()));
+    active.forEach((client) => client.clear());
+    await cleanup();
+  });
   jest.restoreAllMocks();
 });
 
@@ -262,7 +267,9 @@ test('pending sends reject repeated taps and preserve newly edited text', async 
     screen.getByLabelText('Message text'),
     'Next message draft',
   );
-  resolveSend({ ...mockThreadDetail.messages[0]!, body: 'First message' });
+  await act(async () => {
+    resolveSend({ ...mockThreadDetail.messages[0]!, body: 'First message' });
+  });
   await waitFor(() =>
     expect(
       screen.getByLabelText('Send message').props.accessibilityState?.disabled,
@@ -287,8 +294,6 @@ test('worker chat empty state shows worker-specific CTAs instead of customer Fin
   expect(
     screen.getByRole('button', { name: 'Browse Open Opportunities' }),
   ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'View My Bookings' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View My Bookings' })).toBeTruthy();
   expect(screen.queryByText('Find & Book Workers')).toBeNull();
 });

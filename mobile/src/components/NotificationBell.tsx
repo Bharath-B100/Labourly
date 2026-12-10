@@ -1,5 +1,6 @@
+import { AnimatedPressable } from './ui';
 import React, { useContext } from 'react';
-import { Pressable, View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useQuery, QueryClientContext } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ function NotificationBellContent() {
   });
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={
         isError
@@ -29,7 +30,7 @@ function NotificationBellContent() {
       onPress={() => router?.push?.('/notifications')}
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}
     >
-      <Ionicons name="notifications-outline" size={24} color="#202326" />
+      <Ionicons name="notifications-outline" size={22} color="#202124" />
       {!isError && unreadCount > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>
@@ -37,7 +38,7 @@ function NotificationBellContent() {
           </Text>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -54,24 +55,24 @@ export function NotificationBell() {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 12,
-    minWidth: 48,
-    minHeight: 48,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    backgroundColor: '#F7F7F7',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E8E8E8',
   },
   pressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.95 }],
+    backgroundColor: '#EFEFEF',
   },
   badge: {
     position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: '#202326',
+    top: -3,
+    right: -3,
+    backgroundColor: '#202124',
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   badgeText: {
-    color: '#FFFFFF',
+    color: '#FFC928',
     fontSize: 10,
     fontWeight: '800',
   },
