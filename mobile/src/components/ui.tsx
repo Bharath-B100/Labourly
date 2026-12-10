@@ -421,7 +421,7 @@ export function Input({
             paddingHorizontal: 16,
             paddingTop: 8,
             paddingBottom: 5,
-            borderColor: error ? '#202326' : focused ? '#202326' : '#E5E7EB',
+            borderColor: error ? '#D64545' : focused ? '#FFC928' : '#E8E8E8',
           },
         ]}
       >
@@ -430,7 +430,7 @@ export function Input({
         <TextInput
           {...props}
           accessibilityLabel={props.accessibilityLabel ?? label}
-          placeholderTextColor="#202326"
+          placeholderTextColor="#737373"
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -457,7 +457,7 @@ export function Input({
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: error ? '#202326' : '#202326',
+            color: error ? '#D64545' : '#737373',
             fontSize: 13,
           }}
         >

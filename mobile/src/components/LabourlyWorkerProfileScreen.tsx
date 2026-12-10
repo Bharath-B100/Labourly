@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
+import { resolveMediaUrl } from '../api/media';
 import { getDefaultWorkerAvatar } from '../assets/defaultAvatars';
 
 export interface WorkerProfileData {
@@ -91,8 +92,8 @@ export function LabourlyWorkerProfileScreen({
           <View style={styles.bannerContainer}>
             <Image
               source={
-                data.profilePhotoUrl
-                  ? { uri: data.profilePhotoUrl }
+                resolveMediaUrl(data.profilePhotoUrl)
+                  ? { uri: resolveMediaUrl(data.profilePhotoUrl)! }
                   : getDefaultWorkerAvatar(data.trade)
               }
               resizeMode="cover"

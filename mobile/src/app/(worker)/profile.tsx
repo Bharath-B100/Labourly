@@ -236,13 +236,13 @@ export default function WorkerProfile() {
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Worker',
-        isPhoneVerified: false,
+        isPhoneVerified: Boolean(session?.phone),
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,
         postalCode: profileData?.postalCode || null,
         workerType: profileData?.workerType || null,
-        experienceYears: profileData?.experienceYears || null,
+        experienceYears: profileData?.experienceYears ?? null,
         availability: currentAvailability,
       }}
       role="WORKER"

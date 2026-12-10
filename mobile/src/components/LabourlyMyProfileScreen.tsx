@@ -17,6 +17,7 @@ import { Screen, AnimatedPressable } from './ui';
 import { ChatHeaderButton } from './ChatHeaderButton';
 import { WorkerBusyCalendar } from './WorkerBusyCalendar';
 import { openLegalDocument } from '../utils/legalLinks';
+import { resolveMediaUrl } from '../api/media';
 import { useAppLanguage, SupportedLanguage } from '../hooks/useAppLanguage';
 
 export interface ProfileUserData {
@@ -330,13 +331,13 @@ export function LabourlyMyProfileScreen({
           {/* Circular Safety Yellow Avatar */}
           <View style={styles.avatarCircle}>
             <Text style={styles.avatarInitialText}>{userInitial}</Text>
-            {!!user?.profilePhotoUrl &&
-              failedAvatarUrl !== user.profilePhotoUrl && (
+            {!!resolveMediaUrl(user?.profilePhotoUrl) &&
+              failedAvatarUrl !== user?.profilePhotoUrl && (
                 <Image
-                  source={{ uri: user.profilePhotoUrl }}
+                  source={{ uri: resolveMediaUrl(user?.profilePhotoUrl)! }}
                   accessibilityLabel="Profile photo"
                   onError={() =>
-                    setFailedAvatarUrl(user.profilePhotoUrl ?? null)
+                    setFailedAvatarUrl(user?.profilePhotoUrl ?? null)
                   }
                   style={styles.avatarImage}
                 />

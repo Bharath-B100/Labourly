@@ -148,7 +148,7 @@ public class ProfileService {
     if (old.role() == null) throw new IllegalArgumentException("Select a role first");
     int last = old.role().equals("CUSTOMER") ? 2 : 3;
     if (step < 0 || step > last) throw new IllegalArgumentException("Invalid onboarding step");
-    validate(data, old.role(), step);
+    validate(data, old.role(), step, id);
     sql.update(
         "INSERT INTO onboarding_drafts(user_id,role,step,data) VALUES (?,?,?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET step=excluded.step,data=excluded.data WHERE onboarding_drafts.role=excluded.role",
         id,
@@ -183,7 +183,7 @@ public class ProfileService {
   private UserView persist(UUID id, String role, ProfileData data) {
     User user = user(id);
     requireRole(user, role);
-    validate(data, role, role.equals("CUSTOMER") ? 2 : 3);
+    validate(data, role, role.equals("CUSTOMER") ? 2 : 3, id);
     if (role.equals("CUSTOMER")) {
       var location =
           Map.of(
@@ -263,7 +263,7 @@ public class ProfileService {
     return UserView.from(user);
   }
 
-  private void validate(ProfileData d, String role, int step) {
+  private void validate(ProfileData d, String role, int step, UUID userId) {
     if (d == null) throw new IllegalArgumentException("Profile required");
     length(d.fullName(), 120);
     length(d.companyName(), 180);
@@ -285,12 +285,29 @@ public class ProfileService {
           if (d.teamSize() == null || d.teamSize() < 2 || d.teamSize() > 1000)
             throw new IllegalArgumentException("Invalid team size");
         }
-        if (blankToNull(d.profilePhotoUrl()) != null) {
-          URI photo = URI.create(d.profilePhotoUrl());
-          if (!"https".equals(photo.getScheme())
-              || photo.getHost() == null
-              || photo.getUserInfo() != null)
-            throw new IllegalArgumentException("Photo must be an HTTPS URL");
+        String photoUrl = blankToNull(d.profilePhotoUrl());
+        if (photoUrl != null) {
+          if (isValidUploadedMediaPath(photoUrl)) {
+            UUID assetId = UUID.fromString(photoUrl.substring("/api/v1/media/".length()));
+            if (!Boolean.TRUE.equals(
+                sql.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND owner_id=?)",
+                    Boolean.class,
+                    assetId,
+                    userId)))
+              throw new IllegalArgumentException("Uploaded profile photo was not found");
+          } else {
+            URI photo;
+            try {
+              photo = URI.create(photoUrl);
+            } catch (IllegalArgumentException e) {
+              throw new IllegalArgumentException("Photo must be an uploaded image or HTTPS URL");
+            }
+            if (!"https".equals(photo.getScheme())
+                || photo.getHost() == null
+                || photo.getUserInfo() != null)
+              throw new IllegalArgumentException("Photo must be an uploaded image or HTTPS URL");
+          }
         }
       }
     }
@@ -367,6 +384,11 @@ public class ProfileService {
   private void length(String value, int max) {
     if (value != null && value.length() > max)
       throw new IllegalArgumentException("Profile field too long");
+  }
+
+  private static boolean isValidUploadedMediaPath(String value) {
+    return value.matches(
+        "^/api/v1/media/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
   }
 
   private String blankToNull(String value) {

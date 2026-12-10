@@ -650,4 +650,43 @@ class AuthenticationIT {
     assertEquals(
         "COMPLETED", getJson("/api/v1/users/me", workerTokens).get("onboardingState").asText());
   }
+
+  @Test
+  void workerProfileAcceptsOwnedUploadedMediaAvatarAndRejectsUnsafeUrls() throws Exception {
+    var workerTokens = login("+919100000096");
+    postJson("/api/v1/users/me/roles", workerTokens, Map.of("role", "WORKER"));
+    UUID workerId = UUID.fromString(getJson("/api/v1/users/me", workerTokens).get("id").asText());
+    UUID ownedPhotoId = UUID.randomUUID();
+    sql.update(
+        "INSERT INTO media_assets(id,owner_id,entity_type,content_type,file_size,storage_path) VALUES (?,?,?,?,?,?)",
+        ownedPhotoId,
+        workerId,
+        "PROFILE_AVATAR",
+        "image/jpeg",
+        1024L,
+        ownedPhotoId + ".jpg");
+
+    var valid = worker();
+    valid.put("profilePhotoUrl", "/api/v1/media/" + ownedPhotoId);
+    save(workerTokens, 1, valid);
+    save(workerTokens, 3, valid);
+    postJson("/api/v1/onboarding/complete", workerTokens, Map.of());
+    assertEquals(
+        "/api/v1/media/" + ownedPhotoId,
+        getJson("/api/v1/profile/worker", workerTokens).at("/data/profilePhotoUrl").asText());
+
+    for (String bad :
+        List.of(
+            "file:///storage/emulated/0/avatar.jpg",
+            "http://example.com/avatar.jpg",
+            "/api/v1/media/" + UUID.randomUUID())) {
+      valid.put("profilePhotoUrl", bad);
+      mvc.perform(
+              post("/api/v1/profile/worker")
+                  .header("Authorization", "Bearer " + workerTokens.accessToken())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(mapper.writeValueAsString(valid)))
+          .andExpect(status().isBadRequest());
+    }
+  }
 }

@@ -3,6 +3,7 @@ import { View, Text, Image, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { WorkerCard as WorkerCardType } from '../api/marketplace';
 import { palette } from './theme';
+import { resolveMediaUrl } from '../api/media';
 import { SaveWorkerButton } from './SaveWorkerButton';
 
 export function WorkerCard({ worker }: { worker: WorkerCardType }) {
@@ -21,9 +22,9 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
         onPress={() => router.push(`/(customer)/worker/${worker.id}`)}
         style={styles.profile}
       >
-        {worker.profilePhotoUrl ? (
+        {resolveMediaUrl(worker.profilePhotoUrl) ? (
           <Image
-            source={{ uri: worker.profilePhotoUrl }}
+            source={{ uri: resolveMediaUrl(worker.profilePhotoUrl)! }}
             style={styles.avatar}
           />
         ) : (

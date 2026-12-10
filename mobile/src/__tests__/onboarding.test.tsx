@@ -247,13 +247,13 @@ test('worker resumes the server draft step and completes trade, skills and avail
     data: { fullName: 'Test Worker', workerType: 'INDIVIDUAL' },
   };
   await show(<ProfileEditor />);
-  await screen.findByRole('header', { name: 'About you and your trade' });
+  await screen.findByRole('header', { name: 'Build your worker profile' });
   await fireEvent.press(screen.getByRole('button', { name: /Primary trade:/ }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Carpenter' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Furniture' }));
   await fill('Years of experience', '5');
   await press('Continue to location');
-  await screen.findByText('Location and availability');
+  await screen.findByRole('header', { name: 'Step 2: Work Location' });
   await selectState('Karnataka');
   await fill('District', 'Bengaluru Urban');
   await fill('City', 'Bengaluru');
@@ -279,7 +279,7 @@ test('reopening onboarding replaces cached progress with the authoritative serve
     data: { fullName: 'Saved Worker', workerType: 'INDIVIDUAL' },
   };
   await show(<ProfileEditor />);
-  await screen.findByRole('header', { name: 'About you and your trade' });
+  await screen.findByRole('header', { name: 'Build your worker profile' });
   expect(apiJson).toHaveBeenCalledWith('/api/v1/onboarding');
 });
 test('worker team fields and review prerequisites are validated', () => {

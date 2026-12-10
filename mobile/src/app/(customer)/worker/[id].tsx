@@ -13,7 +13,11 @@ import {
   getWorkerRatingSummary,
   type WorkerRatingSummary,
 } from '../../../api/reviews';
-import { listEntityMedia, type MediaAssetView } from '../../../api/media';
+import {
+  listEntityMedia,
+  resolveMediaUrl,
+  type MediaAssetView,
+} from '../../../api/media';
 import { useSession } from '../../../auth/session';
 import {
   Action,
@@ -195,8 +199,8 @@ export default function WorkerDetailsScreen() {
       <Image
         accessibilityLabel={`${worker.name} profile photo`}
         source={
-          worker.profilePhotoUrl
-            ? { uri: worker.profilePhotoUrl }
+          resolveMediaUrl(worker.profilePhotoUrl)
+            ? { uri: resolveMediaUrl(worker.profilePhotoUrl)! }
             : getDefaultWorkerAvatar(worker.trade)
         }
         resizeMode="cover"

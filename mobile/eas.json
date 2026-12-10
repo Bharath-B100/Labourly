@@ -4,7 +4,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://192.168.43.98:8084"
+        "EXPO_PUBLIC_API_URL": "http://172.21.0.94:8084"
       },
       "android": {
         "buildType": "apk"

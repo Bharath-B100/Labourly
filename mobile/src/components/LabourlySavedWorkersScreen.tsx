@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
+import { resolveMediaUrl } from '../api/media';
 import { getDefaultWorkerAvatar } from '../assets/defaultAvatars';
 
 export interface SavedWorker {
@@ -167,8 +168,8 @@ export function LabourlySavedWorkersScreen({
                 <View style={styles.avatarContainer}>
                   <Image
                     source={
-                      worker.profilePhotoUrl
-                        ? { uri: worker.profilePhotoUrl }
+                      resolveMediaUrl(worker.profilePhotoUrl)
+                        ? { uri: resolveMediaUrl(worker.profilePhotoUrl)! }
                         : getDefaultWorkerAvatar(worker.trade)
                     }
                     style={styles.avatarImage}

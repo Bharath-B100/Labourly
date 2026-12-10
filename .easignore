@@ -1,0 +1,40 @@
+# EAS Build ignore file (must replicate .gitignore rules for EAS Cloud)
+.git
+.git/
+node_modules/
+.tools/
+.expo/
+dist/
+target/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+.vscode/
+.DS_Store
+backend-starter.zip
+
+# Generated native directories and caches
+mobile/android/
+mobile/ios/
+mobile/dist/
+mobile/modules/**/android/build/
+mobile/modules/**/android/.cxx/
+mobile/modules/**/android/.gradle/
+
+# Non-mobile repository directories and QA/audit artifacts
+backend/
+admin/
+qa-evidence/
+docs/
+output/
+deployment/
+scripts/
+patches/
+mobile/.maestro/
+mobile/.stitch/
+mobile/.tools/
+mobile/npm_audit_mobile*.json
+mobile/mobile-audit-dryrun.json

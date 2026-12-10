@@ -48,6 +48,19 @@ export const emptyProfile: ProfileData = {
   teamName: '',
   teamSize: null,
 };
+
+const UPLOADED_MEDIA_PATH_RE =
+  /^\/api\/v1\/media\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+export function isValidProfilePhotoValue(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  return (
+    /^https:\/\/[^/\s]+\/.+/.test(trimmed) ||
+    UPLOADED_MEDIA_PATH_RE.test(trimmed)
+  );
+}
+
 export function hydrateProfile(value: Partial<ProfileData>): ProfileData {
   const data = { ...emptyProfile };
   for (const key of Object.keys(data) as (keyof ProfileData)[])
@@ -55,6 +68,88 @@ export function hydrateProfile(value: Partial<ProfileData>): ProfileData {
       Object.assign(data, { [key]: value[key] });
   return data;
 }
+
+export type WorkerFieldErrors = Partial<
+  Record<
+    | 'fullName'
+    | 'workerType'
+    | 'teamName'
+    | 'teamSize'
+    | 'profilePhotoUrl'
+    | 'tradeId'
+    | 'skillIds'
+    | 'experienceYears'
+    | 'state'
+    | 'district'
+    | 'city'
+    | 'postalCode'
+    | 'availability',
+    string
+  >
+>;
+
+export function validateWorkerFieldErrors(
+  data: ProfileData,
+  upToStep: 1 | 2 | 3,
+): WorkerFieldErrors {
+  const errors: WorkerFieldErrors = {};
+  if (upToStep >= 1) {
+    if (!data.fullName.trim()) {
+      errors.fullName = 'Enter your full name.';
+    } else if (data.fullName.length > 120) {
+      errors.fullName = 'Full name must be 120 characters or less.';
+    }
+    if (!['INDIVIDUAL', 'TEAM'].includes(data.workerType)) {
+      errors.workerType = 'Choose Individual or Team.';
+    }
+    if (data.workerType === 'TEAM') {
+      if (!data.teamName.trim()) {
+        errors.teamName = 'Enter your team name.';
+      } else if (data.teamName.length > 120) {
+        errors.teamName = 'Team name must be 120 characters or less.';
+      }
+      if (
+        !Number.isInteger(data.teamSize) ||
+        data.teamSize! < 2 ||
+        data.teamSize! > 1000
+      ) {
+        errors.teamSize = 'Enter a team size between 2 and 1000.';
+      }
+    }
+    if (!isValidProfilePhotoValue(data.profilePhotoUrl)) {
+      errors.profilePhotoUrl = 'Upload a valid profile photo, or remove it.';
+    }
+  }
+  if (upToStep >= 2) {
+    if (!data.tradeId) {
+      errors.tradeId = 'Select your primary trade.';
+    }
+    if (!data.skillIds.length) {
+      errors.skillIds = 'Select at least one skill.';
+    }
+    if (
+      !Number.isInteger(data.experienceYears) ||
+      data.experienceYears! < 0 ||
+      data.experienceYears! > 80
+    ) {
+      errors.experienceYears =
+        'Enter years of experience between 0 and 80 years.';
+    }
+  }
+  if (upToStep >= 3) {
+    if (!data.state.trim()) errors.state = 'Choose your state.';
+    if (!data.district.trim()) errors.district = 'Enter your district.';
+    if (!data.city.trim()) errors.city = 'Enter your city or town.';
+    if (!/^[1-9][0-9]{5}$/.test(data.postalCode)) {
+      errors.postalCode = 'Enter a valid 6-digit PIN code.';
+    }
+    if (!['AVAILABLE', 'BUSY', 'UNAVAILABLE'].includes(data.availability)) {
+      errors.availability = 'Choose your availability status.';
+    }
+  }
+  return errors;
+}
+
 export function validateStep(
   data: ProfileData,
   role: ProfileRole,
@@ -76,11 +171,8 @@ export function validateStep(
           data.teamSize! > 1000)
       )
         return 'Enter your team name and a team size between 2 and 1000.';
-      if (
-        data.profilePhotoUrl &&
-        !/^https:\/\/[^/\s]+\/.+/.test(data.profilePhotoUrl)
-      )
-        return 'Enter a valid HTTPS photo link, or leave it blank.';
+      if (!isValidProfilePhotoValue(data.profilePhotoUrl))
+        return 'Upload a valid profile photo, or leave it blank.';
     }
   }
   if (

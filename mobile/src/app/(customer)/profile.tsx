@@ -70,7 +70,7 @@ export default function Profile() {
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Customer',
-        isPhoneVerified: false,
+        isPhoneVerified: Boolean(session?.phone),
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,
