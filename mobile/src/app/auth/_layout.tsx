@@ -8,7 +8,11 @@ export default function AuthLayout() {
         <Stack.Screen name="login" />
       </Stack.Protected>
       <Stack.Protected
-        guard={!!session && session.onboardingState !== 'COMPLETED'}
+        guard={
+          !!session &&
+          session.onboardingState !== 'COMPLETED' &&
+          session.onboardingStep !== 'BROWSE_READY'
+        }
       >
         <Stack.Screen name="onboarding" />
       </Stack.Protected>

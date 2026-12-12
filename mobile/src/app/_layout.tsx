@@ -17,6 +17,7 @@ import { LoginTransition } from '../components/LoginTransition';
 import { Action, EmptyState, Screen } from '../components/ui';
 import { useAppLanguage } from '../hooks/useAppLanguage';
 import { AppUpdateBanner } from '../components/AppUpdateBanner';
+import { CallProvider } from '../components/chat/CallContext';
 import { wakeBackend } from '../api/client';
 import { reportClientError } from '../utils/errorReporter';
 
@@ -63,80 +64,92 @@ export default function RootLayout() {
 
   const completed =
     !isLoading && !error && session?.onboardingState === 'COMPLETED';
+  const canBrowseApp =
+    completed ||
+    (!isLoading &&
+      !error &&
+      session?.onboardingStep === 'BROWSE_READY' &&
+      (hasRole(session, 'CUSTOMER') || hasRole(session, 'WORKER')));
 
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <QueryClientProvider client={client}>
-        <DraftNavigationGuard.Provider value={draftGuard}>
-          <View style={{ flex: 1 }}>
-            <AppUpdateBanner />
-            <Stack
-              screenOptions={{
-                headerStyle: { backgroundColor: '#FFFFFF' },
-                headerTintColor: '#202326',
-                headerShadowVisible: false,
-                contentStyle: { backgroundColor: '#FFFFFF' },
-              }}
-              UNSTABLE_router={(original) => ({
-                getStateForAction(state, action, options) {
-                  const next = original.getStateForAction(
-                    state,
-                    action,
-                    options,
-                  );
-                  if (
-                    next &&
-                    next.routes[next.index ?? 0]?.key !==
-                      state.routes[state.index ?? 0]?.key &&
-                    draftGuard.current?.(action)
-                  )
-                    return state;
-                  return next;
-                },
-              })}
-            >
-              <Stack.Screen name="index" options={{ headerShown: false }} />
-              <Stack.Protected guard={!session || !completed}>
-                <Stack.Screen name="auth" options={{ headerShown: false }} />
-              </Stack.Protected>
-              <Stack.Protected guard={!!completed}>
-                <Stack.Screen
-                  name="support"
-                  options={{ title: 'Support & account requests' }}
-                />
-                <Stack.Screen
-                  name="edit-profile"
-                  options={{ title: 'Edit profile' }}
-                />
-                <Stack.Screen
-                  name="profile"
-                  options={{ title: 'Edit profile' }}
-                />
-                <Stack.Screen
-                  name="notifications"
-                  options={{ headerShown: false }}
-                />
-              </Stack.Protected>
-              <Stack.Protected
-                guard={!!completed && hasRole(session, 'CUSTOMER')}
+        <CallProvider>
+          <DraftNavigationGuard.Provider value={draftGuard}>
+            <View style={{ flex: 1 }}>
+              <AppUpdateBanner />
+              <Stack
+                screenOptions={{
+                  headerStyle: { backgroundColor: '#FFFFFF' },
+                  headerTintColor: '#202326',
+                  headerShadowVisible: false,
+                  contentStyle: { backgroundColor: '#FFFFFF' },
+                }}
+                UNSTABLE_router={(original) => ({
+                  getStateForAction(state, action, options) {
+                    const next = original.getStateForAction(
+                      state,
+                      action,
+                      options,
+                    );
+                    if (
+                      next &&
+                      next.routes[next.index ?? 0]?.key !==
+                        state.routes[state.index ?? 0]?.key &&
+                      draftGuard.current?.(action)
+                    )
+                      return state;
+                    return next;
+                  },
+                })}
               >
-                <Stack.Screen
-                  name="(customer)"
-                  options={{ headerShown: false }}
-                />
-              </Stack.Protected>
-              <Stack.Protected
-                guard={!!completed && hasRole(session, 'WORKER')}
-              >
-                <Stack.Screen
-                  name="(worker)"
-                  options={{ headerShown: false }}
-                />
-              </Stack.Protected>
-            </Stack>
-          </View>
-        </DraftNavigationGuard.Provider>
+                <Stack.Screen name="index" options={{ headerShown: false }} />
+                <Stack.Protected guard={!session || !canBrowseApp}>
+                  <Stack.Screen name="auth" options={{ headerShown: false }} />
+                </Stack.Protected>
+                <Stack.Protected guard={!!canBrowseApp}>
+                  <Stack.Screen
+                    name="complete-profile"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen
+                    name="support"
+                    options={{ title: 'Support & account requests' }}
+                  />
+                  <Stack.Screen
+                    name="edit-profile"
+                    options={{ title: 'Edit profile' }}
+                  />
+                  <Stack.Screen
+                    name="profile"
+                    options={{ title: 'Edit profile' }}
+                  />
+                  <Stack.Screen
+                    name="notifications"
+                    options={{ headerShown: false }}
+                  />
+                </Stack.Protected>
+                <Stack.Protected
+                  guard={!!canBrowseApp && hasRole(session, 'CUSTOMER')}
+                >
+                  <Stack.Screen
+                    name="(customer)"
+                    options={{ headerShown: false }}
+                  />
+                </Stack.Protected>
+                <Stack.Protected
+                  guard={!!canBrowseApp && hasRole(session, 'WORKER')}
+                >
+                  <Stack.Screen
+                    name="(worker)"
+                    options={{ headerShown: false }}
+                  />
+                </Stack.Protected>
+              </Stack>
+            </View>
+          </DraftNavigationGuard.Provider>
+        </CallProvider>
       </QueryClientProvider>
       {transition.isActive && (
         <LoginTransition

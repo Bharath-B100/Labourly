@@ -371,18 +371,16 @@ test('dual-role editor requires an explicit authorized role before reading data'
   expect(apiJson).not.toHaveBeenCalledWith('/api/v1/profile/worker');
 });
 
-test('primary login offers Google without a phone or OTP login path', async () => {
+test('primary auth offers Register and Login with Google/Email and working legal links', async () => {
   jest.mocked(Linking.openURL).mockResolvedValue(true);
   await render(
     <QueryClientProvider client={client}>
       <GoogleLoginScreen />
     </QueryClientProvider>,
   );
-  expect(
-    screen.getByRole('button', { name: 'Continue with Google' }),
-  ).toBeTruthy();
-  expect(screen.queryByText(/mobile number|phone account|OTP/i)).toBeNull();
-  expect(screen.queryByRole('button', { name: /phone/i })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Register' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Login' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /OTP/i })).toBeNull();
   await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
   await fireEvent.press(
     screen.getByRole('link', { name: 'Terms & Conditions' }),
@@ -397,4 +395,10 @@ test('primary login offers Google without a phone or OTP login path', async () =
   expect(Linking.openURL).toHaveBeenCalledWith(
     expect.stringMatching(/\/legal\/delete-account\.html$/),
   );
+  await fireEvent.press(screen.getByRole('button', { name: 'Login' }));
+  expect(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  ).toBeTruthy();
+  expect(screen.getByLabelText('Email address')).toBeTruthy();
+  expect(screen.getByLabelText('Password')).toBeTruthy();
 });

@@ -12,6 +12,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { currentSearchLocation } from '../../location/currentSearchLocation';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
 import { useSession } from '../../auth/session';
+import { getOnboardingPermissionsSnapshot } from '../../auth/permissions';
 import { NotificationBell } from '../../components/NotificationBell';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import {
@@ -24,13 +25,32 @@ export default function OpportunitiesScreen() {
   return <FindJobs key={userId || 'signed-out'} />;
 }
 function FindJobs() {
+  const session = useSession((state) => state.session);
+  const isBrowseOnlyWorker =
+    session?.onboardingState === 'IN_PROGRESS' &&
+    session?.onboardingStep === 'BROWSE_READY';
+  const cachedPerms = getOnboardingPermissionsSnapshot(session?.userId);
   const { language, setLanguage, t } = useAppLanguage();
-  const [area, setArea] = useState<{
-    lat: number;
-    lng: number;
-    radiusKm: number;
-    label: string;
-  }>();
+  const [area, setArea] = useState<
+    | {
+        lat: number;
+        lng: number;
+        radiusKm: number;
+        label: string;
+      }
+    | undefined
+  >(() => {
+    const loc = cachedPerms.location;
+    if (loc?.latitude != null && loc?.longitude != null) {
+      return {
+        lat: loc.latitude,
+        lng: loc.longitude,
+        radiusKm: 30,
+        label: loc.label || 'Allowed location',
+      };
+    }
+    return undefined;
+  });
   const [editing, setEditing] = useState(false);
   const [stateCode, setStateCode] = useState('');
   const [cityId, setCityId] = useState('');
@@ -192,6 +212,32 @@ function FindJobs() {
       </View>
 
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
+        {isBrowseOnlyWorker && (
+          <View
+            style={{
+              backgroundColor: '#FFFBEB',
+              borderColor: '#FFC928',
+              borderWidth: 1.5,
+              borderRadius: 16,
+              padding: 14,
+              gap: 10,
+              marginBottom: 14,
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#202326' }}>
+              Complete your Worker Profile to quote & get hired
+            </Text>
+            <Text style={{ fontSize: 13, color: '#4B5563', lineHeight: 18 }}>
+              You can browse open jobs around your location right now. Add your
+              trade, skills & experience when ready to send a quotation.
+            </Text>
+            <Action
+              label="Complete Worker Profile"
+              onPress={() => router.push('/complete-profile')}
+            />
+          </View>
+        )}
+
         <View
           style={{
             padding: 16,
@@ -304,6 +350,15 @@ function FindJobs() {
               No eligible jobs were found in this search area. Try another city
               or all your saved service areas.
             </Text>
+            {Boolean(area) && (
+              <View style={{ marginTop: 14, width: '100%' }}>
+                <Action
+                  label="Show all open jobs"
+                  variant="secondary"
+                  onPress={() => chooseArea(undefined)}
+                />
+              </View>
+            )}
           </View>
         ) : (
           opportunities.map((opp) => (

@@ -22,6 +22,8 @@ public interface AdminDTOs {
       String city,
       String status,
       String verificationType,
+      String documentMediaUrl,
+      String documentNote,
       Instant createdAt,
       Instant reviewedAt) {}
 

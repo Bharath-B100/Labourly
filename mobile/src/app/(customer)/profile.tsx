@@ -37,8 +37,15 @@ export default function Profile() {
   });
 
   const profileQuery = useQuery({
-    queryKey: ['my-customer-profile', session?.userId],
-    queryFn: () => apiJson<Draft>('/api/v1/profile/customer'),
+    queryKey: [
+      'my-customer-profile',
+      session?.userId,
+      session?.onboardingState,
+    ],
+    queryFn: () =>
+      session?.onboardingState === 'COMPLETED'
+        ? apiJson<Draft>('/api/v1/profile/customer')
+        : apiJson<Draft>('/api/v1/onboarding'),
     enabled: !!session?.userId,
     staleTime: 60_000,
   });
@@ -87,10 +94,14 @@ export default function Profile() {
       }}
       onBack={() => router.back()}
       onEdit={() =>
-        router.push({
-          pathname: '/edit-profile',
-          params: { role: 'CUSTOMER' },
-        })
+        router.push(
+          session?.onboardingState === 'COMPLETED'
+            ? {
+                pathname: '/edit-profile',
+                params: { role: 'CUSTOMER' },
+              }
+            : '/complete-profile',
+        )
       }
       onLogout={async () => {
         await logout().catch(() => {});

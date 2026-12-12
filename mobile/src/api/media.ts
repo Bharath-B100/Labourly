@@ -2,7 +2,11 @@ import { apiJson, environment } from './client';
 import { readCredentials } from '../auth/credentials';
 
 export type MediaEntityType =
-  'REQUIREMENT' | 'WORKER_PORTFOLIO' | 'PROFILE_AVATAR' | 'DISPUTE_EVIDENCE';
+  | 'REQUIREMENT'
+  | 'WORKER_PORTFOLIO'
+  | 'PROFILE_AVATAR'
+  | 'DISPUTE_EVIDENCE'
+  | 'CHAT_IMAGE';
 
 export interface MediaAssetView {
   id: string;

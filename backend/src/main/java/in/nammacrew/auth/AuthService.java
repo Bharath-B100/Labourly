@@ -31,6 +31,7 @@ public class AuthService {
   private final JdbcTemplate sql;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
+  private final String dummyHash;
 
   public AuthService(
       OtpChallengeRepository otpRepository,
@@ -51,6 +52,86 @@ public class AuthService {
     this.encoder = encoder;
     this.sql = sql;
     this.clock = clock;
+    this.dummyHash = encoder != null ? encoder.encode("labourly-dummy-password-pad") : null;
+  }
+
+  public record PhoneCheckResult(boolean exists, String phone, String message) {}
+
+  String normalizePhoneStrict(String raw) {
+    String compact = raw == null ? "" : raw.replaceAll("[\\s()-]", "");
+    String phone = compact.matches("[6-9][0-9]{9}") ? "+91" + compact : compact;
+    if (!phone.matches("\\+[1-9][0-9]{7,14}"))
+      throw new AuthFailure(400, "Enter a valid phone number, including country code.");
+    return phone;
+  }
+
+  private String normalizeEmail(String raw) {
+    String email = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);
+    if (email.length() > 255 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
+      throw new AuthFailure(400, "Enter a valid Gmail or email address.");
+    return email;
+  }
+
+  boolean isPhoneTaken(String normalizedPhone) {
+    return users.findByPhone(normalizedPhone).isPresent();
+  }
+
+  @Transactional(readOnly = true)
+  public PhoneCheckResult checkPhone(String rawPhone) {
+    String phone = normalizePhoneStrict(rawPhone);
+    boolean exists = isPhoneTaken(phone);
+    return new PhoneCheckResult(
+        exists,
+        phone,
+        exists
+            ? "This phone number already exists. Please log in instead."
+            : "Phone number is available.");
+  }
+
+  @Transactional
+  public AuthTokens registerWithEmail(
+      String rawPhone, String rawEmail, String password, String fullName) {
+    String phone = normalizePhoneStrict(rawPhone);
+    String email = normalizeEmail(rawEmail);
+    if (password == null || password.isBlank() || password.length() < 8 || password.length() > 128)
+      throw new AuthFailure(400, "Password must be 8 to 128 characters.");
+
+    String firstLock =
+        ("email:" + email).compareTo("phone:" + phone) <= 0 ? "email:" + email : "phone:" + phone;
+    String secondLock = firstLock.equals("email:" + email) ? "phone:" + phone : "email:" + email;
+    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", firstLock);
+    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", secondLock);
+
+    if (isPhoneTaken(phone))
+      throw new AuthFailure(409, "This phone number already exists. Please log in instead.");
+    if (users.existsByEmailIgnoreCase(email))
+      throw new AuthFailure(
+          409, "An account with this email already exists. Please log in instead.");
+
+    var user = new User(phone);
+    user.setEmail(email);
+    user.setPasswordHash(encoder.encode(password));
+    user.setAuthProvider("EMAIL");
+    if (fullName != null && !fullName.isBlank()) {
+      String trimmed = fullName.strip();
+      user.setDisplayName(trimmed.substring(0, Math.min(trimmed.length(), 120)));
+    }
+    user = users.saveAndFlush(user);
+    return createProviderSession(user);
+  }
+
+  @Transactional
+  public AuthTokens loginWithEmail(String rawEmail, String password) {
+    String email = normalizeEmail(rawEmail);
+    if (password == null || password.isEmpty() || password.length() > 128)
+      throw new AuthFailure(400, "Enter your password.");
+    var user = users.findByEmailIgnoreCase(email).orElse(null);
+    String targetHash =
+        user != null && user.getPasswordHash() != null ? user.getPasswordHash() : dummyHash;
+    boolean valid = targetHash != null && encoder.matches(password, targetHash);
+    if (user == null || user.getPasswordHash() == null || !valid)
+      throw new AuthFailure(401, "Incorrect email or password.");
+    return createProviderSession(user);
   }
 
   private java.time.Instant now() {

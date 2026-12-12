@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Switch,
   Text,
   TextInput,
@@ -17,9 +16,9 @@ import {
 } from '../api/disputes';
 import { formatPaiseInr } from '../api/payments';
 import { pickAndUploadPhoto } from '../utils/imagePicker';
-import { environment } from '../api/client';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAppLanguage } from '../hooks/useAppLanguage';
+import { AuthImage } from './AuthImage';
 
 function formatSlaHint(targetIso: string, overdue: boolean): string {
   if (overdue) return 'SLA Overdue';
@@ -295,9 +294,9 @@ export function BookingDisputeCard({
           {dispute.evidence
             .filter((e) => e.mediaUrl)
             .map((e) => (
-              <Image
+              <AuthImage
                 key={e.id}
-                source={{ uri: `${environment.apiUrl}${e.mediaUrl}` }}
+                uri={e.mediaUrl}
                 style={{
                   width: 64,
                   height: 64,

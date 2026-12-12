@@ -27,6 +27,7 @@ import {
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useDraftNavigationGuard } from '../../navigation/DraftNavigationGuard';
 import { apiJson } from '../../api/client';
+import { useSession } from '../../auth/session';
 import { z } from 'zod';
 import { Action, Screen, Input, AnimatedPressable } from '../../components/ui';
 import { useAppConfig } from '../../hooks/useAppConfig';
@@ -360,6 +361,11 @@ export default function PostRequirementScreen() {
 }
 function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
   const router = useRouter();
+  const isBrowseOnlyProfile = useSession(
+    (s) =>
+      s.session?.onboardingState === 'IN_PROGRESS' &&
+      s.session?.onboardingStep === 'BROWSE_READY',
+  );
   const { features } = useAppConfig();
   const { t } = useAppLanguage();
   const { editId } = useLocalSearchParams<{ editId?: string }>();
@@ -605,6 +611,20 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
   };
 
   const handleSubmit = async (publishAfterSaving = false) => {
+    if (isBrowseOnlyProfile) {
+      Alert.alert(
+        'Complete Hire Profile First',
+        'Add your name and customer profile details before posting a job requirement.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Complete Profile',
+            onPress: () => router.push('/complete-profile'),
+          },
+        ],
+      );
+      return;
+    }
     if (saving.current || saved.current) return;
     saving.current = true;
     setFormError('');
@@ -752,6 +772,26 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
         }
       />
       <GlassCard style={{ padding: 16, gap: 12 }}>
+        {isBrowseOnlyProfile && (
+          <View
+            style={{
+              backgroundColor: '#FFFBEB',
+              borderColor: '#FFC928',
+              borderWidth: 1.5,
+              borderRadius: 12,
+              padding: 12,
+              gap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#202326' }}>
+              Complete your Hire profile to post a job
+            </Text>
+            <Action
+              label="Complete Profile"
+              onPress={() => router.push('/complete-profile')}
+            />
+          </View>
+        )}
         {!!draftError && (
           <Text accessibilityRole="alert" className="text-ink">
             {draftError}

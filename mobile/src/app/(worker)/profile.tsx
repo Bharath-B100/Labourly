@@ -36,8 +36,11 @@ export default function WorkerProfile() {
   >(null);
 
   const profileQuery = useQuery({
-    queryKey: ['my-worker-profile', session?.userId],
-    queryFn: () => apiJson<Draft>('/api/v1/profile/worker'),
+    queryKey: ['my-worker-profile', session?.userId, session?.onboardingState],
+    queryFn: () =>
+      session?.onboardingState === 'COMPLETED'
+        ? apiJson<Draft>('/api/v1/profile/worker')
+        : apiJson<Draft>('/api/v1/onboarding'),
     enabled: !!session?.userId,
     staleTime: 60_000,
   });
@@ -281,10 +284,14 @@ export default function WorkerProfile() {
       }}
       onBack={() => router.back()}
       onEdit={() =>
-        router.push({
-          pathname: '/edit-profile',
-          params: { role: 'WORKER' },
-        })
+        router.push(
+          session?.onboardingState === 'COMPLETED'
+            ? {
+                pathname: '/edit-profile',
+                params: { role: 'WORKER' },
+              }
+            : '/complete-profile',
+        )
       }
       onLogout={async () => {
         await logout().catch(() => {});

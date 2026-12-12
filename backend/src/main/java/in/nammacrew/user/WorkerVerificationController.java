@@ -1,6 +1,7 @@
 package in.nammacrew.user;
 
 import in.nammacrew.user.WorkerVerificationService.WorkerVerificationView;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -13,6 +14,11 @@ public class WorkerVerificationController {
 
   private final WorkerVerificationService verifications;
 
+  public record SubmitVerificationRequest(
+      @Size(max = 32) String verificationType,
+      UUID documentMediaId,
+      @Size(max = 250) String note) {}
+
   public WorkerVerificationController(WorkerVerificationService verifications) {
     this.verifications = verifications;
   }
@@ -23,7 +29,12 @@ public class WorkerVerificationController {
   }
 
   @PostMapping
-  public WorkerVerificationView request(Authentication auth) {
-    return verifications.requestReview(UUID.fromString(auth.getName()));
+  public WorkerVerificationView request(
+      Authentication auth, @RequestBody(required = false) SubmitVerificationRequest body) {
+    return verifications.requestReview(
+        UUID.fromString(auth.getName()),
+        body == null ? null : body.verificationType(),
+        body == null ? null : body.documentMediaId(),
+        body == null ? null : body.note());
   }
 }

@@ -16,6 +16,8 @@ export interface ChatThreadSummary {
   tradeName?: string | null;
 }
 
+export type ChatMessageType = 'TEXT' | 'VOICE_NOTE' | 'IMAGE' | 'CALL_LOG';
+
 export interface ChatMessageView {
   id: string;
   senderId: string;
@@ -23,6 +25,12 @@ export interface ChatMessageView {
   body: string;
   sentAt: string;
   readByMe: boolean;
+  readAt?: string | null;
+  messageType?: ChatMessageType;
+  mediaUrl?: string | null;
+  mediaDurationSec?: number | null;
+  callType?: 'VOICE' | 'VIDEO' | null;
+  callStatus?: 'COMPLETED' | 'MISSED' | 'DECLINED' | 'CANCELLED' | null;
 }
 
 export interface ChatThreadDetail {
@@ -36,6 +44,12 @@ export interface ChatThreadDetail {
   teamSize?: number | null;
   tradeName?: string | null;
   messages: ChatMessageView[];
+}
+
+export interface SendChatMessageOptions {
+  messageType?: 'TEXT' | 'VOICE_NOTE' | 'IMAGE';
+  mediaUrl?: string;
+  mediaDurationSec?: number;
 }
 
 export async function getChatThreads(): Promise<ChatThreadSummary[]> {
@@ -63,9 +77,20 @@ export async function sendChatMessage(
   threadId: string,
   body: string,
   clientMessageId?: string,
+  options?: SendChatMessageOptions,
 ): Promise<ChatMessageView> {
+  const payload: Record<string, unknown> = { body, clientMessageId };
+  if (options?.messageType && options.messageType !== 'TEXT') {
+    payload.messageType = options.messageType;
+  }
+  if (options?.mediaUrl) {
+    payload.mediaUrl = options.mediaUrl;
+  }
+  if (typeof options?.mediaDurationSec === 'number') {
+    payload.mediaDurationSec = options.mediaDurationSec;
+  }
   return apiJson<ChatMessageView>(`/api/v1/chat/threads/${threadId}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ body, clientMessageId }),
+    body: JSON.stringify(payload),
   });
 }

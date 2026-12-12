@@ -300,48 +300,87 @@ public class MarketplaceDiscoveryService {
         || radiusKm > 100) {
       throw new in.nammacrew.auth.AuthFailure(400, "Invalid job search coordinates or radius");
     }
-    var arguments = new java.util.ArrayList<Object>();
-    arguments.add(workerId);
-    String area = "TRUE";
-    if (lat != null) {
-      area = "ST_DWithin(r.site_location, ST_SetSRID(ST_MakePoint(?, ?),4326)::geography, ?)";
-      arguments.add(lng);
-      arguments.add(lat);
-      arguments.add(radiusKm * 1000);
-    }
     int limit = size > 0 && size <= 100 ? size : 20;
     int offset = page >= 0 ? page * limit : 0;
 
-    String query =
-        """
-            WITH w AS (
-                SELECT user_id, primary_trade_id, availability_status
-                FROM worker_profiles
-                WHERE user_id = ?
-            )
-            SELECT r.id, r.title, r.description, c.name as trade, r.worker_count, r.starts_at, r.ends_at, r.city, r.district, r.state_code, r.status, r.created_at,
-                   (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills
-            FROM labour_requirements r
-            JOIN labour_categories c ON r.category_id = c.id
-            CROSS JOIN w
-            JOIN users u ON u.id=w.user_id
-            JOIN worker_profiles wp ON wp.user_id=w.user_id
-            WHERE r.status = 'OPEN'
-              AND r.starts_at > CURRENT_TIMESTAMP
-              AND r.category_id = w.primary_trade_id
-              AND %s
-              AND %s
-              AND %s
-              AND w.availability_status = 'AVAILABLE'
-              AND %s
-            ORDER BY r.created_at DESC LIMIT ? OFFSET ?
-        """
-            .formatted(
-                ServiceCoverage.geographic(
-                    "w.user_id", "r.site_location", "r.location_state_id", "r.location_city_id"),
-                ServiceCoverage.profile("wp", "u"),
-                ServiceCoverage.freeSchedule("w.user_id", "r.starts_at", "r.ends_at"),
-                area);
+    Boolean completedProfile =
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM worker_profiles w JOIN users u ON u.id=w.user_id WHERE w.user_id=? AND u.status='ACTIVE' AND u.onboarding_state='COMPLETED')",
+            Boolean.class,
+            workerId);
+
+    var arguments = new java.util.ArrayList<Object>();
+    String query;
+    if (Boolean.TRUE.equals(completedProfile)) {
+      arguments.add(workerId);
+      String area = "TRUE";
+      if (lat != null) {
+        area = "ST_DWithin(r.site_location, ST_SetSRID(ST_MakePoint(?, ?),4326)::geography, ?)";
+        arguments.add(lng);
+        arguments.add(lat);
+        arguments.add(radiusKm * 1000);
+      }
+
+      query =
+          """
+              WITH w AS (
+                  SELECT user_id, primary_trade_id, availability_status
+                  FROM worker_profiles
+                  WHERE user_id = ?
+              )
+              SELECT r.id, r.title, r.description, c.name as trade, r.worker_count, r.starts_at, r.ends_at, r.city, r.district, r.state_code, r.status, r.created_at,
+                     (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills
+              FROM labour_requirements r
+              JOIN labour_categories c ON r.category_id = c.id
+              CROSS JOIN w
+              JOIN users u ON u.id=w.user_id
+              JOIN worker_profiles wp ON wp.user_id=w.user_id
+              WHERE r.status = 'OPEN'
+                AND r.starts_at > CURRENT_TIMESTAMP
+                AND r.category_id = w.primary_trade_id
+                AND %s
+                AND %s
+                AND %s
+                AND w.availability_status = 'AVAILABLE'
+                AND %s
+              ORDER BY r.created_at DESC LIMIT ? OFFSET ?
+          """
+              .formatted(
+                  ServiceCoverage.geographic(
+                      "w.user_id", "r.site_location", "r.location_state_id", "r.location_city_id"),
+                  ServiceCoverage.profile("wp", "u"),
+                  ServiceCoverage.freeSchedule("w.user_id", "r.starts_at", "r.ends_at"),
+                  area);
+    } else {
+      // Browse-ready mode for workers who allowed location and want to inspect nearby open jobs
+      // before finishing their trade/skills onboarding.
+      StringBuilder sqlBuilder =
+          new StringBuilder(
+              """
+              SELECT r.id, r.title, r.description, c.name as trade, r.worker_count, r.starts_at, r.ends_at, r.city, r.district, r.state_code, r.status, r.created_at,
+                     (SELECT string_agg(ts.name, ',') FROM requirement_skills rs JOIN trade_skills ts ON rs.skill_id = ts.id WHERE rs.requirement_id = r.id) as skills
+              FROM labour_requirements r
+              JOIN labour_categories c ON r.category_id = c.id
+              WHERE r.status = 'OPEN'
+                AND r.starts_at > CURRENT_TIMESTAMP
+                AND EXISTS(SELECT 1 FROM users u WHERE u.id = ? AND u.status NOT IN ('SUSPENDED', 'DEACTIVATED'))
+              """);
+      arguments.add(workerId);
+      if (lat != null) {
+        sqlBuilder.append(
+            " AND r.site_location IS NOT NULL AND ST_DWithin(r.site_location, ST_SetSRID(ST_MakePoint(?, ?),4326)::geography, ?) ");
+        sqlBuilder.append(
+            " ORDER BY ST_Distance(r.site_location, ST_SetSRID(ST_MakePoint(?, ?),4326)::geography) ASC, r.created_at DESC LIMIT ? OFFSET ?");
+        arguments.add(lng);
+        arguments.add(lat);
+        arguments.add(radiusKm * 1000);
+        arguments.add(lng);
+        arguments.add(lat);
+      } else {
+        sqlBuilder.append(" ORDER BY r.created_at DESC LIMIT ? OFFSET ?");
+      }
+      query = sqlBuilder.toString();
+    }
 
     arguments.add(limit);
     arguments.add(offset);

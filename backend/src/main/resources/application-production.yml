@@ -71,3 +71,8 @@ labourly:
   voice:
     stt:
       google-api-key: ${GOOGLE_STT_API_KEY:}
+webrtc:
+  stun-urls: ${WEBRTC_STUN_URLS:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+  turn-url: ${WEBRTC_TURN_URL:}
+  turn-username: ${WEBRTC_TURN_USERNAME:}
+  turn-credential: ${WEBRTC_TURN_CREDENTIAL:}

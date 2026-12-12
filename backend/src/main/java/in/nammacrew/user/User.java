@@ -18,6 +18,15 @@ public class User {
   @Column(name = "contact_phone", length = 16)
   private String contactPhone;
 
+  @Column(length = 255)
+  private String email;
+
+  @Column(name = "password_hash", length = 255)
+  private String passwordHash;
+
+  @Column(name = "auth_provider", nullable = false, length = 24)
+  private String authProvider = "GOOGLE";
+
   public String getContactPhone() {
     return contactPhone;
   }
@@ -95,6 +104,30 @@ public class User {
 
   public void setOnboardingStep(String onboardingStep) {
     this.onboardingStep = onboardingStep;
+  }
+
+  public String getEmail() {
+    return email;
+  }
+
+  public void setEmail(String email) {
+    this.email = email;
+  }
+
+  public String getPasswordHash() {
+    return passwordHash;
+  }
+
+  public void setPasswordHash(String passwordHash) {
+    this.passwordHash = passwordHash;
+  }
+
+  public String getAuthProvider() {
+    return authProvider;
+  }
+
+  public void setAuthProvider(String authProvider) {
+    this.authProvider = authProvider;
   }
 
   public Set<Role> getRoles() {

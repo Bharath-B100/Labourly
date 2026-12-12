@@ -200,6 +200,25 @@ describe('CustomerHome redesign', () => {
     expect(mockPush).toHaveBeenCalledWith('/(customer)/chat');
   });
 
+  test('nearby worker errors provide a retry that recovers the section', async () => {
+    jest
+      .mocked(searchWorkers)
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ items: [], total: 0, page: 0, size: 6 });
+
+    await mount(<CustomerHome />);
+    await screen.findByRole('button', { name: 'Find Carpenter workers' });
+    await screen.findByRole('button', { name: 'Retry nearby workers' });
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Retry nearby workers' }),
+    );
+
+    await waitFor(() => expect(searchWorkers).toHaveBeenCalledTimes(2));
+    expect(
+      await screen.findByText(/No workers found in Choose your work location/),
+    ).toBeTruthy();
+  });
+
   test('location modal sheet opens without replacing categories, supports GPS detect & back close', async () => {
     jest
       .mocked(detectDeviceLocation)

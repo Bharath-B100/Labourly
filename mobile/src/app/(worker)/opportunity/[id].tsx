@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { apiJson } from '../../../api/client';
+import { useSession } from '../../../auth/session';
 import { RequirementView } from '../../../api/marketplace';
 import {
   submitQuote,
@@ -60,6 +61,11 @@ type PricingBasis = 'FIXED_TOTAL' | 'PER_DAY' | 'PER_WORKER_PER_DAY';
 export default function OpportunityDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const isBrowseOnlyWorker = useSession(
+    (s) =>
+      s.session?.onboardingState === 'IN_PROGRESS' &&
+      s.session?.onboardingStep === 'BROWSE_READY',
+  );
   const { features } = useAppConfig();
   const { language, t } = useAppLanguage();
   const [requirement, setRequirement] = useState<RequirementView | null>(null);
@@ -229,6 +235,20 @@ export default function OpportunityDetailsScreen() {
   };
 
   const handleSubmit = async () => {
+    if (isBrowseOnlyWorker) {
+      Alert.alert(
+        'Complete Worker Profile First',
+        'Add your trade, skills & work location before submitting a quotation.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Complete Profile',
+            onPress: () => router.push('/complete-profile'),
+          },
+        ],
+      );
+      return;
+    }
     const now = Date.now();
     setCheckedAt(now);
     const blocked = quoteBlockReason(now);
@@ -1254,6 +1274,35 @@ export default function OpportunityDetailsScreen() {
                 onChangeText={setNote}
                 textAlignVertical="top"
               />
+
+              {isBrowseOnlyWorker && (
+                <View
+                  style={{
+                    backgroundColor: '#FFFBEB',
+                    borderColor: '#FFC928',
+                    borderWidth: 1.5,
+                    borderRadius: 12,
+                    padding: 12,
+                    gap: 8,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '800',
+                      color: '#202326',
+                    }}
+                  >
+                    Complete your Worker Profile (Trade & Skills) before sending
+                    a quote.
+                  </Text>
+                  <Action
+                    label="Complete Worker Profile"
+                    onPress={() => router.push('/complete-profile')}
+                  />
+                </View>
+              )}
 
               {/* Action buttons */}
               {!myQuoteId ? (

@@ -1,11 +1,10 @@
 import { AnimatedPressable } from './ui';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   formatPaiseInr,
   getBookingPayment,
-  initiateBookingCheckout,
   type BookingPaymentView,
 } from '../api/payments';
 import { useAppConfig } from '../hooks/useAppConfig';
@@ -83,23 +82,8 @@ export function BookingWageGuaranteeCard({
 
   const [payment, setPayment] = useState<BookingPaymentView | null>(null);
   const [loading, setLoading] = useState(enabled);
-  const [paying, setPaying] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!enabled) return;
-    setLoading(true);
-    setErr(null);
-    try {
-      const data = await getBookingPayment(bookingId);
-      setPayment(data);
-    } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : 'Unable to load payment status.');
-    } finally {
-      setLoading(false);
-    }
-  }, [bookingId, enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -159,28 +143,6 @@ export function BookingWageGuaranteeCard({
   const feePct = (payment.platformFeeBps / 100).toFixed(
     payment.platformFeeBps % 100 === 0 ? 0 : 1,
   );
-
-  const handleCheckout = async () => {
-    setPaying(true);
-    try {
-      const order = await initiateBookingCheckout(bookingId);
-      Alert.alert(
-        'UPI Order Created',
-        `Order ${order.providerOrderId} for ${formatPaiseInr(order.amountPaise)} is ready. Complete UPI payment in Razorpay checkout.`,
-      );
-      await load();
-      onConfirmed?.();
-    } catch (e: unknown) {
-      Alert.alert(
-        'Payment Unavailable',
-        e instanceof Error
-          ? e.message
-          : 'Could not start Razorpay UPI checkout right now.',
-      );
-    } finally {
-      setPaying(false);
-    }
-  };
 
   return (
     <View
@@ -343,26 +305,21 @@ export function BookingWageGuaranteeCard({
       </Text>
 
       {isCustomer && payment.state === 'PENDING' && (
-        <AnimatedPressable
-          accessibilityRole="button"
-          accessibilityLabel={t('payViaUpi', 'Pay Safely via UPI')}
-          disabled={paying}
-          onPress={() => void handleCheckout()}
+        <View
+          accessibilityRole="text"
           style={{
-            minHeight: 54,
-            borderRadius: 14,
-            backgroundColor: '#FFCC25',
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 16,
+            borderRadius: 12,
+            backgroundColor: '#FFF7ED',
+            borderWidth: 1,
+            borderColor: '#FDBA74',
+            padding: 12,
           }}
         >
-          <Text style={{ color: '#202326', fontSize: 16, fontWeight: '900' }}>
-            {paying
-              ? 'Opening UPI Checkout…'
-              : `${t('payViaUpi', 'Pay Safely via UPI')} (${formatPaiseInr(payment.customerPayablePaise)})`}
+          <Text style={{ color: '#9A3412', fontSize: 13, lineHeight: 19 }}>
+            Payments are not available in Labourly yet. No money has been
+            collected through the app.
           </Text>
-        </AnimatedPressable>
+        </View>
       )}
 
       {payment.transfers.length > 0 && (

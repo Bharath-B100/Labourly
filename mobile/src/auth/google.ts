@@ -18,7 +18,10 @@ function bridge() {
   return requireOptionalNativeModule<GoogleBridge>('LabourlyGoogle');
 }
 let pending = false;
-export async function googleCredentials() {
+export async function googleCredentials(options?: {
+  phone?: string;
+  registerMode?: boolean;
+}) {
   const native = bridge();
   if (!native)
     throw new Error(
@@ -36,13 +39,16 @@ export async function googleCredentials() {
     if (result.cancelled) return null;
     if (!result.idToken)
       throw new Error('Google did not return a sign-in token. Please retry.');
+    const payload: Record<string, unknown> = {
+      idToken: result.idToken,
+      challenge: challenge.challenge,
+    };
+    if (options?.phone) payload.phone = options.phone;
+    if (options?.registerMode) payload.registerMode = true;
     return credentialsSchema.parse(
       await publicJson(
         '/api/v1/auth/google',
-        {
-          idToken: result.idToken,
-          challenge: challenge.challenge,
-        },
+        payload,
         LOGIN_REQUEST_TIMEOUT_MS,
       ),
     );

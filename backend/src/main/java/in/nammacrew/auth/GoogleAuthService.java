@@ -37,6 +37,12 @@ public class GoogleAuthService {
   }
 
   public AuthTokens login(String token, String challenge) {
+    return login(token, challenge, null, false);
+  }
+
+  public AuthTokens login(String token, String challenge, String rawPhone, boolean registerMode) {
+    String normalizedPhone =
+        rawPhone == null || rawPhone.isBlank() ? null : auth.normalizePhoneStrict(rawPhone);
     var c = jwt.verifyGoogleChallenge(challenge);
     // Signature verification/JWKS HTTP must happen before the database transaction.
     var identity = verifier.verify(token, c.get("nonce", String.class));
@@ -53,18 +59,50 @@ public class GoogleAuthService {
                   identity.subject());
           User user;
           if (ids.isEmpty()) {
-            user = new User(null);
+            if (normalizedPhone != null) {
+              sql.queryForList(
+                  "SELECT pg_advisory_xact_lock(hashtextextended(?,0))",
+                  "phone:" + normalizedPhone);
+              if (auth.isPhoneTaken(normalizedPhone)) {
+                throw new AuthFailure(
+                    409, "This phone number already exists. Please log in instead.");
+              }
+            }
+            if (identity.email() != null) {
+              sql.queryForList(
+                  "SELECT pg_advisory_xact_lock(hashtextextended(?,0))",
+                  "email:" + identity.email());
+              if (users.existsByEmailIgnoreCase(identity.email())) {
+                throw new AuthFailure(
+                    409,
+                    "An account with this email already exists using Email & Password. Sign in with your email and password first.");
+              }
+            }
+            user = new User(normalizedPhone);
             user.setDisplayName(identity.name());
+            if (identity.email() != null) user.setEmail(identity.email());
+            user.setAuthProvider("GOOGLE");
             user = users.saveAndFlush(user);
             sql.update(
                 "INSERT INTO external_identities(provider,subject,user_id) VALUES('GOOGLE',?,?)",
                 identity.subject(),
                 user.getId());
-          } else
+          } else {
+            if (registerMode) {
+              throw new AuthFailure(
+                  409, "This Google account is already registered. Please log in instead.");
+            }
             user =
                 users
                     .findById(ids.getFirst())
                     .orElseThrow(() -> new AuthFailure(401, "Account unavailable."));
+            if (user.getEmail() == null
+                && identity.email() != null
+                && !users.existsByEmailIgnoreCase(identity.email())) {
+              user.setEmail(identity.email());
+              users.saveAndFlush(user);
+            }
+          }
           return auth.createProviderSession(user);
         });
   }

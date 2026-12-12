@@ -25,12 +25,26 @@ public class RequirementService {
     return saveRequirement(customerId, form, null, null, null);
   }
 
+  private void requireCompletedCustomer(UUID customerId) {
+    Boolean eligible =
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM customer_profiles p JOIN users u ON u.id = p.user_id "
+                + "WHERE p.user_id = ? AND u.status = 'ACTIVE' AND u.onboarding_state = 'COMPLETED')",
+            Boolean.class,
+            customerId);
+    if (!Boolean.TRUE.equals(eligible)) {
+      throw new in.nammacrew.auth.AuthFailure(
+          403, "Complete your customer profile before posting a requirement.");
+    }
+  }
+
   private UUID saveRequirement(
       UUID customerId,
       RequirementForm form,
       UUID existing,
       Long expectedVersion,
       java.math.BigDecimal budget) {
+    requireCompletedCustomer(customerId);
     validateForm(form, budget);
     if (form == null
         || form.lat() == null

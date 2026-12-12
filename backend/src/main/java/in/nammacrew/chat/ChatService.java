@@ -3,8 +3,11 @@ package in.nammacrew.chat;
 import in.nammacrew.booking.BookingDTOs;
 import in.nammacrew.booking.BookingQueryService;
 import in.nammacrew.user.UserRepository;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class ChatService {
+
+  private static final Pattern OWNED_MEDIA_PATTERN =
+      Pattern.compile(
+          "^/api/v1/media/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$");
+  private static final Set<String> USER_SEND_TYPES = Set.of("TEXT", "VOICE_NOTE", "IMAGE");
 
   private final ChatThreadRepository threads;
   private final ChatMessageRepository messages;
@@ -31,7 +39,7 @@ public class ChatService {
     this(threads, messages, bookingQuery, users, sql, new ChatStreamService());
   }
 
-  @org.springframework.beans.factory.annotation.Autowired
+  @Autowired
   public ChatService(
       ChatThreadRepository threads,
       ChatMessageRepository messages,
@@ -69,16 +77,37 @@ public class ChatService {
     }
   }
 
+  /** Resolves a participant's privacy-safe display name without ever leaking phone numbers. */
+  public String resolvePeerDisplayName(ChatThread thread, UUID targetUserId) {
+    boolean targetIsWorker = thread.getWorkerId().equals(targetUserId);
+    String fallback = targetIsWorker ? "Assigned Worker" : "Customer";
+    String name =
+        users
+            .findById(targetUserId)
+            .map(
+                u ->
+                    (u.getDisplayName() != null && !u.getDisplayName().isBlank())
+                        ? u.getDisplayName()
+                        : fallback)
+            .orElse(fallback);
+    if (targetIsWorker) {
+      var teamInfo = getWorkerTeamInfo(thread.getWorkerId());
+      if ("TEAM".equalsIgnoreCase(teamInfo.workerType())
+          && teamInfo.teamName() != null
+          && !teamInfo.teamName().isBlank()) {
+        return teamInfo.teamName();
+      }
+    }
+    return name;
+  }
+
   /** Get or create a chat thread for a booking */
   public ChatThread getOrCreateThread(UUID bookingId, UUID callerId) {
-    // Authorize both first creation and retrieval of an existing thread.
     var booking =
         bookingQuery
             .getBookingForUser(bookingId, callerId)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
-    // Serialize first-open requests across backend instances. The booking exists
-    // before the thread, so it is a stable lock target; keep authorization first.
     sql.queryForList("SELECT id FROM bookings WHERE id = ? FOR UPDATE", bookingId);
     return threads
         .findByBookingId(bookingId)
@@ -102,34 +131,15 @@ public class ChatService {
       boolean iAmCustomer = thread.getCustomerId().equals(callerId);
       UUID otherId = iAmCustomer ? thread.getWorkerId() : thread.getCustomerId();
       var teamInfo = getWorkerTeamInfo(thread.getWorkerId());
+      String otherName = resolvePeerDisplayName(thread, otherId);
 
-      // Instagram-style zero number sharing: NEVER leak phone number!
-      String otherName =
-          users
-              .findById(otherId)
-              .map(
-                  u ->
-                      (u.getDisplayName() != null && !u.getDisplayName().isBlank())
-                          ? u.getDisplayName()
-                          : (iAmCustomer ? "Assigned Worker" : "Customer"))
-              .orElse(iAmCustomer ? "Assigned Worker" : "Customer");
-
-      if (iAmCustomer
-          && "TEAM".equalsIgnoreCase(teamInfo.workerType())
-          && teamInfo.teamName() != null
-          && !teamInfo.teamName().isBlank()) {
-        otherName = teamInfo.teamName();
-      }
-
-      // Get last message
       var msgs = messages.findByThreadIdOrderBySentAtAsc(thread.getId());
-      String lastBody = msgs.isEmpty() ? null : msgs.get(msgs.size() - 1).getBody();
+      String lastBody = msgs.isEmpty() ? null : formatSummaryPreview(msgs.get(msgs.size() - 1));
       Instant lastAt =
           msgs.isEmpty() ? thread.getCreatedAt() : msgs.get(msgs.size() - 1).getSentAt();
 
       long unread = messages.countByThreadIdAndSenderIdNotAndReadAtIsNull(thread.getId(), callerId);
 
-      // Get requirement title from booking
       String reqTitle =
           bookingQuery
               .getBookingForUser(thread.getBookingId(), callerId)
@@ -155,6 +165,24 @@ public class ChatService {
     return result;
   }
 
+  private static String formatSummaryPreview(ChatMessage msg) {
+    String type = msg.getMessageType() == null ? "TEXT" : msg.getMessageType();
+    return switch (type) {
+      case "VOICE_NOTE" -> {
+        Integer sec = msg.getMediaDurationSec();
+        if (sec != null && sec > 0) {
+          int mins = sec / 60;
+          int rem = sec % 60;
+          yield String.format("Voice note (%d:%02d)", mins, rem);
+        }
+        yield "Voice note";
+      }
+      case "IMAGE" ->
+          msg.getBody() != null && !msg.getBody().equals("Photo") ? msg.getBody() : "Photo";
+      default -> msg.getBody();
+    };
+  }
+
   /** Get messages in a thread */
   @Transactional
   public ChatDTOs.ThreadDetail getThreadMessages(UUID threadId, UUID callerId) {
@@ -164,7 +192,6 @@ public class ChatService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Thread not found"));
 
-    // Security: only participants can read
     boolean isParticipant =
         thread.getCustomerId().equals(callerId) || thread.getWorkerId().equals(callerId);
     if (!isParticipant)
@@ -173,24 +200,7 @@ public class ChatService {
     boolean iAmCustomer = thread.getCustomerId().equals(callerId);
     UUID otherId = iAmCustomer ? thread.getWorkerId() : thread.getCustomerId();
     var teamInfo = getWorkerTeamInfo(thread.getWorkerId());
-
-    // Zero number sharing: strict fallback to role descriptor instead of phone
-    String otherName =
-        users
-            .findById(otherId)
-            .map(
-                u ->
-                    (u.getDisplayName() != null && !u.getDisplayName().isBlank())
-                        ? u.getDisplayName()
-                        : (iAmCustomer ? "Assigned Worker" : "Customer"))
-            .orElse(iAmCustomer ? "Assigned Worker" : "Customer");
-
-    if (iAmCustomer
-        && "TEAM".equalsIgnoreCase(teamInfo.workerType())
-        && teamInfo.teamName() != null
-        && !teamInfo.teamName().isBlank()) {
-      otherName = teamInfo.teamName();
-    }
+    String otherName = resolvePeerDisplayName(thread, otherId);
 
     String reqTitle =
         bookingQuery
@@ -198,7 +208,6 @@ public class ChatService {
             .map(BookingDTOs.BookingView::requirementTitle)
             .orElse("Booking");
 
-    // Mark received messages as read
     var allMessages = messages.findByThreadIdOrderBySentAtAsc(threadId);
     for (var msg : allMessages) {
       if (!msg.getSenderId().equals(callerId) && msg.getReadAt() == null) {
@@ -224,13 +233,8 @@ public class ChatService {
         allMessages.stream()
             .map(
                 m ->
-                    new ChatDTOs.MessageView(
-                        m.getId(),
-                        m.getSenderId(),
-                        userNames.getOrDefault(m.getSenderId(), "Labourly User"),
-                        m.getBody(),
-                        m.getSentAt(),
-                        m.getSenderId().equals(callerId) || m.getReadAt() != null))
+                    toMessageView(
+                        m, callerId, userNames.getOrDefault(m.getSenderId(), "Labourly User")))
             .toList();
 
     return new ChatDTOs.ThreadDetail(
@@ -246,15 +250,29 @@ public class ChatService {
         messageViews);
   }
 
-  /** Send a message */
+  /** Send a text message */
   @Transactional
   public ChatDTOs.MessageView sendMessage(UUID threadId, UUID senderId, String body) {
-    return sendMessage(threadId, senderId, body, null);
+    return sendMessage(threadId, senderId, body, null, null, null, null);
   }
 
+  /** Send a message with optional idempotency key */
   @Transactional
   public ChatDTOs.MessageView sendMessage(
       UUID threadId, UUID senderId, String body, String clientMessageId) {
+    return sendMessage(threadId, senderId, body, clientMessageId, null, null, null);
+  }
+
+  /** Send a text, voice note, or image message */
+  @Transactional
+  public ChatDTOs.MessageView sendMessage(
+      UUID threadId,
+      UUID senderId,
+      String body,
+      String clientMessageId,
+      String messageType,
+      String mediaUrl,
+      Integer mediaDurationSec) {
     var thread =
         threads
             .findById(threadId)
@@ -266,13 +284,47 @@ public class ChatService {
     if (!isParticipant)
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a participant");
 
-    if (body == null || body.isBlank() || body.length() > 2000)
+    String resolvedType =
+        (messageType == null || messageType.isBlank())
+            ? "TEXT"
+            : messageType.trim().toUpperCase(Locale.ROOT);
+    if (!USER_SEND_TYPES.contains(resolvedType)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported message type.");
+    }
+
+    String cleanMediaUrl = mediaUrl == null ? null : mediaUrl.trim();
+    Integer cleanDuration = mediaDurationSec;
+    String normalizedBody = body == null ? "" : body.trim();
+
+    if ("VOICE_NOTE".equals(resolvedType)) {
+      validateOwnedMediaUrl(cleanMediaUrl, senderId, "VOICE_NOTE", threadId);
+      if (cleanDuration == null || cleanDuration < 1 || cleanDuration > 600) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST, "Voice note duration must be between 1 and 600 seconds.");
+      }
+      if (normalizedBody.isEmpty()) {
+        int mins = cleanDuration / 60;
+        int secs = cleanDuration % 60;
+        normalizedBody = String.format("Voice note (%d:%02d)", mins, secs);
+      }
+    } else if ("IMAGE".equals(resolvedType)) {
+      validateOwnedMediaUrl(cleanMediaUrl, senderId, "CHAT_IMAGE", threadId);
+      cleanDuration = null;
+      if (normalizedBody.isEmpty()) {
+        normalizedBody = "Photo";
+      }
+    } else {
+      cleanMediaUrl = null;
+      cleanDuration = null;
+    }
+
+    if (normalizedBody.isEmpty() || normalizedBody.length() > 2000)
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Message body must be 1–2000 characters");
 
     if (clientMessageId != null && !clientMessageId.matches("[A-Za-z0-9_-]{16,80}"))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid message retry identifier");
-    // Serialize retries and block/send races across backend instances.
+
     sql.queryForList("SELECT id FROM chat_threads WHERE id=? FOR UPDATE", threadId);
     String senderName =
         users
@@ -287,22 +339,32 @@ public class ChatService {
     if (clientMessageId != null) {
       var existing =
           sql.queryForList(
-              "SELECT id,body,sent_at FROM chat_messages WHERE thread_id=? AND sender_id=? AND client_message_id=?",
+              "SELECT id,body,sent_at,read_at,message_type,media_url,media_duration_sec,call_type,call_status "
+                  + "FROM chat_messages WHERE thread_id=? AND sender_id=? AND client_message_id=?",
               threadId,
               senderId,
               clientMessageId);
       if (!existing.isEmpty()) {
         var row = existing.getFirst();
-        if (!body.trim().equals(row.get("body")))
+        if (!normalizedBody.equals(row.get("body")))
           throw new ResponseStatusException(
               HttpStatus.CONFLICT, "Retry identifier already belongs to different message content");
+        Timestamp readTs = (Timestamp) row.get("read_at");
         return new ChatDTOs.MessageView(
             (UUID) row.get("id"),
             senderId,
             senderName,
             (String) row.get("body"),
-            ((java.sql.Timestamp) row.get("sent_at")).toInstant(),
-            true);
+            ((Timestamp) row.get("sent_at")).toInstant(),
+            true,
+            readTs != null ? readTs.toInstant() : null,
+            row.get("message_type") != null ? (String) row.get("message_type") : "TEXT",
+            (String) row.get("media_url"),
+            row.get("media_duration_sec") != null
+                ? ((Number) row.get("media_duration_sec")).intValue()
+                : null,
+            (String) row.get("call_type"),
+            (String) row.get("call_status"));
       }
     }
     if (Boolean.TRUE.equals(
@@ -317,16 +379,87 @@ public class ChatService {
     var msg = new ChatMessage();
     msg.setThreadId(threadId);
     msg.setSenderId(senderId);
-    msg.setBody(body.trim());
+    msg.setBody(normalizedBody);
     msg.setClientMessageId(clientMessageId);
+    msg.setMessageType(resolvedType);
+    msg.setMediaUrl(cleanMediaUrl);
+    msg.setMediaDurationSec(cleanDuration);
     msg = messages.save(msg);
 
-    var view =
-        new ChatDTOs.MessageView(
-            msg.getId(), senderId, senderName, msg.getBody(), msg.getSentAt(), true);
+    var view = toMessageView(msg, senderId, senderName);
     UUID recipientId =
         thread.getCustomerId().equals(senderId) ? thread.getWorkerId() : thread.getCustomerId();
     stream.publishMessage(recipientId, threadId, view);
     return view;
+  }
+
+  /** Appends an authentic server-generated call receipt to the conversation feed. */
+  @Transactional
+  public ChatDTOs.MessageView appendServerCallLog(
+      ChatThread thread,
+      UUID actorId,
+      String callType,
+      String callStatus,
+      Integer durationSec,
+      String summaryBody) {
+    String actorName = resolvePeerDisplayName(thread, actorId);
+    var msg = new ChatMessage();
+    msg.setThreadId(thread.getId());
+    msg.setSenderId(actorId);
+    msg.setBody(summaryBody);
+    msg.setMessageType("CALL_LOG");
+    msg.setCallType(callType);
+    msg.setCallStatus(callStatus);
+    msg.setMediaDurationSec(durationSec);
+    msg = messages.save(msg);
+
+    var view = toMessageView(msg, actorId, actorName);
+    stream.publishMessage(thread.getCustomerId(), thread.getId(), view);
+    stream.publishMessage(thread.getWorkerId(), thread.getId(), view);
+    return view;
+  }
+
+  private void validateOwnedMediaUrl(
+      String mediaUrl, UUID senderId, String expectedEntityType, UUID threadId) {
+    if (mediaUrl == null || mediaUrl.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uploaded media URL is required.");
+    }
+    var matcher = OWNED_MEDIA_PATTERN.matcher(mediaUrl);
+    if (!matcher.matches()) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Media attachment must reference an uploaded /api/v1/media asset.");
+    }
+    UUID assetId = UUID.fromString(matcher.group(1));
+    Boolean owned =
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id = ? AND owner_id = ? "
+                + "AND entity_type = ? AND (entity_id IS NULL OR entity_id = ?))",
+            Boolean.class,
+            assetId,
+            senderId,
+            expectedEntityType,
+            threadId);
+    if (!Boolean.TRUE.equals(owned)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Media attachment was not found for this conversation.");
+    }
+  }
+
+  private static ChatDTOs.MessageView toMessageView(
+      ChatMessage msg, UUID viewerId, String senderName) {
+    return new ChatDTOs.MessageView(
+        msg.getId(),
+        msg.getSenderId(),
+        senderName,
+        msg.getBody(),
+        msg.getSentAt(),
+        msg.getSenderId().equals(viewerId) || msg.getReadAt() != null,
+        msg.getReadAt(),
+        msg.getMessageType() != null ? msg.getMessageType() : "TEXT",
+        msg.getMediaUrl(),
+        msg.getMediaDurationSec(),
+        msg.getCallType(),
+        msg.getCallStatus());
   }
 }

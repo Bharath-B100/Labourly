@@ -46,7 +46,11 @@ async function refresh(previous: Credentials): Promise<Credentials> {
 }
 function authorized(options: RequestInit, token?: string): RequestInit {
   const headers = new Headers(options.headers);
-  headers.set('Content-Type', 'application/json');
+  const isFormData =
+    typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (!isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (token) headers.set('Authorization', `Bearer ${token}`);
   return { ...options, headers };
 }

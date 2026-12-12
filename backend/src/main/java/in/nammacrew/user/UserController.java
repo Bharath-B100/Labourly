@@ -13,7 +13,17 @@ public class UserController {
     this.profiles = profiles;
   }
 
-  public record RoleRequest(String role) {}
+  public record RoleRequest(
+      String role,
+      Boolean browseReady,
+      String state,
+      String district,
+      String city,
+      String postalCode) {
+    public RoleRequest(String role) {
+      this(role, null, null, null, null, null);
+    }
+  }
 
   @GetMapping("/me")
   public UserView me(Authentication auth) {
@@ -31,6 +41,6 @@ public class UserController {
 
   @PostMapping("/me/roles")
   public UserView select(Authentication auth, @RequestBody RoleRequest request) {
-    return profiles.selectRole(UUID.fromString(auth.getName()), request.role());
+    return profiles.selectRole(UUID.fromString(auth.getName()), request);
   }
 }
