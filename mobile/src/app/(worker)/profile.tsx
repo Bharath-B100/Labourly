@@ -204,22 +204,25 @@ export default function WorkerProfile() {
     ]
       .filter(Boolean)
       .join(', ');
-    const exp =
+    const experienceLine =
       typeof profileData?.experienceYears === 'number'
         ? `${profileData.experienceYears} years experience`
-        : 'Experienced craftsman';
-    const statusLine =
-      currentAvailability === 'BUSY'
+        : null;
+    const statusLine = !profileData
+      ? 'Availability not listed'
+      : currentAvailability === 'BUSY'
         ? 'Currently busy on a project'
         : 'Available for work now';
 
+    const hasApprovedVerification =
+      verificationQuery.data?.status === 'APPROVED';
     const message = [
-      `🔨 ${name} — Verified Worker on Labourly`,
+      `🔨 ${name} — ${hasApprovedVerification ? 'Verified Worker' : 'Worker'} on Labourly`,
       location ? `📍 Service Area: ${location}` : null,
-      `⭐ ${exp}`,
+      experienceLine ? `⭐ ${experienceLine}` : null,
       `✅ Status: ${statusLine}`,
       '',
-      'Book me directly on the Labourly app for safe, reliable work!',
+      'View my Labourly profile for service details and current availability.',
     ]
       .filter((line) => line !== null)
       .join('\n');
@@ -239,7 +242,9 @@ export default function WorkerProfile() {
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Worker',
-        isPhoneVerified: Boolean(session?.phone),
+        // Contact details are not verified because SMS verification is not
+        // part of the current signup flow.
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,

@@ -38,7 +38,7 @@ public class MediaService {
           "DISPUTE_EVIDENCE",
           "CHAT_IMAGE");
   private static final Set<String> PRIVATE_ENTITIES =
-      Set.of("KYC_DOCUMENT", "DISPUTE_EVIDENCE", "VOICE_NOTE", "CHAT_IMAGE");
+      Set.of("REQUIREMENT", "KYC_DOCUMENT", "DISPUTE_EVIDENCE", "VOICE_NOTE", "CHAT_IMAGE");
 
   private final JdbcTemplate sql;
   private final MediaStorage storage;
@@ -85,6 +85,7 @@ public class MediaService {
     if (!ALLOWED_ENTITIES.contains(normalizedEntity)) {
       throw new IllegalArgumentException("Invalid media entity type.");
     }
+    validateEntityBinding(ownerId, normalizedEntity, entityId);
 
     String ext =
         ct.contains("png")
@@ -106,6 +107,9 @@ public class MediaService {
     } catch (IOException e) {
       throw new IllegalStateException("Could not read uploaded file.", e);
     }
+    if (rawBytes.length == 0 || rawBytes.length > MAX_BYTES) {
+      throw new IllegalArgumentException("File must be between 1 byte and 5 MB.");
+    }
     if (!hasValidMagicBytes(ct, rawBytes)) {
       throw new IllegalArgumentException(
           "Uploaded file contents do not match declared content type.");
@@ -121,7 +125,7 @@ public class MediaService {
         normalizedEntity,
         entityId,
         ct,
-        file.getSize(),
+        rawBytes.length,
         storagePath);
 
     return new MediaAssetView(
@@ -201,6 +205,7 @@ public class MediaService {
     }
     boolean allowed =
         switch (meta.entityType()) {
+          case "REQUIREMENT" -> canAccessRequirement(meta.entityId(), callerId);
           case "VOICE_NOTE", "CHAT_IMAGE" -> canAccessChatMedia(assetId, meta.entityId(), callerId);
           case "DISPUTE_EVIDENCE" -> canAccessDisputeEvidence(assetId, meta.entityId(), callerId);
           default -> false;
@@ -220,6 +225,7 @@ public class MediaService {
     }
     boolean allowed =
         switch (entityType) {
+          case "REQUIREMENT" -> canAccessRequirement(entityId, callerId);
           case "KYC_DOCUMENT" -> entityId.equals(callerId);
           case "VOICE_NOTE", "CHAT_IMAGE" -> isChatThreadParticipant(entityId, callerId);
           case "DISPUTE_EVIDENCE" -> canAccessDisputeEvidence(null, entityId, callerId);
@@ -228,6 +234,62 @@ public class MediaService {
     if (!allowed) {
       throw new AuthFailure(403, "You are not authorized to view these media assets.");
     }
+  }
+
+  /** Rejects attaching an asset to another user's profile or marketplace entity. */
+  private void validateEntityBinding(UUID ownerId, String entityType, UUID entityId) {
+    if (entityId == null) {
+      return;
+    }
+    boolean allowed =
+        switch (entityType) {
+          case "PROFILE_AVATAR", "WORKER_PORTFOLIO", "KYC_DOCUMENT" -> ownerId.equals(entityId);
+          case "REQUIREMENT" -> ownsRequirement(entityId, ownerId);
+          case "VOICE_NOTE", "CHAT_IMAGE" -> isChatThreadParticipant(entityId, ownerId);
+          case "DISPUTE_EVIDENCE" -> canAccessDisputeEvidence(null, entityId, ownerId);
+          default -> false;
+        };
+    if (!allowed) {
+      throw new AuthFailure(
+          403, "Media can only be attached to an entity you are authorized to access.");
+    }
+  }
+
+  private boolean ownsRequirement(UUID requirementId, UUID customerId) {
+    return Boolean.TRUE.equals(
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM labour_requirements WHERE id = ? AND customer_id = ?)",
+            Boolean.class,
+            requirementId,
+            customerId));
+  }
+
+  /**
+   * Requirement attachments follow marketplace visibility: the owner can always see them; workers
+   * can see open listings; prior quote/request participants can still see attachments afterward.
+   */
+  private boolean canAccessRequirement(UUID requirementId, UUID callerId) {
+    if (requirementId == null || callerId == null) {
+      return false;
+    }
+    return Boolean.TRUE.equals(
+        sql.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM labour_requirements r WHERE r.id = ? AND ("
+                + "r.customer_id = ? "
+                + "OR (r.status = 'OPEN' AND EXISTS(SELECT 1 FROM user_roles ur "
+                + "WHERE ur.user_id = ? AND ur.role_code = 'WORKER')) "
+                + "OR EXISTS(SELECT 1 FROM quotations q WHERE q.requirement_id = r.id "
+                + "AND q.worker_id = ?) "
+                + "OR EXISTS(SELECT 1 FROM booking_requests br WHERE br.requirement_id = r.id AND ("
+                + "br.worker_id = ? OR EXISTS(SELECT 1 FROM team_memberships tm "
+                + "WHERE tm.team_id = br.team_id AND tm.worker_id = ?)))))",
+            Boolean.class,
+            requirementId,
+            callerId,
+            callerId,
+            callerId,
+            callerId,
+            callerId));
   }
 
   private boolean canAccessChatMedia(UUID assetId, UUID entityId, UUID callerId) {

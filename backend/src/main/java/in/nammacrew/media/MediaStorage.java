@@ -2,6 +2,7 @@ package in.nammacrew.media;
 
 import in.nammacrew.auth.AuthFailure;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -19,6 +20,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class MediaStorage {
 
+  private static final int MAX_OBJECT_BYTES = 5 * 1024 * 1024;
+  private static final String OBJECT_KEY_PATTERN =
+      "[0-9a-fA-F-]{36}\\.(?:jpg|png|webp|m4a|mp3|webm|ogg|wav)";
+
   private final String mode;
   private final Path localRoot;
   private final String s3BaseUrl;
@@ -34,11 +39,21 @@ public class MediaStorage {
     this.localRoot = Path.of(uploadDir).toAbsolutePath().normalize();
     this.s3BaseUrl = s3BaseUrl == null ? "" : s3BaseUrl.trim().replaceAll("/+$", "");
     this.s3BearerToken = s3BearerToken == null ? "" : s3BearerToken.trim();
+    if (!"local".equals(this.mode) && !"s3".equals(this.mode)) {
+      throw new IllegalArgumentException("Media storage mode must be local or s3.");
+    }
+    if ("s3".equals(this.mode)) {
+      validateObjectEndpoint(this.s3BaseUrl);
+    }
     this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
   }
 
   public String save(String objectKey, byte[] bytes, String contentType) {
-    if ("s3".equals(mode) && !s3BaseUrl.isEmpty()) {
+    validateObjectKey(objectKey);
+    if (bytes == null || bytes.length > MAX_OBJECT_BYTES) {
+      throw new IllegalArgumentException("Media files must be 5 MB or smaller.");
+    }
+    if ("s3".equals(mode)) {
       String url = s3BaseUrl + "/" + objectKey;
       try {
         HttpRequest.Builder req =
@@ -74,8 +89,12 @@ public class MediaStorage {
   }
 
   public byte[] load(String storagePath) {
-    if (storagePath != null && storagePath.startsWith("s3:") && !s3BaseUrl.isEmpty()) {
+    if (storagePath != null && storagePath.startsWith("s3:")) {
+      if (!"s3".equals(mode)) {
+        throw new IllegalStateException("Remote media storage is not configured.");
+      }
       String objectKey = storagePath.substring(3);
+      validateObjectKey(objectKey);
       String url = s3BaseUrl + "/" + objectKey;
       try {
         HttpRequest.Builder req =
@@ -83,14 +102,18 @@ public class MediaStorage {
         if (!s3BearerToken.isEmpty()) {
           req.header("Authorization", "Bearer " + s3BearerToken);
         }
-        HttpResponse<byte[]> res = http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (res.statusCode() == 404) {
-          throw new AuthFailure(404, "Media file not found.");
+        HttpResponse<InputStream> res =
+            http.send(req.build(), HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream body = res.body()) {
+          if (res.statusCode() == 404) {
+            throw new AuthFailure(404, "Media file not found.");
+          }
+          if (res.statusCode() < 200 || res.statusCode() >= 300) {
+            throw new IllegalStateException(
+                "Object storage fetch returned HTTP " + res.statusCode());
+          }
+          return readBounded(body);
         }
-        if (res.statusCode() < 200 || res.statusCode() >= 300) {
-          throw new IllegalStateException("Object storage fetch returned HTTP " + res.statusCode());
-        }
-        return res.body();
       } catch (AuthFailure e) {
         throw e;
       } catch (Exception e) {
@@ -98,14 +121,57 @@ public class MediaStorage {
       }
     }
 
-    Path path = Path.of(storagePath).normalize();
     try {
-      if (!Files.exists(path)) {
+      if (storagePath == null) {
         throw new AuthFailure(404, "Media file not found.");
       }
-      return Files.readAllBytes(path);
+      Path path = Path.of(storagePath).toAbsolutePath().normalize();
+      if (!path.startsWith(localRoot) || !Files.exists(path)) {
+        throw new AuthFailure(404, "Media file not found.");
+      }
+      Path realRoot = localRoot.toRealPath();
+      Path realPath = path.toRealPath();
+      if (!realPath.startsWith(realRoot)) {
+        throw new AuthFailure(404, "Media file not found.");
+      }
+      try (InputStream body = Files.newInputStream(path)) {
+        return readBounded(body);
+      }
     } catch (IOException e) {
       throw new IllegalStateException("Could not read media file.", e);
+    }
+  }
+
+  private static byte[] readBounded(InputStream body) throws IOException {
+    byte[] bytes = body.readNBytes(MAX_OBJECT_BYTES + 1);
+    if (bytes.length > MAX_OBJECT_BYTES) {
+      throw new IllegalStateException("Stored media exceeds the 5 MB limit.");
+    }
+    return bytes;
+  }
+
+  private static void validateObjectEndpoint(String baseUrl) {
+    if (baseUrl.isBlank()) {
+      throw new IllegalStateException("Remote media storage endpoint is required in s3 mode.");
+    }
+    try {
+      URI uri = URI.create(baseUrl);
+      if (uri.getHost() == null
+          || !("http".equalsIgnoreCase(uri.getScheme())
+              || "https".equalsIgnoreCase(uri.getScheme()))
+          || uri.getRawUserInfo() != null
+          || uri.getRawQuery() != null
+          || uri.getRawFragment() != null) {
+        throw new IllegalStateException("Remote media storage endpoint is invalid.");
+      }
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalStateException("Remote media storage endpoint is invalid.");
+    }
+  }
+
+  private static void validateObjectKey(String objectKey) {
+    if (objectKey == null || !objectKey.matches(OBJECT_KEY_PATTERN)) {
+      throw new IllegalArgumentException("Invalid media object key.");
     }
   }
 }

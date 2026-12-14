@@ -20,9 +20,42 @@ describe('LabourlyMyProjectsScreen', () => {
     const handleTabChange = jest.fn();
     const handleNavChange = jest.fn();
     const handleProjectPress = jest.fn();
+    const projects = [
+      {
+        id: 'project-1',
+        title: 'Residential Building',
+        status: 'Ongoing' as const,
+        tradeAndWorkers: 'Masons • 3 Workers',
+        dateRange: '12 Apr - 26 Apr, 2025',
+        avatarEmojis: ['👷🏾', '👷🏽', '👷🏻'],
+        currentWorkers: 3,
+        totalWorkers: 3,
+      },
+      {
+        id: 'project-2',
+        title: 'Office Renovation',
+        status: 'Upcoming' as const,
+        tradeAndWorkers: 'Carpenters • 2 Workers',
+        dateRange: '1 May - 30 May, 2025',
+        avatarEmojis: ['👷🏾', '👷🏼'],
+        currentWorkers: 0,
+        totalWorkers: 2,
+      },
+      {
+        id: 'project-3',
+        title: 'Villa Construction',
+        status: 'Ongoing' as const,
+        tradeAndWorkers: 'Helpers • 4 Workers',
+        dateRange: '10 Apr - 10 May, 2025',
+        avatarEmojis: ['👷🏼', '👷🏽', '👷🏾'],
+        currentWorkers: 4,
+        totalWorkers: 4,
+      },
+    ];
 
     await render(
       <LabourlyMyProjectsScreen
+        projects={projects}
         onTabChange={handleTabChange}
         onNavChange={handleNavChange}
         onProjectPress={handleProjectPress}

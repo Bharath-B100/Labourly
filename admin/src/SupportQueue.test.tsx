@@ -6,14 +6,15 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { setToken } from './api';
 import { SupportQueue } from './SupportQueue';
 const original = globalThis.fetch;
 beforeEach(() => {
-  sessionStorage.setItem('labourly_admin_token', 'fictional-token');
+  setToken('fictional-token');
 });
 afterEach(() => {
   cleanup();
-  sessionStorage.clear();
+  setToken(null);
   globalThis.fetch = original;
 });
 test('unauthorized queue shows error and retry without private records', async () => {

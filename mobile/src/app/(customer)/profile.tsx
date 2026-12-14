@@ -77,7 +77,9 @@ export default function Profile() {
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
         phone: session?.phone || session?.contactPhone,
         role: 'Customer',
-        isPhoneVerified: Boolean(session?.phone),
+        // A saved contact number is not proof of verification. Labourly does
+        // not send an SMS verification code during account creation.
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,

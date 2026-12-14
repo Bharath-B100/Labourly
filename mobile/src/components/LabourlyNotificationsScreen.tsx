@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
@@ -19,83 +18,23 @@ export interface NotificationItem {
   avatarEmoji?: string;
 }
 
-const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
-  // Today unread
-  {
-    id: 'notif-1',
-    section: 'today',
-    title: 'Ramesh Kumar accepted your booking request',
-    time: '2 min ago',
-    unread: true,
-    badgeType: 'avatar',
-    avatarEmoji: '👷🏾‍♂️',
-  },
-  {
-    id: 'notif-2',
-    section: 'today',
-    title: 'Your payment of ₹1,800 was successful',
-    time: '10 min ago',
-    unread: true,
-    badgeType: 'yellow_checkmark',
-  },
-  {
-    id: 'notif-3',
-    section: 'today',
-    title: 'New workers available in Bengaluru for Mason',
-    time: '1 hour ago',
-    unread: true,
-    badgeType: 'yellow_hardhat',
-  },
-  // Earlier read
-  {
-    id: 'notif-4',
-    section: 'earlier',
-    title: 'Shahid Ansari sent you a message',
-    time: '5 Apr, 10:30 AM',
-    unread: false,
-    badgeType: 'avatar',
-    avatarEmoji: '👷🏽‍♂️',
-  },
-  {
-    id: 'notif-5',
-    section: 'earlier',
-    title: "Your project 'Office Renovation' starts tomorrow",
-    time: '4 Apr, 6:00 PM',
-    unread: false,
-    badgeType: 'grey_briefcase',
-  },
-  {
-    id: 'notif-6',
-    section: 'earlier',
-    title: 'New verified labourers near you',
-    time: '3 Apr, 11:20 AM',
-    unread: false,
-    badgeType: 'grey_verified',
-  },
-];
-
 export interface LabourlyNotificationsScreenProps {
-  notifications?: NotificationItem[];
+  notifications: NotificationItem[];
   onBack?: () => void;
   onNotificationPress?: (item: NotificationItem) => void;
 }
 
 export function LabourlyNotificationsScreen({
-  notifications = DEFAULT_NOTIFICATIONS,
+  notifications,
   onBack,
   onNotificationPress,
 }: LabourlyNotificationsScreenProps) {
-  const [items, setItems] = useState<NotificationItem[]>(notifications);
-
   const handlePress = (item: NotificationItem) => {
-    setItems((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
-    );
     onNotificationPress?.(item);
   };
 
-  const todayItems = items.filter((n) => n.section === 'today');
-  const earlierItems = items.filter((n) => n.section === 'earlier');
+  const todayItems = notifications.filter((n) => n.section === 'today');
+  const earlierItems = notifications.filter((n) => n.section === 'earlier');
 
   const renderBadge = (item: NotificationItem) => {
     switch (item.badgeType) {
@@ -217,6 +156,14 @@ export function LabourlyNotificationsScreen({
                 </AnimatedPressable>
               ))}
             </View>
+          </View>
+        )}
+        {notifications.length === 0 && (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>You’re all caught up</Text>
+            <Text style={styles.emptyDescription}>
+              Important updates about your work will appear here.
+            </Text>
           </View>
         )}
       </ScrollView>
@@ -371,5 +318,22 @@ const styles = StyleSheet.create({
   },
   btnPressed: {
     opacity: 0.7,
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 48,
+    gap: 8,
+  },
+  emptyTitle: {
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptyDescription: {
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
   },
 });

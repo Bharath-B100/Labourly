@@ -96,15 +96,15 @@ export interface AdminUserView {
   createdAt: string;
 }
 
-// ── Token store (in-memory; persisted to sessionStorage) ─────────────────────
-const TOKEN_KEY = 'labourly_admin_token';
+// Admin bearer tokens stay in memory so injected scripts cannot read them from Web Storage.
+// A page reload intentionally requires the administrator to sign in again.
+let accessToken: string | null = null;
 
 export function getToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
+  return accessToken;
 }
 export function setToken(token: string | null) {
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  else sessionStorage.removeItem(TOKEN_KEY);
+  accessToken = token?.trim() || null;
 }
 
 // ── Fetch helpers ─────────────────────────────────────────────────────────────

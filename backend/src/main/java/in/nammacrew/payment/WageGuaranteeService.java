@@ -1062,11 +1062,13 @@ public class WageGuaranteeService {
       @SuppressWarnings("unchecked")
       Map<String, Object> body = mapper.readValue(rawBody, Map.class);
       String eventType = String.valueOf(body.getOrDefault("event", "unknown"));
+      if (eventType.length() > 80 || !eventType.matches("[A-Za-z0-9._-]+")) {
+        throw new AuthFailure(400, "Malformed Razorpay webhook event type.");
+      }
       String sha256 = sha256Hex(rawBody);
-      String eventId =
-          eventIdHeader != null && !eventIdHeader.isBlank()
-              ? eventIdHeader.trim()
-              : eventType + ":" + sha256;
+      // The provider event-id header is not covered by Razorpay's raw-body HMAC. Bind replay
+      // deduplication to the signed payload so an unsigned header cannot suppress another event.
+      String eventId = eventType + ":" + sha256;
 
       List<UUID> inserted =
           sql.queryForList(

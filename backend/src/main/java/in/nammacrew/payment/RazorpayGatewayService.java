@@ -54,7 +54,7 @@ public class RazorpayGatewayService {
       @Value("${payments.razorpay.key-id:}") String keyId,
       @Value("${payments.razorpay.key-secret:}") String keySecret,
       @Value("${payments.razorpay.webhook-secret:}") String webhookSecret,
-      @Value("${payments.razorpay.route-enabled:true}") boolean routeEnabled,
+      @Value("${payments.razorpay.route-enabled:false}") boolean routeEnabled,
       ObjectProvider<ObjectMapper> mapperProvider) {
     this(
         keyId,

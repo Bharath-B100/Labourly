@@ -595,9 +595,7 @@ function ProfileForm({
             Let&apos;s build your profile.
           </Text>
           <Text style={styles.heroSubtitle}>
-            {session?.phone
-              ? `Verified phone: ${session.phone}`
-              : 'Signed in securely. Choose how you want to use Labourly.'}
+            Signed in securely. Choose how you want to use Labourly.
           </Text>
         </View>
 
@@ -621,7 +619,7 @@ function ProfileForm({
                 I&apos;m here to hire talent
               </Text>
               <Text style={styles.roleCardDesc}>
-                Find verified skilled workers and crews in your area
+                Browse skilled workers and crews in your area
               </Text>
             </View>
             <Ionicons
@@ -800,8 +798,10 @@ function ProfileForm({
               </Text>
             )}
             <Text style={styles.editHeroStatus}>
-              {session?.phone ? 'Phone verified' : 'Signed in'} ·{' '}
-              {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
+              {session?.phone || session?.contactPhone
+                ? 'Contact number not verified'
+                : 'Signed in securely'}{' '}
+              · {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
             </Text>
           </View>
         </View>

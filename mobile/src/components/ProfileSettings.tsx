@@ -77,7 +77,9 @@ export function ProfileSettings({ role }: { role: 'CUSTOMER' | 'WORKER' }) {
             {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
           </Text>
           <Text style={{ color: palette.ink }}>
-            {session?.phone ? `Phone verified · ${session.phone}` : 'Signed in'}
+            {session?.phone || session?.contactPhone
+              ? `Contact number not verified · ${session.phone || session.contactPhone}`
+              : 'Signed in securely'}
           </Text>
         </View>
       </View>

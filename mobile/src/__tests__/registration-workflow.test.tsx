@@ -160,7 +160,9 @@ describe('Registration, Login, Permissions & Location-Driven Role Workflow', () 
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('Connect Gmail or Email');
-    expect(screen.getByText('New number verified: +919876543210')).toBeTruthy();
+    expect(
+      screen.getByText('Contact number selected: +919876543210'),
+    ).toBeTruthy();
 
     // Both Continue with Google and Email+Password work
     await fireEvent.press(

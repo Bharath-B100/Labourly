@@ -26,32 +26,8 @@ export interface WorkerProfileData {
   };
 }
 
-const DEFAULT_PROFILE: WorkerProfileData = {
-  name: 'Ramesh Kumar',
-  verified: true,
-  rating: 4.8,
-  reviewCount: 120,
-  trade: 'Mason',
-  experience: '8 years experience',
-  dailyRate: '₹ 600 / day',
-  hourlyRate: '₹ 80 / hour',
-  skills: [
-    { id: '1', name: 'Masonry', emoji: '🧱' },
-    { id: '2', name: 'Brick work', emoji: '🏗️' },
-    { id: '3', name: 'Plaster', emoji: '📋' },
-    { id: '4', name: 'Tile work', emoji: '🔲' },
-  ],
-  availability: 'Available today',
-  languages: ['Hindi', 'English', 'Kannada'],
-  featuredReview: {
-    author: 'Amit Sharma',
-    rating: 4.8,
-    comment: 'Very skilled and professional. Completed work on time.',
-  },
-};
-
 interface LabourlyWorkerProfileScreenProps {
-  data?: WorkerProfileData;
+  data: WorkerProfileData;
   onBack?: () => void;
   onFavorite?: (favorited: boolean) => void;
   onMenu?: () => void;
@@ -61,7 +37,7 @@ interface LabourlyWorkerProfileScreenProps {
 }
 
 export function LabourlyWorkerProfileScreen({
-  data = DEFAULT_PROFILE,
+  data,
   onBack,
   onFavorite,
   onMenu,

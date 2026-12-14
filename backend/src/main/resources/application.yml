@@ -59,7 +59,7 @@ payments:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
-    route-enabled: ${RAZORPAY_ROUTE_ENABLED:true}
+    route-enabled: ${RAZORPAY_ROUTE_ENABLED:false}
 labourly:
   launch:
     pilot-state-code: ${LAUNCH_STATE_CODE:TN}

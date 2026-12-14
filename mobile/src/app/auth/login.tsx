@@ -41,9 +41,9 @@ export default function LoginScreen() {
   const { language, t } = useAppLanguage();
   const [step, setStep] = useState<AuthStep>('choice');
 
-  // Register Step 1: Phone check
+  // Register step 1: check the booking contact number is available.
   const [phoneInput, setPhoneInput] = useState('');
-  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [checkedPhone, setCheckedPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [phoneExists, setPhoneExists] = useState(false);
 
@@ -104,7 +104,7 @@ export default function LoginScreen() {
         );
         return;
       }
-      setVerifiedPhone(res.phone || normalized);
+      setCheckedPhone(res.phone || normalized);
       setFormError('');
       setCancelled(false);
       setStep('register-auth');
@@ -123,7 +123,7 @@ export default function LoginScreen() {
       setCancelled(false);
       setFormError('');
       const tokens = await googleCredentials(
-        registerMode ? { phone: verifiedPhone, registerMode: true } : undefined,
+        registerMode ? { phone: checkedPhone, registerMode: true } : undefined,
       );
       if (!tokens) {
         setCancelled(true);
@@ -155,7 +155,7 @@ export default function LoginScreen() {
       }
       const tokens = registerMode
         ? await registerWithEmail({
-            phone: verifiedPhone,
+            phone: checkedPhone,
             email: trimmedEmail,
             password,
             fullName: fullName.trim() || undefined,
@@ -302,7 +302,7 @@ export default function LoginScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.choiceTitle}>Register</Text>
                 <Text style={styles.choiceSubtitle}>
-                  New user · Verify phone number & create account
+                  New user · Add a contact number & create account
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={palette.ink} />
@@ -343,8 +343,8 @@ export default function LoginScreen() {
               Enter your mobile number
             </Text>
             <Text style={styles.sectionSub}>
-              We check the backend first so new accounts have a unique mobile
-              number.
+              Add a number for booking contact. We check whether it is already
+              used; Labourly does not send a verification code during signup.
             </Text>
           </View>
 
@@ -420,11 +420,11 @@ export default function LoginScreen() {
               : 'Account Sign-In',
           )}
 
-          {step === 'register-auth' && !!verifiedPhone && (
-            <View style={styles.verifiedBadge}>
-              <Ionicons name="checkmark-circle" size={18} color="#168A55" />
-              <Text style={styles.verifiedBadgeText}>
-                New number verified: {verifiedPhone}
+          {step === 'register-auth' && !!checkedPhone && (
+            <View style={styles.contactBadge}>
+              <Ionicons name="call-outline" size={16} color={palette.ink} />
+              <Text style={styles.contactBadgeText}>
+                Contact number selected: {checkedPhone}
               </Text>
             </View>
           )}
@@ -582,7 +582,7 @@ export default function LoginScreen() {
             <Text style={styles.switchModeText}>
               {step === 'register-auth'
                 ? 'Already have an account? Log in here'
-                : 'New user? Register with your phone number'}
+                : 'New user? Register with a mobile number'}
             </Text>
           </AnimatedPressable>
 
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
-  verifiedBadge: {
+  contactBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -834,7 +834,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  verifiedBadgeText: {
+  contactBadgeText: {
     color: '#065F46',
     fontSize: 13.5,
     fontWeight: '700',

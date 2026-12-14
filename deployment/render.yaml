@@ -24,9 +24,13 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         value: https://labourly-admin.onrender.com
       - key: EXPO_PUSH_ENABLED
-        value: "true"
+        value: "false"
       - key: NAMMACREW_MEDIA_STORAGE
-        value: local
+        sync: false
+      - key: NAMMACREW_MEDIA_S3_BASE_URL
+        sync: false
+      - key: NAMMACREW_MEDIA_S3_TOKEN
+        sync: false
       - key: APP_MOBILE_MIN_VERSION
         value: "1.0.0"
       - key: APP_MOBILE_LATEST_VERSION

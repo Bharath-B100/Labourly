@@ -13,8 +13,11 @@ class ProductionConfigurationGuardTest {
             "spring.datasource.url",
             "jdbc:postgresql://db.example.invalid/labourly?sslmode=verify-full")
         .withProperty("spring.datasource.username", "app")
-        .withProperty("spring.datasource.password", "test-only-non-default")
-        .withProperty("jwt.secret", "test-only-value")
+        .withProperty("spring.datasource.password", "test-only-database-password-for-guard")
+        .withProperty("jwt.secret", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+        .withProperty("nammacrew.media.storage", "s3")
+        .withProperty("nammacrew.media.s3-base-url", "https://media.example.invalid/objects")
+        .withProperty("nammacrew.media.s3-token", "test-only-media-access-token-for-guard")
         .withProperty("auth.google.client-id", "test.apps.googleusercontent.com");
   }
 

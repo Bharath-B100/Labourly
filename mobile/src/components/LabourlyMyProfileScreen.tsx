@@ -359,12 +359,14 @@ export function LabourlyMyProfileScreen({
             {isVerified ? (
               <View style={styles.verifiedBadge}>
                 <Ionicons name="checkmark-circle" size={14} color="#16A34A" />
-                <Text style={styles.verifiedBadgeText}>Verified</Text>
+                <Text style={styles.verifiedBadgeText}>Phone verified</Text>
               </View>
             ) : (
               <View style={styles.unverifiedBadge}>
                 <Ionicons name="ellipse-outline" size={14} color="#64748B" />
-                <Text style={styles.unverifiedBadgeText}>Unverified</Text>
+                <Text style={styles.unverifiedBadgeText}>
+                  Phone not verified
+                </Text>
               </View>
             )}
           </View>

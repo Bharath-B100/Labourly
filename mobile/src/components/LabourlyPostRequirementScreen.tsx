@@ -25,12 +25,12 @@ export interface RequirementFormState {
 }
 
 const INITIAL_REQUIREMENT: RequirementFormState = {
-  jobTitle: 'Mason for residential construction',
-  skill: 'Mason',
-  location: 'Bengaluru, Karnataka',
-  startDate: '12 Apr 2025',
+  jobTitle: '',
+  skill: '',
+  location: '',
+  startDate: '',
   duration: 'Daily',
-  workerCount: 3,
+  workerCount: 1,
   additionalDetails: '',
 };
 
@@ -162,7 +162,7 @@ export function LabourlyPostRequirementScreen({
                 style={styles.textInput}
                 value={form.location}
                 onChangeText={(text) => handleUpdate('location', text)}
-                placeholder="Bengaluru, Karnataka"
+                placeholder="City or district"
                 placeholderTextColor="#64748B"
                 accessibilityLabel="Location"
               />
@@ -186,7 +186,7 @@ export function LabourlyPostRequirementScreen({
                 style={styles.textInput}
                 value={form.startDate}
                 onChangeText={(text) => handleUpdate('startDate', text)}
-                placeholder="12 Apr 2025"
+                placeholder="Choose a start date"
                 placeholderTextColor="#64748B"
                 accessibilityLabel="Start Date"
               />

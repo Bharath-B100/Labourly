@@ -39,15 +39,20 @@ jwt:
   secret: ${JWT_SECRET}
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+nammacrew:
+  media:
+    storage: ${NAMMACREW_MEDIA_STORAGE:local}
+    s3-base-url: ${NAMMACREW_MEDIA_S3_BASE_URL:}
+    s3-token: ${NAMMACREW_MEDIA_S3_TOKEN:}
 push:
   expo:
-    enabled: ${EXPO_PUSH_ENABLED:true}
+    enabled: ${EXPO_PUSH_ENABLED:false}
 payments:
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
-    route-enabled: ${RAZORPAY_ROUTE_ENABLED:true}
+    route-enabled: ${RAZORPAY_ROUTE_ENABLED:false}
 labourly:
   launch:
     pilot-state-code: ${LAUNCH_STATE_CODE:TN}
