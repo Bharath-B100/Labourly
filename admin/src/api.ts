@@ -230,7 +230,10 @@ export const fetchAdminVerifications = (signal?: AbortSignal) =>
 export const decideAdminVerification = (
   id: string,
   status: 'APPROVED' | 'REJECTED',
-) => post<void>(`/api/v1/admin/verifications/${id}/decision`, { status });
+) =>
+  post<void>(`/api/v1/admin/verifications/${encodeURIComponent(id)}/decision`, {
+    status,
+  });
 
 export const fetchAdminUsers = (signal?: AbortSignal) =>
   get<AdminUserView[]>('/api/v1/admin/users', signal);
@@ -238,7 +241,10 @@ export const fetchAdminUsers = (signal?: AbortSignal) =>
 export const updateAdminUserStatus = (
   id: string,
   status: 'ACTIVE' | 'SUSPENDED',
-) => post<void>(`/api/v1/admin/users/${id}/status`, { status });
+) =>
+  post<void>(`/api/v1/admin/users/${encodeURIComponent(id)}/status`, {
+    status,
+  });
 
 // ── Admin Wage Guarantee & Reconciliation API ────────────────────────────────
 export interface AdminContractView {
@@ -303,11 +309,14 @@ export const postAdminPaymentAction = (
   reason: string,
   amountPaise?: number,
 ) =>
-  post<AdminContractView>(`/api/v1/admin/payments/${contractId}/action`, {
-    action,
-    reason,
-    amountPaise,
-  });
+  post<AdminContractView>(
+    `/api/v1/admin/payments/${encodeURIComponent(contractId)}/action`,
+    {
+      action,
+      reason,
+      amountPaise,
+    },
+  );
 
 export const fetchAdminReconciliation = (signal?: AbortSignal) =>
   get<ReconciliationRunView[]>('/api/v1/admin/reconciliation', signal);
@@ -434,13 +443,13 @@ export const fetchAdminDisputeDossier = (
   signal?: AbortSignal,
 ) =>
   get<AdminDisputeDossierView>(
-    `/api/v1/admin/disputes/${disputeId}/dossier`,
+    `/api/v1/admin/disputes/${encodeURIComponent(disputeId)}/dossier`,
     signal,
   );
 
 export const markDisputeUnderReview = (disputeId: string) =>
   post<AdminDisputeDossierView>(
-    `/api/v1/admin/disputes/${disputeId}/under-review`,
+    `/api/v1/admin/disputes/${encodeURIComponent(disputeId)}/under-review`,
     {},
   );
 
@@ -458,6 +467,6 @@ export const resolveAdminDispute = (
   },
 ) =>
   post<AdminDisputeDossierView>(
-    `/api/v1/admin/disputes/${disputeId}/resolve`,
+    `/api/v1/admin/disputes/${encodeURIComponent(disputeId)}/resolve`,
     payload,
   );

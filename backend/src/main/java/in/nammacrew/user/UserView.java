@@ -26,7 +26,7 @@ public record UserView(
   public static UserView from(User user) {
     return new UserView(
         user.getId(),
-        user.getPhone() == null ? "" : user.getPhone(),
+        "",
         user.getDisplayName(),
         user.getRoles().stream().map(Role::getCode).sorted().toList(),
         user.getOnboardingState(),

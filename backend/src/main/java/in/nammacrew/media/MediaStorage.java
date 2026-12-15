@@ -1,6 +1,7 @@
 package in.nammacrew.media;
 
 import in.nammacrew.auth.AuthFailure;
+import in.nammacrew.shared.ExternalHttp;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -45,7 +46,7 @@ public class MediaStorage {
     if ("s3".equals(this.mode)) {
       validateObjectEndpoint(this.s3BaseUrl);
     }
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(6));
   }
 
   public String save(String objectKey, byte[] bytes, String contentType) {

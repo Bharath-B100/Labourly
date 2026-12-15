@@ -67,8 +67,14 @@ public class NotificationController {
 
   @DeleteMapping("/push-token")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void unregisterPushToken(Authentication auth, @RequestParam String token) {
+  public void unregisterPushToken(
+      Authentication auth,
+      @RequestBody(required = false) PushTokenRequest request,
+      @RequestParam(required = false) String token) {
     UUID userId = UUID.fromString(auth.getName());
-    push.unregisterToken(userId, token);
+    // Accept the previous query form for already-installed clients; new clients send the token
+    // in the request body so it cannot leak into URL/access logs.
+    String tokenToRemove = request != null && request.token() != null ? request.token() : token;
+    push.unregisterToken(userId, tokenToRemove);
   }
 }

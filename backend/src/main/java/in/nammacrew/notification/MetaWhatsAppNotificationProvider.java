@@ -2,6 +2,8 @@ package in.nammacrew.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.nammacrew.auth.AuthFailure;
+import in.nammacrew.shared.ExternalHttp;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -35,7 +37,7 @@ public class MetaWhatsAppNotificationProvider implements WhatsAppNotificationPro
     this.phoneNumberId = phoneNumberId == null ? "" : phoneNumberId.trim();
     this.apiVersion = apiVersion == null || apiVersion.isBlank() ? "v21.0" : apiVersion.trim();
     this.mapper = mapper;
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(5));
   }
 
   @Override
@@ -77,11 +79,14 @@ public class MetaWhatsAppNotificationProvider implements WhatsAppNotificationPro
                 bodyParams.isEmpty()
                     ? List.of()
                     : List.of(Map.of("type", "body", "parameters", bodyParams))));
+    String safeVersion =
+        ExternalHttp.requireSafePathSegment(apiVersion, "v[0-9]{1,3}\\.[0-9]{1,3}", "API version");
+    String safePhoneId =
+        ExternalHttp.requireSafePathSegment(phoneNumberId, "[0-9]{5,30}", "phone number ID");
     try {
       String payload = mapper.writeValueAsString(payloadMap);
       URI endpoint =
-          URI.create(
-              "https://graph.facebook.com/" + apiVersion + "/" + phoneNumberId + "/messages");
+          URI.create("https://graph.facebook.com/" + safeVersion + "/" + safePhoneId + "/messages");
       HttpRequest req =
           HttpRequest.newBuilder(endpoint)
               .timeout(Duration.ofSeconds(10))
@@ -89,12 +94,13 @@ public class MetaWhatsAppNotificationProvider implements WhatsAppNotificationPro
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(payload))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 65_536);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "WhatsApp API rejected dispatch (" + res.statusCode() + ").");
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> body = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> body = mapper.readValue(responseBody, Map.class);
       if (body.get("messages") instanceof List<?> msgs && !msgs.isEmpty()) {
         Object first = msgs.getFirst();
         if (first instanceof Map<?, ?> m && m.get("id") != null) {

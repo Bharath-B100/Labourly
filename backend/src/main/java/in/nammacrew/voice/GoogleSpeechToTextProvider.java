@@ -2,6 +2,7 @@ package in.nammacrew.voice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.nammacrew.auth.AuthFailure;
+import in.nammacrew.shared.ExternalHttp;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -30,7 +31,7 @@ public class GoogleSpeechToTextProvider implements SpeechToTextProvider {
       @Value("${labourly.voice.stt.google-api-key:}") String apiKey, ObjectMapper mapper) {
     this.apiKey = apiKey == null ? "" : apiKey.trim();
     this.mapper = mapper;
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(5));
   }
 
   @Override
@@ -65,18 +66,19 @@ public class GoogleSpeechToTextProvider implements SpeechToTextProvider {
               Map.of("content", encodedAudio));
       String payload = mapper.writeValueAsString(bodyMap);
       HttpRequest req =
-          HttpRequest.newBuilder(
-                  URI.create("https://speech.googleapis.com/v1/speech:recognize?key=" + apiKey))
+          HttpRequest.newBuilder(URI.create("https://speech.googleapis.com/v1/speech:recognize"))
               .timeout(Duration.ofSeconds(12))
+              .header("x-goog-api-key", apiKey)
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(payload))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 262_144);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "Speech-to-text request failed (" + res.statusCode() + ").");
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> parsed = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> parsed = mapper.readValue(responseBody, Map.class);
       String transcript = extractTopTranscript(parsed);
       return VoiceIntentParser.parse(transcript);
     } catch (AuthFailure e) {

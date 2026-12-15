@@ -12,7 +12,9 @@ public class User {
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
 
-  @Column(unique = true, length = 16)
+  // Legacy column retained for schema compatibility; migration V33 clears it.
+  // Do not use it for account ownership, login, or uniqueness checks.
+  @Column(length = 16)
   private String phone;
 
   @Column(name = "contact_phone", length = 16)
@@ -63,7 +65,9 @@ public class User {
   protected User() {}
 
   public User(String phone) {
-    this.phone = phone;
+    // Compatibility constructor for existing seed/test helpers. New account
+    // identity is created only from a verified Google subject.
+    this.contactPhone = phone;
   }
 
   public UUID getId() {

@@ -835,10 +835,10 @@ public class WageGuaranteeService {
           gateway.releaseHeldTransfer(routeTransferId);
         } catch (Exception ex) {
           log.warn(
-              "Razorpay Route transfer release deferred for reconciliation (booking={}, transfer={}): {}",
+              "Razorpay Route transfer release deferred for reconciliation (booking={}, transfer={}, errorType={})",
               c.bookingId(),
               routeTransferId,
-              ex.getMessage());
+              ex.getClass().getSimpleName());
         }
       }
     }
@@ -1095,6 +1095,20 @@ public class WageGuaranteeService {
           if (!pRows.isEmpty()) {
             UUID bookingId = (UUID) pRows.getFirst().get("booking_id");
             ContractRow c = getContractByBookingId(bookingId);
+            if (entity.containsKey("currency")
+                && entity.get("currency") != null
+                && !"INR".equalsIgnoreCase(String.valueOf(entity.get("currency")))) {
+              throw new AuthFailure(400, "Unexpected Razorpay webhook currency.");
+            }
+            if (entity.containsKey("amount") && entity.get("amount") != null) {
+              long webhookAmount =
+                  entity.get("amount") instanceof Number n
+                      ? n.longValue()
+                      : Long.parseLong(String.valueOf(entity.get("amount")));
+              if (webhookAmount != c.customerPayablePaise()) {
+                throw new AuthFailure(400, "Razorpay webhook amount does not match contract.");
+              }
+            }
             capturePaymentAndConfirmBooking(
                 bookingId, orderId, paymentId, c.customerId(), "wh:" + eventId);
           }
@@ -1154,7 +1168,8 @@ public class WageGuaranteeService {
         releaseForAttendance(bookingId, logId, actorId, "AUTO_RELEASE_24H");
         count++;
       } catch (Exception ex) {
-        log.warn("Auto-release failed for attendance log {}: {}", logId, ex.getMessage());
+        log.warn(
+            "Auto-release failed for attendance log {} ({})", logId, ex.getClass().getSimpleName());
       }
     }
     return count;
@@ -1464,7 +1479,9 @@ public class WageGuaranteeService {
             gateway.releaseHeldTransfer(routeTransferId);
           } catch (Exception ex) {
             log.warn(
-                "Dispute Route transfer release deferred ({}): {}", bookingId, ex.getMessage());
+                "Dispute Route transfer release deferred ({}, errorType={})",
+                bookingId,
+                ex.getClass().getSimpleName());
           }
         }
       }
@@ -2086,15 +2103,11 @@ public class WageGuaranteeService {
           targetStateOnSuccess.name(),
           contractId);
     } catch (Exception ex) {
-      String detail =
-          ex.getMessage() != null
-              ? ex.getMessage().substring(0, Math.min(ex.getMessage().length(), 490))
-              : "Gateway refund error";
+      String detail = "Gateway refund failed (" + ex.getClass().getSimpleName() + ")";
       log.warn(
-          "Gateway refund failed for booking {} ({}); transitioning to PENDING_REFUND: {}",
+          "Gateway refund failed for booking {}; transitioning to PENDING_REFUND ({})",
           bookingId,
-          idempotencyKey,
-          detail);
+          ex.getClass().getSimpleName());
       sql.update(
           "INSERT INTO gateway_refund_attempts("
               + "booking_id, contract_id, provider_payment_id, amount_paise, idempotency_key, target_contract_state, status, attempt_count, error_detail, next_retry_at"
@@ -2175,11 +2188,11 @@ public class WageGuaranteeService {
               nextCount);
         } else {
           log.warn(
-              "Gateway refund retry {} failed for booking {}; next retry in {} min: {}",
+              "Gateway refund retry {} failed for booking {}; next retry in {} min ({})",
               nextCount,
               bookingId,
               backoffMinutes,
-              ex.getMessage());
+              ex.getClass().getSimpleName());
         }
         final int fc = nextCount;
         final long fb = backoffMinutes;
@@ -2192,9 +2205,7 @@ public class WageGuaranteeService {
                     fc,
                     String.valueOf(fb),
                     terminal,
-                    ex.getMessage() != null
-                        ? ex.getMessage().substring(0, Math.min(ex.getMessage().length(), 490))
-                        : "unknown",
+                    "Gateway refund retry failed (" + ex.getClass().getSimpleName() + ")",
                     attemptId));
       }
     }

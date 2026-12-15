@@ -65,9 +65,9 @@ test('renders overview KPIs, approves pending worker verification, and suspends 
     await screen.findByRole('heading', { name: 'Operations Control' }),
   ).toBeInTheDocument();
 
-  expect(screen.getByText('14')).toBeInTheDocument();
-  expect(screen.getByText('Murugan')).toBeInTheDocument();
-  expect(screen.getByText('Bharath')).toBeInTheDocument();
+  expect(await screen.findByText('14')).toBeInTheDocument();
+  expect(await screen.findByText('Murugan')).toBeInTheDocument();
+  expect(await screen.findByText('Bharath')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   await waitFor(() => {

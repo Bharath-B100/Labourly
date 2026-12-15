@@ -7,6 +7,14 @@ coverage/
 .env
 .env.*
 !.env.example
+secrets/
+.secrets/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
 *.log
 .idea/
 .vscode/

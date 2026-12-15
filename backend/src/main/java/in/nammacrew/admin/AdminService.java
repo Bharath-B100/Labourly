@@ -108,7 +108,7 @@ public class AdminService {
 
   public List<AdminUserView> listUsers() {
     return sql.query(
-        "SELECT u.id, u.display_name, u.phone, u.status, u.onboarding_state, u.created_at, "
+        "SELECT u.id, u.display_name, u.contact_phone AS phone, u.status, u.onboarding_state, u.created_at, "
             + "COALESCE((SELECT string_agg(ur.role_code, ',') FROM user_roles ur WHERE ur.user_id = u.id), '') AS roles "
             + "FROM users u ORDER BY u.created_at DESC LIMIT 100",
         (rs, n) ->

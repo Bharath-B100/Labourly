@@ -720,6 +720,10 @@ public class DisputeService {
     if (!callerId.equals(ownerId)) {
       throw new AuthFailure(403, "You can only attach media uploaded by your own account.");
     }
+    String entityType = String.valueOf(rows.getFirst().get("entity_type"));
+    if (!"DISPUTE_EVIDENCE".equals(entityType)) {
+      throw new AuthFailure(400, "Dispute evidence must be uploaded with type DISPUTE_EVIDENCE.");
+    }
   }
 
   private DisputeView toDisputeView(java.util.Map<String, Object> row) {

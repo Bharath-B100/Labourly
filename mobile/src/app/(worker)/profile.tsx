@@ -237,10 +237,11 @@ export default function WorkerProfile() {
   return (
     <LabourlyMyProfileScreen
       user={{
+        accountId: session?.userId,
         fullName:
           profileData?.fullName || session?.fullName || 'Worker account',
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
-        phone: session?.phone || session?.contactPhone,
+        phone: session?.contactPhone,
         role: 'Worker',
         // Contact details are not verified because SMS verification is not
         // part of the current signup flow.

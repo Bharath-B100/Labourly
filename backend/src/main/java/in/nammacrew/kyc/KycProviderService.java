@@ -2,6 +2,8 @@ package in.nammacrew.kyc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.nammacrew.auth.AuthFailure;
+import in.nammacrew.shared.ExternalHttp;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -36,7 +38,7 @@ public class KycProviderService {
     this.apiKey = apiKey == null ? "" : apiKey.trim();
     this.webhookUrl = webhookUrl == null ? "" : webhookUrl.trim();
     this.mapper = mapper;
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(6));
   }
 
   public boolean isConfigured() {
@@ -58,6 +60,28 @@ public class KycProviderService {
     if (endpoint == null || endpoint.isBlank()) {
       throw new AuthFailure(503, "KYC endpoint URL is missing.");
     }
+    final URI endpointUri;
+    if ("webhook".equals(provider)) {
+      endpointUri = ExternalHttp.validateHttpsWebhookUri(endpoint, "KYC webhook");
+    } else {
+      try {
+        endpointUri = URI.create(endpoint);
+      } catch (IllegalArgumentException ex) {
+        throw new AuthFailure(503, "KYC endpoint URL is invalid.");
+      }
+    }
+    if (callbackUrl != null && !callbackUrl.isBlank()) {
+      final URI cb;
+      try {
+        cb = URI.create(callbackUrl.trim());
+      } catch (IllegalArgumentException ex) {
+        throw new IllegalArgumentException("Invalid KYC callback URL.");
+      }
+      String cbScheme = cb.getScheme() == null ? "" : cb.getScheme().toLowerCase();
+      if (!"https".equals(cbScheme) && !"nammacrew".equals(cbScheme)) {
+        throw new IllegalArgumentException("KYC callback URL must use https or nammacrew scheme.");
+      }
+    }
     try {
       String body =
           mapper.writeValueAsString(
@@ -65,20 +89,21 @@ public class KycProviderService {
                   "userId",
                   userId.toString(),
                   "redirect_url",
-                  callbackUrl == null ? "" : callbackUrl));
+                  callbackUrl == null ? "" : callbackUrl.trim()));
       HttpRequest req =
-          HttpRequest.newBuilder(URI.create(endpoint))
+          HttpRequest.newBuilder(endpointUri)
               .timeout(Duration.ofSeconds(10))
               .header("Authorization", "Bearer " + apiKey)
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(body))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 65_536);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "KYC provider returned HTTP " + res.statusCode());
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> parsed = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> parsed = mapper.readValue(responseBody, Map.class);
       return new KycSessionResponse(
           provider,
           String.valueOf(parsed.getOrDefault("client_id", parsed.getOrDefault("id", ""))),

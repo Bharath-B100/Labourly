@@ -9,7 +9,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,38 +20,30 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
-  private final OtpChallengeRepository otpRepository;
   private final RefreshTokenRepository tokenRepository;
   private final AuthSessionRepository sessions;
   private final UserRepository users;
   private final JwtTokenProvider jwt;
-  private final OtpProvider otpProvider;
-  private final PasswordEncoder encoder;
   private final JdbcTemplate sql;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
-  private final String dummyHash;
 
   public AuthService(
-      OtpChallengeRepository otpRepository,
+      OtpChallengeRepository ignoredOtpRepository,
       RefreshTokenRepository tokenRepository,
       AuthSessionRepository sessions,
       UserRepository users,
       JwtTokenProvider jwt,
-      OtpProvider otpProvider,
-      PasswordEncoder encoder,
+      OtpProvider ignoredOtpProvider,
+      PasswordEncoder ignoredEncoder,
       JdbcTemplate sql,
       Clock clock) {
-    this.otpRepository = otpRepository;
     this.tokenRepository = tokenRepository;
     this.sessions = sessions;
     this.users = users;
     this.jwt = jwt;
-    this.otpProvider = otpProvider;
-    this.encoder = encoder;
     this.sql = sql;
     this.clock = clock;
-    this.dummyHash = encoder != null ? encoder.encode("labourly-dummy-password-pad") : null;
   }
 
   public record PhoneCheckResult(boolean exists, String phone, String message) {}
@@ -65,125 +56,39 @@ public class AuthService {
     return phone;
   }
 
-  private String normalizeEmail(String raw) {
-    String email = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);
-    if (email.length() > 255 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-      throw new AuthFailure(400, "Enter a valid Gmail or email address.");
-    return email;
-  }
-
-  boolean isPhoneTaken(String normalizedPhone) {
-    return users.findByPhone(normalizedPhone).isPresent();
-  }
-
   @Transactional(readOnly = true)
   public PhoneCheckResult checkPhone(String rawPhone) {
-    String phone = normalizePhoneStrict(rawPhone);
-    boolean exists = isPhoneTaken(phone);
-    return new PhoneCheckResult(
-        exists,
-        phone,
-        exists
-            ? "This phone number already exists. Please log in instead."
-            : "Phone number is available.");
+    throw legacySignInDisabled();
   }
 
   @Transactional
   public AuthTokens registerWithEmail(
       String rawPhone, String rawEmail, String password, String fullName) {
-    String phone = normalizePhoneStrict(rawPhone);
-    String email = normalizeEmail(rawEmail);
-    if (password == null || password.isBlank() || password.length() < 8 || password.length() > 128)
-      throw new AuthFailure(400, "Password must be 8 to 128 characters.");
-
-    String firstLock =
-        ("email:" + email).compareTo("phone:" + phone) <= 0 ? "email:" + email : "phone:" + phone;
-    String secondLock = firstLock.equals("email:" + email) ? "phone:" + phone : "email:" + email;
-    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", firstLock);
-    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", secondLock);
-
-    if (isPhoneTaken(phone))
-      throw new AuthFailure(409, "This phone number already exists. Please log in instead.");
-    if (users.existsByEmailIgnoreCase(email))
-      throw new AuthFailure(
-          409, "An account with this email already exists. Please log in instead.");
-
-    var user = new User(phone);
-    user.setEmail(email);
-    user.setPasswordHash(encoder.encode(password));
-    user.setAuthProvider("EMAIL");
-    if (fullName != null && !fullName.isBlank()) {
-      String trimmed = fullName.strip();
-      user.setDisplayName(trimmed.substring(0, Math.min(trimmed.length(), 120)));
-    }
-    user = users.saveAndFlush(user);
-    return createProviderSession(user);
+    throw legacySignInDisabled();
   }
 
   @Transactional
   public AuthTokens loginWithEmail(String rawEmail, String password) {
-    String email = normalizeEmail(rawEmail);
-    if (password == null || password.isEmpty() || password.length() > 128)
-      throw new AuthFailure(400, "Enter your password.");
-    var user = users.findByEmailIgnoreCase(email).orElse(null);
-    String targetHash =
-        user != null && user.getPasswordHash() != null ? user.getPasswordHash() : dummyHash;
-    boolean valid = targetHash != null && encoder.matches(password, targetHash);
-    if (user == null || user.getPasswordHash() == null || !valid)
-      throw new AuthFailure(401, "Incorrect email or password.");
-    return createProviderSession(user);
+    throw legacySignInDisabled();
+  }
+
+  private AuthFailure legacySignInDisabled() {
+    return new AuthFailure(
+        410, "Use Google sign-in. Phone and email/password sign-in are unavailable.");
   }
 
   private java.time.Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
-  private void lockPhone(String phone) {
-    if (phone == null || !phone.matches("\\+[1-9][0-9]{7,14}"))
-      throw new AuthFailure(400, "Enter a valid international phone number.");
-    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", phone);
-  }
-
   @Transactional
   public void requestOtp(String phone) {
-    lockPhone(phone);
-    var now = now();
-    otpRepository
-        .findFirstByPhoneOrderByCreatedAtDesc(phone)
-        .ifPresent(
-            c -> {
-              if (c.getCreatedAt().isAfter(now.minus(60, ChronoUnit.SECONDS)))
-                throw new AuthFailure(
-                    429, "Please wait 60 seconds before requesting another code.");
-            });
-    String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
-    var challenge =
-        new OtpChallenge(phone, encoder.encode(code), now.plus(5, ChronoUnit.MINUTES), now);
-    otpRepository.save(challenge);
-    otpProvider.sendOtp(phone, code);
+    throw legacySignInDisabled();
   }
 
   @Transactional(noRollbackFor = AuthFailure.class)
   public AuthTokens verifyOtp(String phone, String code) {
-    lockPhone(phone);
-    if (code == null || !code.matches("[0-9]{6}"))
-      throw new AuthFailure(400, "Enter the six-digit code.");
-    var challenge =
-        otpRepository
-            .findFirstByPhoneOrderByCreatedAtDesc(phone)
-            .orElseThrow(() -> new AuthFailure(400, "Code is invalid, expired or already used."));
-    if (challenge.isVerified() || !challenge.getExpiresAt().isAfter(now()))
-      throw new AuthFailure(400, "Code is invalid, expired or already used.");
-    if (challenge.getAttempts() >= challenge.getMaxAttempts())
-      throw new AuthFailure(429, "Maximum verification attempts reached. Request a new code.");
-    challenge.incrementAttempts();
-    if (!otpProvider.verifyOtp(code, challenge.getCodeHash(), encoder))
-      throw new AuthFailure(400, "Code is invalid, expired or already used.");
-    challenge.setVerified(true);
-    var user = users.findByPhone(phone).orElseGet(() -> users.save(new User(phone)));
-    if (isDisabled(user)) throw new AuthFailure(403, "This account is unavailable.");
-    var session = sessions.save(new AuthSession(user, now(), now().plus(30, ChronoUnit.DAYS)));
-    return tokens(session);
+    throw legacySignInDisabled();
   }
 
   @Transactional(noRollbackFor = AuthFailure.class)

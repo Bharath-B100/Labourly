@@ -27,14 +27,7 @@ public class GoogleAuthController {
   }
 
   public record LoginRequest(
-      @NotBlank @Size(max = 16384) String idToken,
-      @NotBlank @Size(max = 2048) String challenge,
-      @Size(max = 32) String phone,
-      Boolean registerMode) {
-    public LoginRequest(String idToken, String challenge) {
-      this(idToken, challenge, null, null);
-    }
-  }
+      @NotBlank @Size(max = 16384) String idToken, @NotBlank @Size(max = 2048) String challenge) {}
 
   @PostMapping("/auth/google/challenge")
   public JwtTokenProvider.GoogleChallenge challenge(HttpServletRequest httpRequest) {
@@ -56,11 +49,7 @@ public class GoogleAuthController {
         60,
         300,
         "Too many Google sign-in attempts. Please wait a few minutes.");
-    return google.login(
-        request.idToken(),
-        request.challenge(),
-        request.phone(),
-        Boolean.TRUE.equals(request.registerMode()));
+    return google.login(request.idToken(), request.challenge());
   }
 
   @PostMapping("/users/me/google")

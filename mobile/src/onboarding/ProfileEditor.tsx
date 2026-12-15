@@ -792,14 +792,14 @@ function ProfileForm({
                 session?.fullName ||
                 (role === 'CUSTOMER' ? 'Customer account' : 'Worker account')}
             </Text>
-            {(session?.phone || session?.contactPhone) && (
+            {session?.contactPhone && (
               <Text style={styles.editHeroMeta}>
-                {session?.phone || session?.contactPhone}
+                {session.contactPhone} · Unverified contact
               </Text>
             )}
             <Text style={styles.editHeroStatus}>
-              {session?.phone || session?.contactPhone
-                ? 'Contact number not verified'
+              {session?.contactPhone
+                ? 'Optional contact number not verified'
                 : 'Signed in securely'}{' '}
               · {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
             </Text>
@@ -1344,11 +1344,9 @@ function ProfileForm({
               )}
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.reviewName}>{data.fullName}</Text>
-                {(session?.phone || session?.contactPhone) && (
+                {session?.contactPhone && (
                   <Text style={styles.reviewMeta}>
-                    {session?.phone
-                      ? session.phone
-                      : `${session?.contactPhone} (Unverified)`}
+                    {`${session.contactPhone} (Unverified contact)`}
                   </Text>
                 )}
                 <Text style={styles.reviewMeta}>

@@ -49,6 +49,18 @@ export function reportClientError(
 ): void {
   const webhook = process.env.EXPO_PUBLIC_ERROR_WEBHOOK;
   if (!webhook) return;
+  try {
+    const parsed = new URL(webhook);
+    if (
+      parsed.username ||
+      parsed.password ||
+      (!__DEV__ && parsed.protocol !== 'https:')
+    ) {
+      return;
+    }
+  } catch {
+    return;
+  }
 
   const rawMessage = error instanceof Error ? error.message : String(error);
   const rawStack = error instanceof Error ? error.stack : undefined;

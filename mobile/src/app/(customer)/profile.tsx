@@ -73,9 +73,10 @@ export default function Profile() {
   return (
     <LabourlyMyProfileScreen
       user={{
+        accountId: session?.userId,
         fullName: profileData?.fullName || session?.fullName || 'Your account',
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
-        phone: session?.phone || session?.contactPhone,
+        phone: session?.contactPhone,
         role: 'Customer',
         // A saved contact number is not proof of verification. Labourly does
         // not send an SMS verification code during account creation.

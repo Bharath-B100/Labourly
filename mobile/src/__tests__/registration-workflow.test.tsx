@@ -93,12 +93,13 @@ afterEach(async () => {
 });
 
 describe('Registration, Login, Permissions & Location-Driven Role Workflow', () => {
-  test('Register flow checks phone on backend, rejects existing number, and advances on fresh number to Google / Email+Password', async () => {
+  test('Login screen uses Google-only sign-in and explains phone number is optional', async () => {
     const signInMock = jest.fn(async () => {
       useSession.setState({
         session: {
           userId: 'new-user-1',
-          phone: '+919876543210',
+          phone: '',
+          contactPhone: null,
           email: 'worker@gmail.com',
           fullName: 'Ramesh',
           roles: [],
@@ -116,87 +117,30 @@ describe('Registration, Login, Permissions & Location-Driven Role Workflow', () 
       signIn: signInMock,
     });
 
-    const checkSpy = jest
-      .spyOn(authApi, 'checkPhoneAvailability')
-      .mockResolvedValueOnce({
-        exists: true,
-        phone: '+919999900000',
-        message: 'This phone number already exists. Please log in instead.',
-      })
-      .mockResolvedValueOnce({
-        exists: false,
-        phone: '+919876543210',
-        message: 'Phone number is available.',
-      });
-
-    const emailRegSpy = jest
-      .spyOn(authApi, 'registerWithEmail')
-      .mockResolvedValue({ accessToken: 'acc', refreshToken: 'ref' });
-
     const googleSpy = jest
       .spyOn(googleAuth, 'googleCredentials')
       .mockResolvedValue({ accessToken: 'g-acc', refreshToken: 'g-ref' });
 
     await renderWithClient(<LoginScreen />);
 
-    // Step 1: Register vs Login choice
-    await fireEvent.press(screen.getByRole('button', { name: 'Register' }));
-    await screen.findByText('Enter your mobile number');
+    expect(screen.getByText('Welcome to Labourly')).toBeTruthy();
+    expect(screen.getByText('Phone number is optional')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Register' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Login' })).toBeNull();
+    expect(screen.queryByLabelText('Phone number')).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
 
-    // Existing phone check blocks progression
-    await fireEvent.changeText(
-      screen.getByLabelText('Phone number'),
-      '9999900000',
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText(/already exists/i);
-    expect(checkSpy).toHaveBeenCalledWith('+919999900000');
-    expect(screen.queryByText('Connect Gmail or Email')).toBeNull();
-
-    // New phone advances cleanly
-    await fireEvent.changeText(
-      screen.getByLabelText('Phone number'),
-      '9876543210',
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText('Connect Gmail or Email');
-    expect(
-      screen.getByText('Contact number selected: +919876543210'),
-    ).toBeTruthy();
-
-    // Both Continue with Google and Email+Password work
     await fireEvent.press(
       screen.getByRole('button', { name: 'Continue with Google' }),
     );
-    await waitFor(() =>
-      expect(googleSpy).toHaveBeenCalledWith({
-        phone: '+919876543210',
-        registerMode: true,
-      }),
-    );
-
-    await fireEvent.changeText(
-      screen.getByLabelText('Email address'),
-      'worker@gmail.com',
-    );
-    await fireEvent.changeText(
-      screen.getByLabelText('Password'),
-      'StrongPass123',
-    );
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Create Account with Email' }),
-    );
-    await waitFor(() =>
-      expect(emailRegSpy).toHaveBeenCalledWith({
-        phone: '+919876543210',
-        email: 'worker@gmail.com',
-        password: 'StrongPass123',
-      }),
-    );
-    expect(signInMock).toHaveBeenCalled();
+    await waitFor(() => expect(googleSpy).toHaveBeenCalledWith());
+    expect(signInMock).toHaveBeenCalledWith({
+      accessToken: 'g-acc',
+      refreshToken: 'g-ref',
+    });
   });
 
-  test('Login flow authenticates existing user via Email ID & Password or Google', async () => {
+  test('Google sign-in cancellation shows calm feedback and legacy phone/email helpers fail closed', async () => {
     const signInMock = jest.fn(async () => {});
     useSession.setState({
       session: null,
@@ -204,33 +148,31 @@ describe('Registration, Login, Permissions & Location-Driven Role Workflow', () 
       error: null,
       signIn: signInMock,
     });
-    const loginEmailSpy = jest
-      .spyOn(authApi, 'loginWithEmail')
-      .mockResolvedValue({ accessToken: 'l-acc', refreshToken: 'l-ref' });
+    jest.spyOn(googleAuth, 'googleCredentials').mockResolvedValue(null);
 
     await renderWithClient(<LoginScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Login' }));
-    await screen.findByText('Log in with Gmail or Email');
-
-    await fireEvent.changeText(
-      screen.getByLabelText('Email address'),
-      'user@gmail.com',
-    );
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'MySecret99');
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Login with Email' }),
+      screen.getByRole('button', { name: 'Continue with Google' }),
     );
+    await screen.findByText(/Google sign-in was cancelled/i);
+    expect(signInMock).not.toHaveBeenCalled();
 
-    await waitFor(() =>
-      expect(loginEmailSpy).toHaveBeenCalledWith({
+    await expect(
+      authApi.checkPhoneAvailability('+919876543210'),
+    ).rejects.toThrow(/optional contact details/i);
+    await expect(
+      authApi.registerWithEmail({
+        phone: '+919876543210',
         email: 'user@gmail.com',
-        password: 'MySecret99',
+        password: 'StrongPass123',
       }),
-    );
-    expect(signInMock).toHaveBeenCalledWith({
-      accessToken: 'l-acc',
-      refreshToken: 'l-ref',
-    });
+    ).rejects.toThrow(/Google sign-in/i);
+    await expect(
+      authApi.loginWithEmail({
+        email: 'user@gmail.com',
+        password: 'StrongPass123',
+      }),
+    ).rejects.toThrow(/Google sign-in/i);
   });
 
   test('Onboarding requests Location & Notifications alerts then lets user pick Hire or Work immediately', async () => {

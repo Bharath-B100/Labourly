@@ -15,7 +15,6 @@ export default function RoleHome({ role }: { role: 'Customer' | 'Worker' }) {
         {role} Home
       </Text>
       <Text className="text-ink">Welcome, {session?.fullName}</Text>
-      <Text className="text-ink">{session?.phone}</Text>
       <EmptyState
         title="Your profile is ready"
         description="Manage your profile and use the tabs below to explore jobs, quotes and bookings."

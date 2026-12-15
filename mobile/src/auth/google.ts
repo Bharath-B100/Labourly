@@ -18,10 +18,7 @@ function bridge() {
   return requireOptionalNativeModule<GoogleBridge>('LabourlyGoogle');
 }
 let pending = false;
-export async function googleCredentials(options?: {
-  phone?: string;
-  registerMode?: boolean;
-}) {
+export async function googleCredentials() {
   const native = bridge();
   if (!native)
     throw new Error(
@@ -43,8 +40,6 @@ export async function googleCredentials(options?: {
       idToken: result.idToken,
       challenge: challenge.challenge,
     };
-    if (options?.phone) payload.phone = options.phone;
-    if (options?.registerMode) payload.registerMode = true;
     return credentialsSchema.parse(
       await publicJson(
         '/api/v1/auth/google',

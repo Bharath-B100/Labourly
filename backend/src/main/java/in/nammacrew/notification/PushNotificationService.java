@@ -1,6 +1,7 @@
 package in.nammacrew.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.nammacrew.shared.ExternalHttp;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -37,7 +38,7 @@ public class PushNotificationService {
     this.sql = sql;
     this.mapper = mapper;
     this.expoPushEnabled = expoPushEnabled;
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(5));
   }
 
   @Transactional
@@ -103,12 +104,15 @@ public class PushNotificationService {
                       .header("Accept", "application/json")
                       .POST(HttpRequest.BodyPublishers.ofString(payload))
                       .build();
-              HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+              HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
               if (res.statusCode() >= 400) {
                 log.warn("Expo push returned HTTP {} for user {}", res.statusCode(), userId);
               }
             } catch (Exception e) {
-              log.debug("Best-effort push failed for user {}: {}", userId, e.getMessage());
+              // Transport errors can include request details; never log provider payloads or
+              // tokens.
+              log.debug(
+                  "Best-effort push failed for user {} ({})", userId, e.getClass().getSimpleName());
             }
           }
         });

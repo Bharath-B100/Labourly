@@ -328,7 +328,7 @@ public class ProfileService {
             UUID assetId = UUID.fromString(photoUrl.substring("/api/v1/media/".length()));
             if (!Boolean.TRUE.equals(
                 sql.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND owner_id=?)",
+                    "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND owner_id=? AND entity_type IN ('PROFILE_AVATAR','WORKER_PORTFOLIO'))",
                     Boolean.class,
                     assetId,
                     userId)))

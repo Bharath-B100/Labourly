@@ -2,6 +2,8 @@ package in.nammacrew.payment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.nammacrew.auth.AuthFailure;
+import in.nammacrew.shared.ExternalHttp;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -75,7 +77,7 @@ public class RazorpayGatewayService {
     this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
     this.routeEnabled = routeEnabled;
     this.mapper = mapper == null ? new ObjectMapper() : mapper;
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(6));
   }
 
   public boolean isConfigured() {
@@ -137,12 +139,13 @@ public class RazorpayGatewayService {
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(payload))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 262_144);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "Razorpay order creation failed (" + res.statusCode() + ").");
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> body = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> body = mapper.readValue(responseBody, Map.class);
       String transferId = null;
       Object transfers = body.get("transfers");
       if (transfers instanceof Map<?, ?> tm
@@ -169,17 +172,20 @@ public class RazorpayGatewayService {
     if (!isConfigured()) {
       throw new AuthFailure(503, "Razorpay credentials missing to release held Route transfer.");
     }
+    String safeTransferId =
+        ExternalHttp.requireSafePathSegment(transferId, "[A-Za-z0-9_]{4,80}", "transfer ID");
     try {
       String payload = mapper.writeValueAsString(Map.of("on_hold", false));
       HttpRequest req =
           HttpRequest.newBuilder(
-                  URI.create("https://api.razorpay.com/v1/transfers/" + transferId.trim()))
+                  URI.create("https://api.razorpay.com/v1/transfers/" + safeTransferId))
               .timeout(Duration.ofSeconds(10))
               .header("Authorization", basicAuth())
               .header("Content-Type", "application/json")
               .method("PATCH", HttpRequest.BodyPublishers.ofString(payload))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      ExternalHttp.readBoundedString(res, 65_536);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "Razorpay Route release failed (" + res.statusCode() + ").");
       }
@@ -198,6 +204,8 @@ public class RazorpayGatewayService {
       throw new IllegalArgumentException(
           "Valid payment ID and positive amount required for refund.");
     }
+    String safePaymentId =
+        ExternalHttp.requireSafePathSegment(paymentId, "[A-Za-z0-9_]{4,80}", "payment ID");
     try {
       String payload =
           mapper.writeValueAsString(
@@ -210,19 +218,19 @@ public class RazorpayGatewayService {
                   Map.of("idempotency_key", idempotencyKey == null ? "" : idempotencyKey)));
       HttpRequest req =
           HttpRequest.newBuilder(
-                  URI.create(
-                      "https://api.razorpay.com/v1/payments/" + paymentId.trim() + "/refund"))
+                  URI.create("https://api.razorpay.com/v1/payments/" + safePaymentId + "/refund"))
               .timeout(Duration.ofSeconds(10))
               .header("Authorization", basicAuth())
               .header("Content-Type", "application/json")
               .POST(HttpRequest.BodyPublishers.ofString(payload))
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 65_536);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         throw new AuthFailure(502, "Razorpay refund failed (" + res.statusCode() + ").");
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> parsed = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> parsed = mapper.readValue(responseBody, Map.class);
       return String.valueOf(parsed.get("id"));
     } catch (AuthFailure e) {
       throw e;
@@ -236,19 +244,22 @@ public class RazorpayGatewayService {
       return List.of();
     }
     try {
+      String safeOrderId =
+          ExternalHttp.requireSafePathSegment(orderId, "[A-Za-z0-9_]{4,80}", "order ID");
       HttpRequest req =
           HttpRequest.newBuilder(
-                  URI.create("https://api.razorpay.com/v1/orders/" + orderId.trim() + "/payments"))
+                  URI.create("https://api.razorpay.com/v1/orders/" + safeOrderId + "/payments"))
               .timeout(Duration.ofSeconds(8))
               .header("Authorization", basicAuth())
               .GET()
               .build();
-      HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+      String responseBody = ExternalHttp.readBoundedString(res, 262_144);
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
         return List.of();
       }
       @SuppressWarnings("unchecked")
-      Map<String, Object> parsed = mapper.readValue(res.body(), Map.class);
+      Map<String, Object> parsed = mapper.readValue(responseBody, Map.class);
       Object itemsObj = parsed.get("items");
       if (!(itemsObj instanceof List<?> items)) {
         return List.of();
