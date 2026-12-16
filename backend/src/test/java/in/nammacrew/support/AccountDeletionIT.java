@@ -104,8 +104,8 @@ class AccountDeletionIT {
     Instant start = Instant.now().plus(2, ChronoUnit.DAYS);
     Instant end = start.plus(1, ChronoUnit.DAYS);
     sql.update(
-        "INSERT INTO labour_requirements(id, customer_id, category_id, description, worker_count, starts_at, ends_at, city, state_code, status) "
-            + "VALUES (?, ?, ?, 'Synthetic deletion check job', 1, ?, ?, 'Coimbatore', 'TN', 'OPEN')",
+        "INSERT INTO labour_requirements(id, customer_id, category_id, title, description, worker_count, starts_at, ends_at, city, state_code, status) "
+            + "VALUES (?, ?, ?, 'Deletion Check Job', 'Synthetic deletion check job', 1, ?, ?, 'Coimbatore', 'TN', 'OPEN')",
         reqId,
         customer,
         tradeId,
