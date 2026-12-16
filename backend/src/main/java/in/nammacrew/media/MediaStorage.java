@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -31,11 +32,17 @@ public class MediaStorage {
   private final String s3BearerToken;
   private final HttpClient http;
 
+  @Autowired
   public MediaStorage(
       @Value("${nammacrew.media.storage:local}") String mode,
       @Value("${nammacrew.media.upload-dir:uploads}") String uploadDir,
       @Value("${nammacrew.media.s3-base-url:}") String s3BaseUrl,
       @Value("${nammacrew.media.s3-token:}") String s3BearerToken) {
+    this(mode, uploadDir, s3BaseUrl, s3BearerToken, ExternalHttp.client(Duration.ofSeconds(6)));
+  }
+
+  MediaStorage(
+      String mode, String uploadDir, String s3BaseUrl, String s3BearerToken, HttpClient http) {
     this.mode = mode == null ? "local" : mode.trim().toLowerCase();
     this.localRoot = Path.of(uploadDir).toAbsolutePath().normalize();
     this.s3BaseUrl = s3BaseUrl == null ? "" : s3BaseUrl.trim().replaceAll("/+$", "");
@@ -46,7 +53,7 @@ public class MediaStorage {
     if ("s3".equals(this.mode)) {
       validateObjectEndpoint(this.s3BaseUrl);
     }
-    this.http = ExternalHttp.client(Duration.ofSeconds(6));
+    this.http = http;
   }
 
   public String save(String objectKey, byte[] bytes, String contentType) {
@@ -56,15 +63,18 @@ public class MediaStorage {
     }
     if ("s3".equals(mode)) {
       String url = s3BaseUrl + "/" + objectKey;
+      boolean supabase = isSupabaseObjectEndpoint(s3BaseUrl);
       try {
         HttpRequest.Builder req =
             HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
-                .header("Content-Type", contentType)
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(bytes));
-        if (!s3BearerToken.isEmpty()) {
-          req.header("Authorization", "Bearer " + s3BearerToken);
+                .header("Content-Type", contentType);
+        if (supabase) {
+          req.header("x-upsert", "true").POST(HttpRequest.BodyPublishers.ofByteArray(bytes));
+        } else {
+          req.PUT(HttpRequest.BodyPublishers.ofByteArray(bytes));
         }
+        applyAuthHeaders(req, supabase);
         HttpResponse<Void> res = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
         if (res.statusCode() < 200 || res.statusCode() >= 300) {
           throw new IllegalStateException(
@@ -96,13 +106,12 @@ public class MediaStorage {
       }
       String objectKey = storagePath.substring(3);
       validateObjectKey(objectKey);
-      String url = s3BaseUrl + "/" + objectKey;
+      boolean supabase = isSupabaseObjectEndpoint(s3BaseUrl);
+      String url = resolveDownloadUrl(s3BaseUrl, objectKey, supabase);
       try {
         HttpRequest.Builder req =
             HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET();
-        if (!s3BearerToken.isEmpty()) {
-          req.header("Authorization", "Bearer " + s3BearerToken);
-        }
+        applyAuthHeaders(req, supabase);
         HttpResponse<InputStream> res =
             http.send(req.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream body = res.body()) {
@@ -168,6 +177,35 @@ public class MediaStorage {
     } catch (IllegalArgumentException ex) {
       throw new IllegalStateException("Remote media storage endpoint is invalid.");
     }
+  }
+
+  private void applyAuthHeaders(HttpRequest.Builder req, boolean supabase) {
+    if (!s3BearerToken.isEmpty()) {
+      req.header("Authorization", "Bearer " + s3BearerToken);
+      if (supabase) {
+        req.header("apikey", s3BearerToken);
+      }
+    }
+  }
+
+  private static boolean isSupabaseObjectEndpoint(String baseUrl) {
+    URI uri = URI.create(baseUrl);
+    String host = uri.getHost();
+    String path = uri.getRawPath();
+    return "https".equalsIgnoreCase(uri.getScheme())
+        && host != null
+        && host.toLowerCase().endsWith(".supabase.co")
+        && path != null
+        && path.matches("/storage/v1/object/[A-Za-z0-9._-]+");
+  }
+
+  private static String resolveDownloadUrl(String baseUrl, String objectKey, boolean supabase) {
+    if (supabase) {
+      return baseUrl.replaceFirst("/storage/v1/object/", "/storage/v1/object/authenticated/")
+          + "/"
+          + objectKey;
+    }
+    return baseUrl + "/" + objectKey;
   }
 
   private static void validateObjectKey(String objectKey) {
