@@ -29,12 +29,9 @@ backend/
 admin/
 qa-evidence/
 docs/
-output/
 deployment/
 scripts/
 patches/
 mobile/.maestro/
 mobile/.stitch/
 mobile/.tools/
-mobile/npm_audit_mobile*.json
-mobile/mobile-audit-dryrun.json

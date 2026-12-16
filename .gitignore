@@ -4,6 +4,7 @@ node_modules/
 dist/
 target/
 coverage/
+qa-evidence/
 .env
 .env.*
 !.env.example
@@ -15,6 +16,8 @@ secrets/
 *.pfx
 *.key
 *.pem
+*.apk
+*.aab
 *.log
 .idea/
 .vscode/
