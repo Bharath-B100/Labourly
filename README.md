@@ -113,7 +113,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs checks across all three project
 - **Admin (`admin/`):**
   - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full contributor workflow and migration conventions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and migration conventions.
 
 ## Deployment Status & Known Limitations
 
@@ -131,7 +131,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full contributor workflow and migrati
 - **Push notifications (`EXPO_PUSH_ENABLED=false`)** are disabled; closed-app incoming call ringing is not active.
 - **Account deletion workflow** (automated erasure/retention) is not yet implemented for Play Store policy compliance.
 - **Free-tier hosting** may experience cold starts; production launch should move to always-on hosting and deploy from `main`.
-- **License:** A root repository `LICENSE` has not yet been selected by the project owner (`mobile/LICENSE` is Expo's MIT template license).
+- **License:** Proprietary — All Rights Reserved. See [LICENSE](LICENSE) (`mobile/LICENSE` is Expo's template license for generated boilerplate).
 
 ## Documentation
 
@@ -145,4 +145,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full contributor workflow and migrati
 | [deployment/README.md](deployment/README.md) | Operator deployment status and production setup notes |
 | [deployment/PRODUCTION_LAUNCH_RUNBOOK.md](deployment/PRODUCTION_LAUNCH_RUNBOOK.md) | Step-by-step production launch & release checklist |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting policy & security controls |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributor guidelines & local quality gates |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development guide & local quality gates |
