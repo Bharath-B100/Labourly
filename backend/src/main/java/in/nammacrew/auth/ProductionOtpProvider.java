@@ -1,6 +1,7 @@
 package in.nammacrew.auth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.nammacrew.shared.ExternalHttp;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -50,7 +51,7 @@ public class ProductionOtpProvider implements OtpProvider {
     this.webhookUrl = webhookUrl == null ? "" : webhookUrl.trim();
     this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
     this.mapper = mapperProvider.getIfAvailable(ObjectMapper::new);
-    this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    this.http = ExternalHttp.client(Duration.ofSeconds(5));
   }
 
   @Override
@@ -108,37 +109,38 @@ public class ProductionOtpProvider implements OtpProvider {
     } catch (AuthFailure e) {
       throw e;
     } catch (Exception e) {
-      log.error("Failed preparing Fast2SMS request: {}", e.getMessage());
+      // Provider exceptions can include request bodies or transport details. Keep OTPs and
+      // destination numbers out of application logs.
+      log.error("Failed preparing Fast2SMS OTP request");
       throw new AuthFailure(502, "Unable to send OTP right now. Please try again.");
     }
   }
 
   private void sendViaWebhook(String phone, String otpCode) {
-    if (webhookUrl.isEmpty()) {
-      throw new AuthFailure(503, "OTP webhook URL is missing.");
+    URI uri = ExternalHttp.validateHttpsWebhookUri(webhookUrl, "OTP webhook");
+    if (!hasStrongWebhookSecret(webhookSecret)) {
+      throw new AuthFailure(503, "OTP webhook authentication is not configured.");
     }
     try {
       String payload = mapper.writeValueAsString(Map.of("phone", phone, "otp", otpCode));
       HttpRequest.Builder builder =
-          HttpRequest.newBuilder(URI.create(webhookUrl))
+          HttpRequest.newBuilder(uri)
               .timeout(Duration.ofSeconds(8))
               .header("Content-Type", "application/json")
+              .header("X-OTP-Secret", webhookSecret)
               .POST(HttpRequest.BodyPublishers.ofString(payload));
-      if (!webhookSecret.isEmpty()) {
-        builder.header("X-OTP-Secret", webhookSecret);
-      }
       dispatch(builder.build(), "Webhook");
     } catch (AuthFailure e) {
       throw e;
     } catch (Exception e) {
-      log.error("Failed preparing OTP webhook request: {}", e.getMessage());
+      log.error("Failed preparing OTP webhook request");
       throw new AuthFailure(502, "Unable to send OTP right now. Please try again.");
     }
   }
 
   private void dispatch(HttpRequest request, String providerName) {
     try {
-      HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
       if (response.statusCode() < 200 || response.statusCode() >= 300) {
         log.warn("{} OTP delivery failed with HTTP {}", providerName, response.statusCode());
         throw new AuthFailure(502, "SMS delivery failed. Please try again shortly.");
@@ -146,9 +148,17 @@ public class ProductionOtpProvider implements OtpProvider {
     } catch (AuthFailure e) {
       throw e;
     } catch (Exception e) {
-      log.error("{} OTP transport error: {}", providerName, e.getMessage());
+      // HttpClient exceptions may embed the request URI, including MSG91's OTP query value.
+      log.error("{} OTP transport error", providerName);
       throw new AuthFailure(502, "SMS service temporarily unavailable. Please try again.");
     }
+  }
+
+  private static boolean hasStrongWebhookSecret(String value) {
+    return value != null
+        && value.length() >= 32
+        && value.chars().allMatch(ch -> ch >= 0x21 && ch <= 0x7e)
+        && value.chars().distinct().count() >= 16;
   }
 
   private static String encode(String value) {

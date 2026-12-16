@@ -5,8 +5,11 @@ const defaultApiUrl = __DEV__
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? defaultApiUrl;
 
-if (!__DEV__ && !apiUrl.startsWith('https://')) {
-  throw new Error('Production API must use HTTPS');
+if (!__DEV__) {
+  const parsed = new URL(apiUrl);
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new Error('Production API must use HTTPS without credentials');
+  }
 }
 
 export const environment = z.object({ apiUrl: z.url() }).parse({ apiUrl });

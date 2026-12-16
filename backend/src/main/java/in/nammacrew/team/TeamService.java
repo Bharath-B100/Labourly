@@ -165,23 +165,13 @@ public class TeamService {
   public TeamView inviteMember(UUID callerId, UUID teamId, InviteMemberRequest req) {
     requireEnabled();
     var team = lockOwnedTeam(callerId, teamId);
-    if (req == null || ((req.phone() == null || req.phone().isBlank()) && req.workerId() == null)) {
-      throw new IllegalArgumentException("Provide the helper worker's phone number or ID.");
+    if (req == null || req.workerId() == null) {
+      throw new IllegalArgumentException(
+          "Provide the helper worker's Labourly account ID. Unverified contact numbers cannot identify accounts.");
     }
 
     UUID targetWorkerId;
-    if (req.workerId() != null) {
-      targetWorkerId = req.workerId();
-    } else {
-      String cleanPhone = normalizeIndianPhone(req.phone());
-      List<UUID> matched =
-          sql.queryForList("SELECT id FROM users WHERE phone = ?", UUID.class, cleanPhone);
-      if (matched.isEmpty()) {
-        throw new AuthFailure(
-            404, "No Labourly worker account found for phone number " + cleanPhone + ".");
-      }
-      targetWorkerId = matched.getFirst();
-    }
+    targetWorkerId = req.workerId();
 
     if (callerId.equals(targetWorkerId)) {
       throw new IllegalArgumentException("You are already the Crew Lead on this team.");
@@ -581,7 +571,7 @@ public class TeamService {
     UUID ownerId = (UUID) r.get("owner_id");
     List<TeamMemberView> members =
         sql.query(
-            "SELECT tm.worker_id, u.display_name, u.phone, tm.status, tm.role_label, "
+            "SELECT tm.worker_id, u.display_name, u.contact_phone AS phone, tm.status, tm.role_label, "
                 + "tm.default_split_bps, wps.tier, (wp.availability_status = 'AVAILABLE' AND u.status = 'ACTIVE') AS available_now, "
                 + "tm.responded_at, tm.created_at "
                 + "FROM team_memberships tm "
@@ -625,18 +615,6 @@ public class TeamService {
   }
 
   private record TeamRow(UUID id, String name, UUID ownerId) {}
-
-  private static String normalizeIndianPhone(String raw) {
-    String stripped = raw.replaceAll("[\\s\\-()]", "");
-    if (stripped.matches("[6-9][0-9]{9}")) {
-      return "+91" + stripped;
-    }
-    if (stripped.matches("\\+[1-9][0-9]{7,14}")) {
-      return stripped;
-    }
-    throw new IllegalArgumentException(
-        "Provide a valid 10-digit Indian mobile number or E.164 phone number.");
-  }
 
   private static String maskPhone(String phone) {
     if (phone == null || phone.length() < 4) return "****";

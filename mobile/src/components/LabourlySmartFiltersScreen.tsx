@@ -16,14 +16,14 @@ export interface FilterState {
 }
 
 const INITIAL_FILTERS: FilterState = {
-  location: 'Bengaluru, Karnataka',
-  skill: 'Mason',
-  minRate: 300,
+  location: '',
+  skill: '',
+  minRate: 0,
   maxRate: 1500,
   availability: 'Any',
   duration: 'Daily',
   minRating: '4+',
-  verifiedOnly: true,
+  verifiedOnly: false,
 };
 
 interface LabourlySmartFiltersScreenProps {
@@ -97,7 +97,9 @@ export function LabourlySmartFiltersScreen({
             >
               <View style={styles.dropdownTexts}>
                 <Text style={styles.dropdownLabel}>Location</Text>
-                <Text style={styles.dropdownValue}>{filters.location}</Text>
+                <Text style={styles.dropdownValue}>
+                  {filters.location || 'Choose a city or district'}
+                </Text>
               </View>
               <Text style={styles.dropdownChevron}>⌄</Text>
             </AnimatedPressable>
@@ -110,7 +112,9 @@ export function LabourlySmartFiltersScreen({
             >
               <View style={styles.dropdownTexts}>
                 <Text style={styles.dropdownLabel}>Skill</Text>
-                <Text style={styles.dropdownValue}>{filters.skill}</Text>
+                <Text style={styles.dropdownValue}>
+                  {filters.skill || 'Choose a trade or skill'}
+                </Text>
               </View>
               <Text style={styles.dropdownChevron}>⌄</Text>
             </AnimatedPressable>

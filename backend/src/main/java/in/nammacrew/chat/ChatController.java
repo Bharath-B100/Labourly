@@ -22,7 +22,7 @@ public class ChatController {
     this.stream = stream;
   }
 
-  /** Real-time Server-Sent Events stream for instant incoming chat messages */
+  /** Real-time Server-Sent Events stream for instant incoming chat messages and calls */
   @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   public SseEmitter stream(Authentication auth) {
     return stream.subscribe(UUID.fromString(auth.getName()));
@@ -49,7 +49,7 @@ public class ChatController {
     return service.getThreadMessages(threadId, UUID.fromString(auth.getName()));
   }
 
-  /** Send a message */
+  /** Send a text, voice-note, or image message */
   @PostMapping("/threads/{threadId}/messages")
   @ResponseStatus(HttpStatus.CREATED)
   public ChatDTOs.MessageView sendMessage(
@@ -57,6 +57,12 @@ public class ChatController {
       @PathVariable UUID threadId,
       @RequestBody ChatDTOs.SendMessageRequest request) {
     return service.sendMessage(
-        threadId, UUID.fromString(auth.getName()), request.body(), request.clientMessageId());
+        threadId,
+        UUID.fromString(auth.getName()),
+        request.body(),
+        request.clientMessageId(),
+        request.messageType(),
+        request.mediaUrl(),
+        request.mediaDurationSec());
   }
 }

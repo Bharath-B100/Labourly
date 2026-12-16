@@ -23,6 +23,7 @@ class ChatConcurrencyIT {
   @Autowired JdbcTemplate sql;
   @Autowired ChatService chats;
   @Autowired ChatSafetyService safety;
+  @Autowired ChatCallService calls;
   @org.springframework.boot.test.mock.mockito.MockBean in.nammacrew.auth.OtpProvider otpProvider;
   UUID customer;
   UUID worker;
@@ -249,5 +250,90 @@ class ChatConcurrencyIT {
       assertThrows(
           ResponseStatusException.class, () -> chats.sendMessage(thread, worker, "After block"));
     }
+  }
+
+  @Test
+  void voiceNotesAndImagesRequireOwnedMediaAndCallsWriteServerCallLogs() {
+    UUID thread = chats.getOrCreateThread(booking, customer).getId();
+    UUID voiceId = UUID.randomUUID();
+    UUID photoId = UUID.randomUUID();
+    UUID foreignId = UUID.randomUUID();
+    sql.update(
+        "INSERT INTO media_assets(id,owner_id,entity_type,entity_id,content_type,file_size,storage_path) "
+            + "VALUES (?::uuid,?::uuid,'VOICE_NOTE',?::uuid,'audio/mp4',4096,'/tmp/voice.m4a')",
+        voiceId,
+        customer,
+        thread);
+    sql.update(
+        "INSERT INTO media_assets(id,owner_id,entity_type,entity_id,content_type,file_size,storage_path) "
+            + "VALUES (?::uuid,?::uuid,'CHAT_IMAGE',?::uuid,'image/jpeg',8192,'/tmp/chat.jpg')",
+        photoId,
+        worker,
+        thread);
+    sql.update(
+        "INSERT INTO media_assets(id,owner_id,entity_type,entity_id,content_type,file_size,storage_path) "
+            + "VALUES (?::uuid,?::uuid,'VOICE_NOTE',?::uuid,'audio/mp4',4096,'/tmp/other.m4a')",
+        foreignId,
+        outsider,
+        thread);
+
+    var voiceMsg =
+        chats.sendMessage(
+            thread, customer, null, null, "VOICE_NOTE", "/api/v1/media/" + voiceId, 14);
+    assertEquals("VOICE_NOTE", voiceMsg.messageType());
+    assertEquals("/api/v1/media/" + voiceId, voiceMsg.mediaUrl());
+    assertEquals(14, voiceMsg.mediaDurationSec());
+
+    var imgMsg =
+        chats.sendMessage(
+            thread, worker, "Wiring panel check", null, "IMAGE", "/api/v1/media/" + photoId, null);
+    assertEquals("IMAGE", imgMsg.messageType());
+    assertEquals("Wiring panel check", imgMsg.body());
+
+    // Reject unowned or crafted media URLs and client-forged CALL_LOG messages
+    assertThrows(
+        ResponseStatusException.class,
+        () ->
+            chats.sendMessage(
+                thread, customer, "", null, "VOICE_NOTE", "/api/v1/media/" + foreignId, 5));
+    assertThrows(
+        ResponseStatusException.class,
+        () -> chats.sendMessage(thread, customer, "Fake call", null, "CALL_LOG", null, null));
+
+    // Real WebRTC call signaling flow + server-verified CALL_LOG entry
+    var ringing = calls.startCall(thread, customer, "VIDEO", "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n");
+    assertEquals("RINGING", ringing.status());
+    assertEquals("VIDEO", ringing.callType());
+    assertEquals(1, ringing.signals().size());
+
+    var incoming = calls.getIncomingCall(worker).orElseThrow();
+    assertEquals(ringing.id(), incoming.id());
+    assertThrows(ResponseStatusException.class, () -> calls.declineCall(ringing.id(), outsider));
+
+    var answered = calls.answerCall(ringing.id(), worker, "v=0\r\no=- 3 4 IN IP4 127.0.0.1\r\n");
+    assertEquals("ACTIVE", answered.status());
+
+    var ice = calls.addSignal(ringing.id(), customer, "ICE_CANDIDATE", "{\"candidate\":\"test\"}");
+    assertTrue(ice.id() > 0);
+
+    var fetched = calls.getCallState(ringing.id(), worker, 0);
+    assertTrue(fetched.signals().stream().anyMatch(s -> "ICE_CANDIDATE".equals(s.signalType())));
+
+    var ended = calls.endCall(ringing.id(), customer);
+    assertEquals("ENDED", ended.status());
+    assertNotNull(ended.durationSec());
+
+    var feed = chats.getThreadMessages(thread, worker).messages();
+    var callLog =
+        feed.stream().filter(m -> "CALL_LOG".equals(m.messageType())).findFirst().orElseThrow();
+    assertEquals("VIDEO", callLog.callType());
+    assertEquals("COMPLETED", callLog.callStatus());
+    assertNotNull(
+        feed.stream().filter(m -> m.id().equals(voiceMsg.id())).findFirst().orElseThrow().readAt());
+
+    // Blocked threads reject calls
+    safety.block(thread, customer, true);
+    assertThrows(
+        ResponseStatusException.class, () -> calls.startCall(thread, worker, "VOICE", "v=0\r\n"));
   }
 }

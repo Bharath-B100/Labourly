@@ -119,7 +119,7 @@ public class WhatsAppNotificationService {
     }
     List<Map<String, Object>> prefs =
         sql.queryForList(
-            "SELECT ucp.whatsapp_opt_in, ucp.preferred_language, u.phone "
+            "SELECT ucp.whatsapp_opt_in, ucp.preferred_language, u.contact_phone AS phone "
                 + "FROM user_communication_preferences ucp "
                 + "JOIN users u ON u.id = ucp.user_id "
                 + "WHERE ucp.user_id = ?",
@@ -149,14 +149,12 @@ public class WhatsAppNotificationService {
       recordLog(userId, templateCode, referenceId, "SENT", msgId, null);
     } catch (Exception ex) {
       log.warn(
-          "WhatsApp dispatch failed for user {} template {}; fallback to push: {}",
+          "WhatsApp dispatch failed for user {} template {}; fallback to push ({})",
           userId,
           templateCode,
-          ex.getMessage());
-      String detail =
-          ex.getMessage() != null
-              ? ex.getMessage().substring(0, Math.min(ex.getMessage().length(), 450))
-              : "Provider error";
+          ex.getClass().getSimpleName());
+      // Provider error bodies may contain recipient details, access tokens, or message content.
+      String detail = "Provider dispatch failed (" + ex.getClass().getSimpleName() + ")";
       recordLog(userId, templateCode, referenceId, "FAILED", null, detail);
     }
   }

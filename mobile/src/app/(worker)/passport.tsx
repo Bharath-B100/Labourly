@@ -118,7 +118,7 @@ export default function WorkerPassportScreen() {
 
   const handleOpenPrintable = async () => {
     if (!passport || !passport.shareEnabled) return;
-    const certUrl = `${environment.apiUrl}/api/v1/passport/public/${passport.publicSlug}/pdf`;
+    const certUrl = `${environment.apiUrl}/api/v1/passport/public/${encodeURIComponent(passport.publicSlug)}/pdf`;
     try {
       await Linking.openURL(certUrl);
     } catch {

@@ -12,6 +12,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
 import type { Draft } from '../../onboarding/profile';
 import data from '../../location/india-cities.json';
+import { indiaStates } from '../../location/indiaCities';
 
 export default function Profile() {
   const router = useRouter();
@@ -37,8 +38,15 @@ export default function Profile() {
   });
 
   const profileQuery = useQuery({
-    queryKey: ['my-customer-profile', session?.userId],
-    queryFn: () => apiJson<Draft>('/api/v1/profile/customer'),
+    queryKey: [
+      'my-customer-profile',
+      session?.userId,
+      session?.onboardingState,
+    ],
+    queryFn: () =>
+      session?.onboardingState === 'COMPLETED'
+        ? apiJson<Draft>('/api/v1/profile/customer')
+        : apiJson<Draft>('/api/v1/onboarding'),
     enabled: !!session?.userId,
     staleTime: 60_000,
   });
@@ -46,10 +54,22 @@ export default function Profile() {
   const profileData = profileQuery.data?.data;
   const canSwitchToWorker = hasRole(session, 'WORKER');
 
-  const handleFindWorkersInCity = (cityName: string, _state: string) => {
-    const matchedCity = data.cities.find(
-      (c) => c.name.toLowerCase() === cityName.toLowerCase(),
+  const handleFindWorkersInCity = (cityName: string, state: string) => {
+    const normalizedCity = cityName.trim().toLowerCase();
+    const normalizedState = state.trim().toLowerCase();
+    const matchedState = normalizedState
+      ? indiaStates.find(
+          (item) =>
+            item.name.toLowerCase() === normalizedState ||
+            item.code.toLowerCase() === normalizedState,
+        )
+      : undefined;
+    const candidates = data.cities.filter(
+      (c) =>
+        c.name.toLowerCase() === normalizedCity &&
+        (!matchedState || c.stateCode === matchedState.code),
     );
+    const matchedCity = candidates.length === 1 ? candidates[0] : undefined;
     if (matchedCity) {
       router.push({
         pathname: '/(customer)/discover',
@@ -66,11 +86,14 @@ export default function Profile() {
   return (
     <LabourlyMyProfileScreen
       user={{
+        accountId: session?.userId,
         fullName: profileData?.fullName || session?.fullName || 'Your account',
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
-        phone: session?.phone || session?.contactPhone,
+        phone: session?.contactPhone,
         role: 'Customer',
-        isPhoneVerified: Boolean(session?.phone),
+        // A saved contact number is not proof of verification. Labourly does
+        // not send an SMS verification code during account creation.
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,
@@ -87,10 +110,14 @@ export default function Profile() {
       }}
       onBack={() => router.back()}
       onEdit={() =>
-        router.push({
-          pathname: '/edit-profile',
-          params: { role: 'CUSTOMER' },
-        })
+        router.push(
+          session?.onboardingState === 'COMPLETED'
+            ? {
+                pathname: '/edit-profile',
+                params: { role: 'CUSTOMER' },
+              }
+            : '/complete-profile',
+        )
       }
       onLogout={async () => {
         await logout().catch(() => {});

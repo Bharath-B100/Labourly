@@ -81,6 +81,12 @@ public class ProfileService {
 
   @Transactional
   public UserView selectRole(UUID id, String selected) {
+    return selectRole(id, new UserController.RoleRequest(selected));
+  }
+
+  @Transactional
+  public UserView selectRole(UUID id, UserController.RoleRequest request) {
+    String selected = request == null ? null : request.role();
     if (!Set.of("CUSTOMER", "WORKER").contains(selected == null ? "" : selected))
       throw new IllegalArgumentException("Invalid role");
     lockUser(id);
@@ -88,13 +94,44 @@ public class ProfileService {
     String current = role(user);
     if (current != null && !current.equals(selected))
       throw new AccessDeniedException("Role is already selected");
+    boolean browseReady = request != null && Boolean.TRUE.equals(request.browseReady());
     if (current == null) {
       user.getRoles().add(new Role(selected));
       user.setOnboardingState("IN_PROGRESS");
-      user.setOnboardingStep("0");
-      sql.update("INSERT INTO onboarding_drafts(user_id,role) VALUES (?,?)", id, selected);
+      user.setOnboardingStep(browseReady ? "BROWSE_READY" : "0");
+      ProfileData seed =
+          browseReady
+              ? new ProfileData(
+                  blankToNull(user.getDisplayName()),
+                  "CUSTOMER".equals(selected) ? "HOMEOWNER" : null,
+                  null,
+                  "WORKER".equals(selected) ? "INDIVIDUAL" : null,
+                  null,
+                  null,
+                  List.of(),
+                  null,
+                  limitLength(blankToNull(request.state()), 8),
+                  limitLength(blankToNull(request.district()), 100),
+                  limitLength(blankToNull(request.city()), 100),
+                  limitLength(blankToNull(request.postalCode()), 20),
+                  "WORKER".equals(selected) ? "AVAILABLE" : null,
+                  null,
+                  null)
+              : empty();
+      sql.update(
+          "INSERT INTO onboarding_drafts(user_id,role,step,data) VALUES (?,?,0,?::jsonb)",
+          id,
+          selected,
+          encode(seed));
+    } else if (browseReady && !"COMPLETED".equals(user.getOnboardingState())) {
+      user.setOnboardingStep("BROWSE_READY");
     }
     return UserView.from(user);
+  }
+
+  private static String limitLength(String value, int max) {
+    if (value == null) return null;
+    return value.length() > max ? value.substring(0, max) : value;
   }
 
   @Transactional(readOnly = true)
@@ -291,7 +328,7 @@ public class ProfileService {
             UUID assetId = UUID.fromString(photoUrl.substring("/api/v1/media/".length()));
             if (!Boolean.TRUE.equals(
                 sql.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND owner_id=?)",
+                    "SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND owner_id=? AND entity_type IN ('PROFILE_AVATAR','WORKER_PORTFOLIO'))",
                     Boolean.class,
                     assetId,
                     userId)))

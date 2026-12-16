@@ -17,6 +17,7 @@ const userSchema = z.object({
     .nullable()
     .transform((value) => value ?? ''),
   contactPhone: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
   fullName: z.string().nullable(),
   roles: z.array(z.enum(['CUSTOMER', 'WORKER', 'ADMIN', 'CREW_LEAD'])),
   onboardingState: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']),
@@ -26,6 +27,7 @@ export type Session = {
   userId: string;
   phone: string;
   contactPhone?: string | null;
+  email?: string | null;
   fullName: string | null;
   roles: Role[];
   onboardingState: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
@@ -98,8 +100,11 @@ export function homeRoute(
   session: Session | null,
 ): '/' | '/auth/onboarding' | '/(customer)/home' | '/(worker)/opportunities' {
   if (!session) return '/';
-  if (session.onboardingState !== 'COMPLETED') return '/auth/onboarding';
+  const ready =
+    session.onboardingState === 'COMPLETED' ||
+    session.onboardingStep === 'BROWSE_READY';
+  if (!ready) return '/auth/onboarding';
   if (hasRole(session, 'CUSTOMER')) return '/(customer)/home';
   if (hasRole(session, 'WORKER')) return '/(worker)/opportunities';
-  return '/';
+  return '/auth/onboarding';
 }

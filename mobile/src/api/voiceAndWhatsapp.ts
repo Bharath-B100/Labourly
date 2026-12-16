@@ -1,5 +1,5 @@
-import { apiJson, environment } from './client';
-import { readCredentials } from '../auth/credentials';
+import { apiJson } from './client';
+import { multipartUploadWithAuth } from './multipartUpload';
 
 export interface VoiceSearchResult {
   tradeCode: string | null;
@@ -28,31 +28,35 @@ export async function parseVoiceSearchAudio(
   mimeType: string,
   lang = 'ta-IN',
 ): Promise<VoiceSearchResult> {
-  const creds = await readCredentials();
-  const form = new FormData();
-  form.append('audio', {
-    uri: fileUri,
-    name: `search-${Date.now()}.${mimeType.includes('webm') ? 'webm' : 'm4a'}`,
-    type: mimeType,
-  } as unknown as Blob);
-  form.append('lang', lang);
-
-  const res = await fetch(`${environment.apiUrl}/api/v1/voice/parse-search`, {
-    method: 'POST',
-    headers: creds?.accessToken
-      ? { Authorization: `Bearer ${creds.accessToken}` }
-      : undefined,
-    body: form,
+  const fileName = `search-${Date.now()}.${mimeType.includes('webm') ? 'webm' : 'm4a'}`;
+  const attempt = await multipartUploadWithAuth({
+    endpoint: '/api/v1/voice/parse-search',
+    buildForm: () => {
+      const form = new FormData();
+      form.append('audio', {
+        uri: fileUri,
+        name: fileName,
+        type: mimeType,
+      } as unknown as Blob);
+      form.append('lang', lang);
+      return form;
+    },
+    timeoutMs: 30_000,
+    networkErrorMessage:
+      'Network error while running voice search. Check your connection and retry.',
+    timeoutErrorMessage: 'Voice search timed out. Please try again.',
   });
-  if (!res.ok) {
-    const errBody = (await res.json().catch(() => null)) as {
-      message?: string;
-    } | null;
-    throw new Error(
-      errBody?.message || `Voice search unavailable (${res.status})`,
-    );
+  if (attempt.status < 200 || attempt.status >= 300) {
+    let message: string | undefined;
+    try {
+      const errBody = JSON.parse(attempt.responseText) as { message?: string };
+      message = errBody?.message;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new Error(message || `Voice search unavailable (${attempt.status})`);
   }
-  return (await res.json()) as VoiceSearchResult;
+  return JSON.parse(attempt.responseText) as VoiceSearchResult;
 }
 
 export function getVoiceQuickPhrases(): Promise<VoiceQuickPhrase[]> {

@@ -133,6 +133,7 @@ class AuthenticationIT {
   }
 
   @Autowired AuthService auth;
+  @Autowired in.nammacrew.user.UserRepository users;
   @Autowired JwtTokenProvider jwt;
   @Autowired CapturingOtp otp;
   @Autowired TestClock clock;
@@ -141,16 +142,24 @@ class AuthenticationIT {
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;
 
+  private final Map<String, UUID> testAccounts = new HashMap<>();
+
   @BeforeEach
   void reset() {
     sql.execute("TRUNCATE users,otp_challenges CASCADE");
+    testAccounts.clear();
     clock.now.set(Instant.now());
     otp.codes.clear();
   }
 
   AuthTokens login(String phone) {
-    auth.requestOtp(phone);
-    return auth.verifyOtp(phone, otp.codes.get(phone));
+    UUID existingId = testAccounts.get(phone);
+    var user =
+        existingId != null
+            ? users.findById(existingId).orElseThrow()
+            : users.saveAndFlush(new in.nammacrew.user.User(phone));
+    testAccounts.put(phone, user.getId());
+    return auth.createProviderSession(user);
   }
 
   JsonNode getJson(String path, AuthTokens tokens) throws Exception {
@@ -239,81 +248,13 @@ class AuthenticationIT {
   }
 
   @Test
-  void wrongAttemptsPersistAndLimitCannotBeBypassed() {
+  void legacyOtpServiceMethodsFailClosedWithGone() {
     String phone = "+919100000002";
-    auth.requestOtp(phone);
-    String bad = otp.codes.get(phone).equals("000000") ? "111111" : "000000";
-    for (int i = 1; i <= 3; i++) {
-      assertEquals(400, assertThrows(AuthFailure.class, () -> auth.verifyOtp(phone, bad)).status());
-      assertEquals(
-          i,
-          sql.queryForObject(
-              "SELECT attempts FROM otp_challenges WHERE phone=?", Integer.class, phone));
-    }
+    assertEquals(410, assertThrows(AuthFailure.class, () -> auth.requestOtp(phone)).status());
     assertEquals(
-        429,
-        assertThrows(AuthFailure.class, () -> auth.verifyOtp(phone, otp.codes.get(phone)))
-            .status());
-  }
-
-  @Test
-  void otpExpiryResendThrottleAndReuseAreEnforced() {
-    String phone = "+919100000003";
-    auth.requestOtp(phone);
-    String first = otp.codes.get(phone);
-    assertEquals(429, assertThrows(AuthFailure.class, () -> auth.requestOtp(phone)).status());
-    clock.advance(Duration.ofMinutes(5));
-    assertThrows(AuthFailure.class, () -> auth.verifyOtp(phone, first));
-    auth.requestOtp(phone);
-    var token = auth.verifyOtp(phone, otp.codes.get(phone));
-    assertNotNull(token.accessToken());
-    assertThrows(AuthFailure.class, () -> auth.verifyOtp(phone, otp.codes.get(phone)));
-    assertEquals(429, assertThrows(AuthFailure.class, () -> auth.requestOtp(phone)).status());
-  }
-
-  @Test
-  void concurrentOtpVerificationHasOneWinner() throws Exception {
-    String phone = "+919100000004";
-    auth.requestOtp(phone);
-    String code = otp.codes.get(phone);
-    try (var pool = Executors.newFixedThreadPool(2)) {
-      var barrier = new CyclicBarrier(2);
-      Callable<Boolean> call =
-          () -> {
-            barrier.await();
-            try {
-              auth.verifyOtp(phone, code);
-              return true;
-            } catch (AuthFailure e) {
-              return false;
-            }
-          };
-      var a = pool.submit(call);
-      var b = pool.submit(call);
-      assertNotEquals(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
-    }
-    assertEquals(1, sql.queryForObject("SELECT count(*) FROM auth_sessions", Integer.class));
-  }
-
-  @Test
-  void concurrentOtpRequestsAreThrottled() throws Exception {
-    try (var pool = Executors.newFixedThreadPool(2)) {
-      var barrier = new CyclicBarrier(2);
-      Callable<Integer> call =
-          () -> {
-            barrier.await();
-            try {
-              auth.requestOtp("+919100000005");
-              return 204;
-            } catch (AuthFailure e) {
-              return e.status();
-            }
-          };
-      var a = pool.submit(call);
-      var b = pool.submit(call);
-      assertEquals(
-          Set.of(204, 429), Set.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS)));
-    }
+        410, assertThrows(AuthFailure.class, () -> auth.verifyOtp(phone, "123456")).status());
+    assertEquals(0, sql.queryForObject("SELECT count(*) FROM otp_challenges", Integer.class));
+    assertEquals(0, sql.queryForObject("SELECT count(*) FROM auth_sessions", Integer.class));
   }
 
   @Test

@@ -9,7 +9,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,88 +20,75 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
-  private final OtpChallengeRepository otpRepository;
   private final RefreshTokenRepository tokenRepository;
   private final AuthSessionRepository sessions;
   private final UserRepository users;
   private final JwtTokenProvider jwt;
-  private final OtpProvider otpProvider;
-  private final PasswordEncoder encoder;
   private final JdbcTemplate sql;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
   public AuthService(
-      OtpChallengeRepository otpRepository,
+      OtpChallengeRepository ignoredOtpRepository,
       RefreshTokenRepository tokenRepository,
       AuthSessionRepository sessions,
       UserRepository users,
       JwtTokenProvider jwt,
-      OtpProvider otpProvider,
-      PasswordEncoder encoder,
+      OtpProvider ignoredOtpProvider,
+      PasswordEncoder ignoredEncoder,
       JdbcTemplate sql,
       Clock clock) {
-    this.otpRepository = otpRepository;
     this.tokenRepository = tokenRepository;
     this.sessions = sessions;
     this.users = users;
     this.jwt = jwt;
-    this.otpProvider = otpProvider;
-    this.encoder = encoder;
     this.sql = sql;
     this.clock = clock;
+  }
+
+  public record PhoneCheckResult(boolean exists, String phone, String message) {}
+
+  String normalizePhoneStrict(String raw) {
+    String compact = raw == null ? "" : raw.replaceAll("[\\s()-]", "");
+    String phone = compact.matches("[6-9][0-9]{9}") ? "+91" + compact : compact;
+    if (!phone.matches("\\+[1-9][0-9]{7,14}"))
+      throw new AuthFailure(400, "Enter a valid phone number, including country code.");
+    return phone;
+  }
+
+  @Transactional(readOnly = true)
+  public PhoneCheckResult checkPhone(String rawPhone) {
+    throw legacySignInDisabled();
+  }
+
+  @Transactional
+  public AuthTokens registerWithEmail(
+      String rawPhone, String rawEmail, String password, String fullName) {
+    throw legacySignInDisabled();
+  }
+
+  @Transactional
+  public AuthTokens loginWithEmail(String rawEmail, String password) {
+    throw legacySignInDisabled();
+  }
+
+  private AuthFailure legacySignInDisabled() {
+    return new AuthFailure(
+        410, "Use Google sign-in. Phone and email/password sign-in are unavailable.");
   }
 
   private java.time.Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
-  private void lockPhone(String phone) {
-    if (phone == null || !phone.matches("\\+[1-9][0-9]{7,14}"))
-      throw new AuthFailure(400, "Enter a valid international phone number.");
-    sql.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", phone);
-  }
-
   @Transactional
   public void requestOtp(String phone) {
-    lockPhone(phone);
-    var now = now();
-    otpRepository
-        .findFirstByPhoneOrderByCreatedAtDesc(phone)
-        .ifPresent(
-            c -> {
-              if (c.getCreatedAt().isAfter(now.minus(60, ChronoUnit.SECONDS)))
-                throw new AuthFailure(
-                    429, "Please wait 60 seconds before requesting another code.");
-            });
-    String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
-    var challenge =
-        new OtpChallenge(phone, encoder.encode(code), now.plus(5, ChronoUnit.MINUTES), now);
-    otpRepository.save(challenge);
-    otpProvider.sendOtp(phone, code);
+    throw legacySignInDisabled();
   }
 
   @Transactional(noRollbackFor = AuthFailure.class)
   public AuthTokens verifyOtp(String phone, String code) {
-    lockPhone(phone);
-    if (code == null || !code.matches("[0-9]{6}"))
-      throw new AuthFailure(400, "Enter the six-digit code.");
-    var challenge =
-        otpRepository
-            .findFirstByPhoneOrderByCreatedAtDesc(phone)
-            .orElseThrow(() -> new AuthFailure(400, "Code is invalid, expired or already used."));
-    if (challenge.isVerified() || !challenge.getExpiresAt().isAfter(now()))
-      throw new AuthFailure(400, "Code is invalid, expired or already used.");
-    if (challenge.getAttempts() >= challenge.getMaxAttempts())
-      throw new AuthFailure(429, "Maximum verification attempts reached. Request a new code.");
-    challenge.incrementAttempts();
-    if (!otpProvider.verifyOtp(code, challenge.getCodeHash(), encoder))
-      throw new AuthFailure(400, "Code is invalid, expired or already used.");
-    challenge.setVerified(true);
-    var user = users.findByPhone(phone).orElseGet(() -> users.save(new User(phone)));
-    if (isDisabled(user)) throw new AuthFailure(403, "This account is unavailable.");
-    var session = sessions.save(new AuthSession(user, now(), now().plus(30, ChronoUnit.DAYS)));
-    return tokens(session);
+    throw legacySignInDisabled();
   }
 
   @Transactional(noRollbackFor = AuthFailure.class)

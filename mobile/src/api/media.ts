@@ -1,8 +1,12 @@
 import { apiJson, environment } from './client';
-import { readCredentials } from '../auth/credentials';
+import { multipartUploadWithAuth } from './multipartUpload';
 
 export type MediaEntityType =
-  'REQUIREMENT' | 'WORKER_PORTFOLIO' | 'PROFILE_AVATAR' | 'DISPUTE_EVIDENCE';
+  | 'REQUIREMENT'
+  | 'WORKER_PORTFOLIO'
+  | 'PROFILE_AVATAR'
+  | 'DISPUTE_EVIDENCE'
+  | 'CHAT_IMAGE';
 
 export interface MediaAssetView {
   id: string;
@@ -109,79 +113,6 @@ function parseErrorDetail(status: number, bodyText: string): string {
   return `Upload failed (${status}). Please try again.`;
 }
 
-function uploadWithXhr(params: {
-  url: string;
-  token?: string;
-  form: FormData;
-  onProgress?: (percent: number) => void;
-}): Promise<{ status: number; responseText: string }> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', params.url);
-    if (params.token) {
-      xhr.setRequestHeader('Authorization', `Bearer ${params.token}`);
-    }
-    if (xhr.upload && params.onProgress) {
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && event.total > 0) {
-          const pct = Math.min(
-            99,
-            Math.max(1, Math.round((event.loaded / event.total) * 100)),
-          );
-          params.onProgress?.(pct);
-        }
-      };
-    }
-    xhr.onload = () => {
-      resolve({ status: xhr.status, responseText: xhr.responseText ?? '' });
-    };
-    xhr.onerror = () => {
-      reject(
-        new Error(
-          'Network error while uploading photo. Check your connection and retry.',
-        ),
-      );
-    };
-    xhr.ontimeout = () => {
-      reject(
-        new Error('Photo upload timed out. Check your connection and retry.'),
-      );
-    };
-    xhr.timeout = 60_000;
-    xhr.send(params.form);
-  });
-}
-
-async function sendUploadOnce(params: {
-  uri: string;
-  file?: Blob;
-  fileName?: string;
-  mimeType: string;
-  entityType: MediaEntityType;
-  entityId?: string;
-  token?: string;
-  onProgress?: (percent: number) => void;
-}): Promise<{ status: number; responseText: string }> {
-  const targetUrl = `${environment.apiUrl}/api/v1/media/upload`;
-  const form = buildUploadForm(params);
-  if (params.onProgress && typeof XMLHttpRequest !== 'undefined') {
-    return uploadWithXhr({
-      url: targetUrl,
-      token: params.token,
-      form,
-      onProgress: params.onProgress,
-    });
-  }
-  const res = await fetch(targetUrl, {
-    method: 'POST',
-    headers: params.token
-      ? { Authorization: `Bearer ${params.token}` }
-      : undefined,
-    body: form,
-  });
-  return { status: res.status, responseText: await res.text() };
-}
-
 export async function uploadImageFile(params: {
   uri: string;
   file?: Blob;
@@ -199,29 +130,17 @@ export async function uploadImageFile(params: {
   });
   params.onProgress?.(5);
 
-  let creds = await readCredentials();
-  let attempt = await sendUploadOnce({
-    ...params,
-    mimeType,
-    token: creds?.accessToken,
+  const attempt = await multipartUploadWithAuth({
+    endpoint: '/api/v1/media/upload',
+    buildForm: () => buildUploadForm({ ...params, mimeType }),
+    hasBlobFile: Boolean(params.file),
+    timeoutMs: 60_000,
+    networkErrorMessage:
+      'Network error while uploading photo. Check your connection and retry.',
+    timeoutErrorMessage:
+      'Photo upload timed out. Check your connection and retry.',
+    onProgress: params.onProgress,
   });
-
-  if (attempt.status === 401) {
-    // Trigger locked refresh flow via lightweight authenticated probe before one retry.
-    try {
-      await apiJson('/api/v1/users/me');
-      creds = await readCredentials();
-      if (creds?.accessToken) {
-        attempt = await sendUploadOnce({
-          ...params,
-          mimeType,
-          token: creds.accessToken,
-        });
-      }
-    } catch {
-      throw new Error('Your session expired. Sign in again to upload.');
-    }
-  }
 
   if (attempt.status < 200 || attempt.status >= 300) {
     throw new Error(parseErrorDetail(attempt.status, attempt.responseText));

@@ -18,41 +18,8 @@ export interface ProjectItem {
   totalWorkers: number;
 }
 
-const DEFAULT_PROJECTS: ProjectItem[] = [
-  {
-    id: 'proj-1',
-    title: 'Residential Building',
-    status: 'Ongoing',
-    tradeAndWorkers: 'Masons • 3 Workers',
-    dateRange: '12 Apr - 26 Apr, 2025',
-    avatarEmojis: ['👷🏾', '👷🏽', '👷🏻'],
-    currentWorkers: 3,
-    totalWorkers: 3,
-  },
-  {
-    id: 'proj-2',
-    title: 'Office Renovation',
-    status: 'Upcoming',
-    tradeAndWorkers: 'Carpenters • 2 Workers',
-    dateRange: '1 May - 30 May, 2025',
-    avatarEmojis: ['👷🏾', '👷🏼'],
-    currentWorkers: 0,
-    totalWorkers: 2,
-  },
-  {
-    id: 'proj-3',
-    title: 'Villa Construction',
-    status: 'Ongoing',
-    tradeAndWorkers: 'Helpers • 4 Workers',
-    dateRange: '10 Apr - 10 May, 2025',
-    avatarEmojis: ['👷🏼', '👷🏽', '👷🏾'],
-    currentWorkers: 4,
-    totalWorkers: 4,
-  },
-];
-
 const FILTER_TABS: { key: ProjectFilterTab; label: string }[] = [
-  { key: 'active', label: 'Active (3)' },
+  { key: 'active', label: 'Active' },
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
@@ -66,7 +33,7 @@ const NAV_TABS: { key: BottomNavTab; label: string; icon: string }[] = [
 ];
 
 export interface LabourlyMyProjectsScreenProps {
-  projects?: ProjectItem[];
+  projects: ProjectItem[];
   initialTab?: ProjectFilterTab;
   initialNav?: BottomNavTab;
   onTabChange?: (tab: ProjectFilterTab) => void;
@@ -75,7 +42,7 @@ export interface LabourlyMyProjectsScreenProps {
 }
 
 export function LabourlyMyProjectsScreen({
-  projects = DEFAULT_PROJECTS,
+  projects,
   initialTab = 'active',
   initialNav = 'jobs',
   onTabChange,
@@ -103,6 +70,9 @@ export function LabourlyMyProjectsScreen({
       : activeTab === 'completed'
         ? projects.filter((p) => p.status === 'Completed')
         : projects.filter((p) => p.status === 'Cancelled');
+  const activeProjectCount = projects.filter(
+    (project) => project.status === 'Ongoing' || project.status === 'Upcoming',
+  ).length;
 
   return (
     <SafeAreaView
@@ -136,7 +106,9 @@ export function LabourlyMyProjectsScreen({
                     isActive && styles.filterPillTextActive,
                   ]}
                 >
-                  {tab.label}
+                  {tab.key === 'active'
+                    ? `${tab.label} (${activeProjectCount})`
+                    : tab.label}
                 </Text>
               </AnimatedPressable>
             );

@@ -12,11 +12,22 @@ public class User {
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
 
-  @Column(unique = true, length = 16)
+  // Legacy column retained for schema compatibility; migration V33 clears it.
+  // Do not use it for account ownership, login, or uniqueness checks.
+  @Column(length = 16)
   private String phone;
 
   @Column(name = "contact_phone", length = 16)
   private String contactPhone;
+
+  @Column(length = 255)
+  private String email;
+
+  @Column(name = "password_hash", length = 255)
+  private String passwordHash;
+
+  @Column(name = "auth_provider", nullable = false, length = 24)
+  private String authProvider = "GOOGLE";
 
   public String getContactPhone() {
     return contactPhone;
@@ -54,7 +65,9 @@ public class User {
   protected User() {}
 
   public User(String phone) {
-    this.phone = phone;
+    // Compatibility constructor for existing seed/test helpers. New account
+    // identity is created only from a verified Google subject.
+    this.contactPhone = phone;
   }
 
   public UUID getId() {
@@ -95,6 +108,30 @@ public class User {
 
   public void setOnboardingStep(String onboardingStep) {
     this.onboardingStep = onboardingStep;
+  }
+
+  public String getEmail() {
+    return email;
+  }
+
+  public void setEmail(String email) {
+    this.email = email;
+  }
+
+  public String getPasswordHash() {
+    return passwordHash;
+  }
+
+  public void setPasswordHash(String passwordHash) {
+    this.passwordHash = passwordHash;
+  }
+
+  public String getAuthProvider() {
+    return authProvider;
+  }
+
+  public void setAuthProvider(String authProvider) {
+    this.authProvider = authProvider;
   }
 
   public Set<Role> getRoles() {

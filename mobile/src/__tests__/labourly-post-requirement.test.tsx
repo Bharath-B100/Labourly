@@ -22,6 +22,13 @@ describe('LabourlyPostRequirementScreen', () => {
 
     await render(
       <LabourlyPostRequirementScreen
+        initialState={{
+          jobTitle: 'Mason for residential construction',
+          skill: 'Mason',
+          location: 'Coimbatore, Tamil Nadu',
+          startDate: '12 Dec 2026',
+          workerCount: 3,
+        }}
         onBack={handleBack}
         onSubmit={handleSubmit}
       />,

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   requestGoogleChallenge,
+  setToken,
   verifyAdminSession,
   verifyGoogleLogin,
 } from './api';
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => setToken(null));
 afterEach(() => vi.unstubAllGlobals());
 
 test('Google challenge returns challenge and nonce pair', async () => {

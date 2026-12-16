@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { cleanup, render, screen } from '@testing-library/react-native';
 import { BookingWageGuaranteeCard } from '../components/BookingWageGuaranteeCard';
 import { LabourlyWalletScreen } from '../components/LabourlyWalletScreen';
 import { formatPaiseInr } from '../api/payments';
@@ -47,7 +41,7 @@ test('BookingWageGuaranteeCard hides completely when flag is OFF', async () => {
   expect(screen.queryByText(/Wage Protected Escrow/)).toBeNull();
 });
 
-test('BookingWageGuaranteeCard renders transparent fee breakdown and checkout when flag is ON', async () => {
+test('BookingWageGuaranteeCard does not offer unavailable payment checkout', async () => {
   (paymentsApi.getBookingPayment as jest.Mock).mockResolvedValue({
     contractId: 'c1',
     bookingId: 'b1',
@@ -72,16 +66,6 @@ test('BookingWageGuaranteeCard renders transparent fee breakdown and checkout wh
     transfers: [],
     ledgerEntries: [],
   });
-  (paymentsApi.initiateBookingCheckout as jest.Mock).mockResolvedValue({
-    bookingId: 'b1',
-    paymentId: 'p1',
-    providerOrderId: 'order_123',
-    amountPaise: 200000,
-    currency: 'INR',
-    razorpayKeyId: 'rzp_test_1',
-    paymentDueAt: '2026-11-25T12:00:00Z',
-  });
-
   await render(
     <BookingWageGuaranteeCard
       bookingId="b1"
@@ -94,12 +78,13 @@ test('BookingWageGuaranteeCard renders transparent fee breakdown and checkout wh
   expect(screen.getByText('₹160')).toBeTruthy();
   expect(screen.getByText('₹1,840')).toBeTruthy();
 
-  await fireEvent.press(
-    screen.getByRole('button', { name: /Pay Safely via UPI/i }),
-  );
-  await waitFor(() =>
-    expect(paymentsApi.initiateBookingCheckout).toHaveBeenCalledWith('b1'),
-  );
+  expect(
+    screen.getByText(/Payments are not available in Labourly yet/i),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /Pay Safely via UPI/i }),
+  ).toBeNull();
+  expect(paymentsApi.initiateBookingCheckout).not.toHaveBeenCalled();
 });
 
 test('LabourlyWalletScreen loads live escrow & UPI payout form when enabledOverride=true', async () => {

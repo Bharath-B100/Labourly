@@ -26,7 +26,7 @@ export function LabourlyOnboardingScreen({
             Reliable Labour{'\n'}for Every Project
           </Text>
           <Text style={styles.subtitle}>
-            Find skilled, verified labourers{'\n'}in your city. Hire in minutes.
+            Find skilled workers{'\n'}in your city. Compare before you hire.
           </Text>
         </View>
 

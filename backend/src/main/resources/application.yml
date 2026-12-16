@@ -59,7 +59,7 @@ payments:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
-    route-enabled: ${RAZORPAY_ROUTE_ENABLED:true}
+    route-enabled: ${RAZORPAY_ROUTE_ENABLED:false}
 labourly:
   launch:
     pilot-state-code: ${LAUNCH_STATE_CODE:TN}
@@ -87,3 +87,8 @@ labourly:
     public-base-url: ${PASSPORT_PUBLIC_BASE_URL:https://labourly.in}
     export-signing-secret: ${FINANCIAL_EXPORT_SIGNING_SECRET:}
     # TODO(LEGAL): Enable FEATURE_FINANCIAL_EXPORT only after DPDP Act consent & partner agreements.
+webrtc:
+  stun-urls: ${WEBRTC_STUN_URLS:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+  turn-url: ${WEBRTC_TURN_URL:}
+  turn-username: ${WEBRTC_TURN_USERNAME:}
+  turn-credential: ${WEBRTC_TURN_CREDENTIAL:}

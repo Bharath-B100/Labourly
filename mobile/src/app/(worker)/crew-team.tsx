@@ -39,7 +39,7 @@ export default function CrewTeamScreen() {
   const [busy, setBusy] = useState(false);
 
   const [newTeamName, setNewTeamName] = useState('');
-  const [invitePhone, setInvitePhone] = useState('');
+  const [inviteWorkerId, setInviteWorkerId] = useState('');
   const [inviteRoleLabel, setInviteRoleLabel] = useState('HELPER');
   const [draftSplits, setDraftSplits] = useState<Record<string, number>>({});
 
@@ -132,20 +132,25 @@ export default function CrewTeamScreen() {
   };
 
   const handleInvite = async (teamId: string) => {
-    if (invitePhone.trim().length < 10) {
+    const workerId = inviteWorkerId.trim();
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        workerId,
+      )
+    ) {
       Alert.alert(
-        'Invalid Number',
-        'Enter the helper worker 10-digit mobile number.',
+        'Worker ID needed',
+        'Enter the helper’s Labourly account ID. Contact numbers are optional and unverified, so they cannot be used to select an account.',
       );
       return;
     }
     setBusy(true);
     try {
       await inviteCrewMember(teamId, {
-        phone: invitePhone.trim(),
+        workerId,
         roleLabel: inviteRoleLabel,
       });
-      setInvitePhone('');
+      setInviteWorkerId('');
       Alert.alert(
         'Invite Sent',
         'Your helper must accept the invitation from their app before joining Crew bids.',
@@ -668,7 +673,7 @@ export default function CrewTeamScreen() {
                     </AnimatedPressable>
                   )}
 
-                  {/* Invite helper by phone */}
+                  {/* Invite helper by stable Labourly account ID */}
                   <View
                     style={{
                       borderTopWidth: 1,
@@ -685,7 +690,10 @@ export default function CrewTeamScreen() {
                       }}
                     >
                       +{' '}
-                      {t('inviteHelperPhone', 'Invite Helper by Mobile Number')}
+                      {t(
+                        'inviteHelperId',
+                        'Invite Helper by Labourly Account ID',
+                      )}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {(['HELPER', 'SENIOR_TECH', 'APPRENTICE'] as const).map(
@@ -717,13 +725,20 @@ export default function CrewTeamScreen() {
                         ),
                       )}
                     </View>
+                    <Text
+                      style={{ color: '#475569', fontSize: 12, lineHeight: 17 }}
+                    >
+                      Ask the worker to share their account ID from Profile.
+                      Phone numbers are optional and unverified.
+                    </Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TextInput
-                        placeholder="10-digit phone (e.g. 9876543210)"
+                        placeholder="Worker account ID"
                         placeholderTextColor="#6B7280"
-                        keyboardType="phone-pad"
-                        value={invitePhone}
-                        onChangeText={setInvitePhone}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        value={inviteWorkerId}
+                        onChangeText={setInviteWorkerId}
                         style={{
                           flex: 1,
                           minHeight: 48,

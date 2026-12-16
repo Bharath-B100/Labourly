@@ -16,7 +16,11 @@ import org.springframework.stereotype.Component;
 /** Only the pinned Google JWKS endpoint is trusted. No token-controlled URLs or shared secrets. */
 @Component
 public class GoogleTokenVerifier {
-  public record Identity(String subject, String name) {}
+  public record Identity(String subject, String name, String email) {
+    public Identity(String subject, String name) {
+      this(subject, name, null);
+    }
+  }
 
   private final String audience;
   private final Clock clock;
@@ -79,9 +83,20 @@ public class GoogleTokenVerifier {
           || nonce == null
           || !nonce.equals(c.get("nonce", String.class))) throw new IllegalArgumentException();
       String name = c.get("name", String.class);
+      String email = null;
+      if (Boolean.TRUE.equals(c.get("email_verified", Boolean.class))) {
+        String rawEmail = c.get("email", String.class);
+        if (rawEmail != null) {
+          String trimmed = rawEmail.strip().toLowerCase(Locale.ROOT);
+          if (!trimmed.isEmpty() && trimmed.length() <= 255) {
+            email = trimmed;
+          }
+        }
+      }
       return new Identity(
           c.getSubject(),
-          name == null ? null : name.strip().substring(0, Math.min(name.strip().length(), 120)));
+          name == null ? null : name.strip().substring(0, Math.min(name.strip().length(), 120)),
+          email);
     } catch (RuntimeException ex) {
       throw new AuthFailure(401, "Google sign-in could not be verified.");
     }

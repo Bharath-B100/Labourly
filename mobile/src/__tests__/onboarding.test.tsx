@@ -371,7 +371,7 @@ test('dual-role editor requires an explicit authorized role before reading data'
   expect(apiJson).not.toHaveBeenCalledWith('/api/v1/profile/worker');
 });
 
-test('primary login offers Google without a phone or OTP login path', async () => {
+test('primary auth uses Google sign-in with optional phone note and working legal links', async () => {
   jest.mocked(Linking.openURL).mockResolvedValue(true);
   await render(
     <QueryClientProvider client={client}>
@@ -381,8 +381,12 @@ test('primary login offers Google without a phone or OTP login path', async () =
   expect(
     screen.getByRole('button', { name: 'Continue with Google' }),
   ).toBeTruthy();
-  expect(screen.queryByText(/mobile number|phone account|OTP/i)).toBeNull();
-  expect(screen.queryByRole('button', { name: /phone/i })).toBeNull();
+  expect(screen.getByText('Phone number is optional')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Register' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Login' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /OTP/i })).toBeNull();
+  expect(screen.queryByLabelText('Email address')).toBeNull();
+  expect(screen.queryByLabelText('Password')).toBeNull();
   await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
   await fireEvent.press(
     screen.getByRole('link', { name: 'Terms & Conditions' }),

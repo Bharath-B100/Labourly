@@ -15,11 +15,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { getTrades } from '../../api/marketplace';
+import { getTrades, searchWorkers } from '../../api/marketplace';
 import { apiJson } from '../../api/client';
 import type { Draft } from '../../onboarding/profile';
+import { useSession } from '../../auth/session';
+import {
+  hydrateOnboardingPermissions,
+  useOnboardingPermissionsState,
+} from '../../auth/permissions';
 import { Action, AnimatedPressable } from '../../components/ui';
 import { palette, LabourlyLogo } from '../../components/theme';
+import { WorkerCard } from '../../components/WorkerCard';
 import { NotificationBell } from '../../components/NotificationBell';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import {
@@ -32,6 +38,7 @@ import {
 } from '../../components/HomeBottomSheets';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { formatNetworkError } from '../../utils/networkError';
 import { getDefaultWorkerAvatar } from '../../assets/defaultAvatars';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
 import { detectDeviceLocation } from '../../location/deviceLocation';
@@ -50,6 +57,11 @@ interface WorkRowItem {
 
 export default function CustomerHome() {
   const router = useRouter();
+  const session = useSession((s) => s.session);
+  const isBrowseOnlyProfile =
+    session?.onboardingState === 'IN_PROGRESS' &&
+    session?.onboardingStep === 'BROWSE_READY';
+  const onboardingPerms = useOnboardingPermissionsState(session?.userId);
   const { features } = useAppConfig();
   const { t } = useAppLanguage();
   const { width, fontScale } = useWindowDimensions();
@@ -58,6 +70,7 @@ export default function CustomerHome() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [showAllTrades, setShowAllTrades] = useState(false);
+  const [showAllWorkersFallback, setShowAllWorkersFallback] = useState(false);
 
   const [locationOpen, setLocationOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -81,6 +94,7 @@ export default function CustomerHome() {
     setGpsLabel('');
     setDetectingGps(false);
     setGpsError('');
+    setShowAllWorkersFallback(false);
   };
 
   const [districtLabel, setDistrictLabel] = useState<string>('');
@@ -119,13 +133,41 @@ export default function CustomerHome() {
   const cities = citiesForState(stateCode);
   const city = cities.find((item) => item.id === cityId);
 
-  // Request device location once on mount and keep user manual overrides higher priority.
+  // Hydrate saved permission location first, then fall back to one-time device location if needed.
   useEffect(() => {
     let active = true;
     const requests = locationVersion;
     const version = ++requests.current;
     (async () => {
       try {
+        const cached = await hydrateOnboardingPermissions(session?.userId);
+        if (active && version === requests.current && cached.location) {
+          if (
+            cached.location.latitude != null &&
+            cached.location.longitude != null
+          ) {
+            setGps({
+              latitude: cached.location.latitude,
+              longitude: cached.location.longitude,
+            });
+            setGpsLabel(
+              cached.location.label ||
+                [cached.location.city, cached.location.stateName]
+                  .filter(Boolean)
+                  .join(', ') ||
+                'Current phone location',
+            );
+            return;
+          }
+          if (cached.location.stateCode && cached.location.cityId) {
+            setSelection({
+              stateCode: cached.location.stateCode,
+              cityId: cached.location.cityId,
+            });
+            setDistrictLabel(cached.location.city || '');
+            return;
+          }
+        }
         const res = await detectDeviceLocation();
         if (
           active &&
@@ -148,16 +190,71 @@ export default function CustomerHome() {
       active = false;
       ++requests.current;
     };
-  }, []);
+  }, [session?.userId]);
+
+  const effectiveGps =
+    gps ??
+    (!selection &&
+    onboardingPerms.location?.latitude != null &&
+    onboardingPerms.location?.longitude != null
+      ? {
+          latitude: onboardingPerms.location.latitude,
+          longitude: onboardingPerms.location.longitude,
+        }
+      : null);
 
   const catalogue = useQuery({
     queryKey: ['discovery-trades'],
     queryFn: getTrades,
   });
 
-  const refreshing = profileQuery.isFetching || catalogue.isFetching;
+  const nearbyWorkersQuery = useQuery({
+    queryKey: [
+      'home-nearby-workers',
+      effectiveGps?.latitude ?? null,
+      effectiveGps?.longitude ?? null,
+      city?.id ?? null,
+      homeFilters.tradeId || null,
+      homeFilters.availability,
+      showAllWorkersFallback,
+    ],
+    queryFn: async () => {
+      const useLocationFilter =
+        !showAllWorkersFallback && Boolean(effectiveGps || city?.id);
+      const res = await searchWorkers({
+        ...(homeFilters.tradeId ? { tradeId: homeFilters.tradeId } : {}),
+        ...(useLocationFilter && effectiveGps
+          ? {
+              nearby: true,
+              lat: effectiveGps.latitude,
+              lng: effectiveGps.longitude,
+              radiusKm: Number(homeFilters.radius) || 30,
+            }
+          : useLocationFilter && city?.id
+            ? {
+                cityId: city.id,
+                lat: city.latitude,
+                lng: city.longitude,
+              }
+            : {}),
+        availability: homeFilters.availability,
+        size: 6,
+      });
+      return res ?? { items: [], total: 0, page: 0, size: 6 };
+    },
+    staleTime: 30_000,
+  });
+
+  const refreshing =
+    profileQuery.isFetching ||
+    catalogue.isFetching ||
+    nearbyWorkersQuery.isFetching;
   const refreshHome = () => {
-    void Promise.all([profileQuery.refetch(), catalogue.refetch()]);
+    void Promise.all([
+      profileQuery.refetch(),
+      catalogue.refetch(),
+      nearbyWorkersQuery.refetch(),
+    ]);
   };
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -190,8 +287,11 @@ export default function CustomerHome() {
         ...(activeFilters.radius !== '15'
           ? { radius: activeFilters.radius }
           : {}),
-        ...(gps
-          ? { lat: String(gps.latitude), lng: String(gps.longitude) }
+        ...(effectiveGps
+          ? {
+              lat: String(effectiveGps.latitude),
+              lng: String(effectiveGps.longitude),
+            }
           : city
             ? { cityId: city.id, stateCode }
             : {}),
@@ -466,6 +566,28 @@ export default function CustomerHome() {
             { maxWidth: width >= 600 ? 760 : undefined },
           ]}
         >
+          {isBrowseOnlyProfile && (
+            <View style={styles.completeProfileBanner}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.completeProfileTitle}>
+                  Complete your Hire profile
+                </Text>
+                <Text style={styles.completeProfileSub}>
+                  Add your name & customer details anytime to post projects and
+                  book workers.
+                </Text>
+              </View>
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel="Complete Profile"
+                onPress={() => router.push('/complete-profile')}
+                style={styles.completeProfileBtn}
+              >
+                <Text style={styles.completeProfileBtnText}>Finish Setup</Text>
+              </AnimatedPressable>
+            </View>
+          )}
+
           {/* Section 1: Find Your Crew */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeaderRow}>
@@ -631,7 +753,83 @@ export default function CustomerHome() {
             </AnimatedPressable>
           </View>
 
-          {/* Section 3: Primary Hero CTA Card */}
+          {/* Section 3: Workers Available in Your Location */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeaderRow}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                {showAllWorkersFallback
+                  ? 'More workers to explore'
+                  : effectiveGps || city
+                    ? `Workers near ${locationDisplay}`
+                    : 'Discover workers'}
+              </Text>
+              <AnimatedPressable
+                accessibilityRole="button"
+                onPress={() => discover()}
+                hitSlop={6}
+                style={styles.viewAllButton}
+              >
+                <Text style={styles.viewAllText}>See all</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={15}
+                  color={HOME_COLORS.secondaryText}
+                />
+              </AnimatedPressable>
+            </View>
+
+            {nearbyWorkersQuery.isPending && (
+              <Text style={styles.statusMessage}>
+                {effectiveGps || city
+                  ? `Finding workers near ${locationDisplay}…`
+                  : 'Loading workers…'}
+              </Text>
+            )}
+
+            {nearbyWorkersQuery.isError && (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="alert" style={styles.stateCardText}>
+                  {formatNetworkError(
+                    nearbyWorkersQuery.error,
+                    'Nearby workers could not be loaded. Check your connection and try again.',
+                  )}
+                </Text>
+                <Action
+                  label="Retry nearby workers"
+                  variant="secondary"
+                  onPress={() => void nearbyWorkersQuery.refetch()}
+                />
+              </View>
+            )}
+
+            {nearbyWorkersQuery.isSuccess &&
+              nearbyWorkersQuery.data.items.length === 0 && (
+                <View style={styles.stateCard}>
+                  <Text style={styles.stateCardText}>
+                    {showAllWorkersFallback
+                      ? 'No registered workers match your current filters yet.'
+                      : `No workers found in ${locationDisplay} right now.`}
+                  </Text>
+                  {!showAllWorkersFallback && (
+                    <Action
+                      label="Show all available workers"
+                      variant="secondary"
+                      onPress={() => setShowAllWorkersFallback(true)}
+                    />
+                  )}
+                </View>
+              )}
+
+            {(nearbyWorkersQuery.data?.items?.length ?? 0) > 0 && (
+              <View style={{ gap: 10 }}>
+                {nearbyWorkersQuery.data!.items.slice(0, 5).map((worker) => (
+                  <WorkerCard key={worker.id} worker={worker} />
+                ))}
+              </View>
+            )}
+          </View>
+
+          {/* Section 4: Primary Hero CTA Card */}
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Post a requirement"
@@ -1168,5 +1366,36 @@ const styles = StyleSheet.create({
   },
   surfacePressed: {
     backgroundColor: HOME_COLORS.secondaryBackground,
+  },
+  completeProfileBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FFC928',
+    borderWidth: 1.5,
+    borderRadius: 16,
+    padding: 14,
+  },
+  completeProfileTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: HOME_COLORS.ink,
+  },
+  completeProfileSub: {
+    fontSize: 12.5,
+    color: '#4B5563',
+    lineHeight: 17,
+  },
+  completeProfileBtn: {
+    backgroundColor: HOME_COLORS.ink,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  completeProfileBtnText: {
+    color: HOME_COLORS.yellow,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });

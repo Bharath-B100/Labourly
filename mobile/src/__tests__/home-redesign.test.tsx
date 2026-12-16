@@ -200,6 +200,26 @@ describe('CustomerHome redesign', () => {
     expect(mockPush).toHaveBeenCalledWith('/(customer)/chat');
   });
 
+  test('nearby worker errors provide a retry that recovers the section', async () => {
+    jest
+      .mocked(searchWorkers)
+      .mockRejectedValueOnce(new Error('Invalid search coordinates.'))
+      .mockResolvedValueOnce({ items: [], total: 0, page: 0, size: 6 });
+
+    await mount(<CustomerHome />);
+    await screen.findByRole('button', { name: 'Find Carpenter workers' });
+    await screen.findByText('Invalid search coordinates.');
+    await screen.findByRole('button', { name: 'Retry nearby workers' });
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Retry nearby workers' }),
+    );
+
+    await waitFor(() => expect(searchWorkers).toHaveBeenCalledTimes(2));
+    expect(
+      await screen.findByText(/No workers found in Choose your work location/),
+    ).toBeTruthy();
+  });
+
   test('location modal sheet opens without replacing categories, supports GPS detect & back close', async () => {
     jest
       .mocked(detectDeviceLocation)
@@ -335,6 +355,47 @@ describe('CustomerHome redesign', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'My Crew' }));
     expect(mockPush).toHaveBeenLastCalledWith('/(customer)/saved-workers');
+  });
+
+  test('selecting Chennai hub passes matching cityId and coordinates to searchWorkers and surfaces real API errors', async () => {
+    jest.mocked(searchWorkers).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 0,
+      size: 6,
+    });
+
+    await mount(<CustomerHome />);
+    await screen.findByRole('button', { name: 'Find Carpenter workers' });
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Choose work location' }),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Search in Chennai' }),
+    );
+
+    await waitFor(() =>
+      expect(searchWorkers).toHaveBeenLastCalledWith({
+        cityId: '1264527',
+        lat: 13.08784,
+        lng: 80.27847,
+        availability: 'ALL',
+        size: 6,
+      }),
+    );
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Find Electrician workers' }),
+    );
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(customer)/discover',
+      params: {
+        tradeId: 't2',
+        cityId: '1264527',
+        stateCode: '25',
+      },
+    });
   });
 
   test('DiscoverScreen honors availability and radius params forwarded from Home filter sheet', async () => {

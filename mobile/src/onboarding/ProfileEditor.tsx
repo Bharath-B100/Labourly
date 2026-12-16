@@ -595,9 +595,7 @@ function ProfileForm({
             Let&apos;s build your profile.
           </Text>
           <Text style={styles.heroSubtitle}>
-            {session?.phone
-              ? `Verified phone: ${session.phone}`
-              : 'Signed in securely. Choose how you want to use Labourly.'}
+            Signed in securely. Choose how you want to use Labourly.
           </Text>
         </View>
 
@@ -621,7 +619,7 @@ function ProfileForm({
                 I&apos;m here to hire talent
               </Text>
               <Text style={styles.roleCardDesc}>
-                Find verified skilled workers and crews in your area
+                Browse skilled workers and crews in your area
               </Text>
             </View>
             <Ionicons
@@ -794,14 +792,16 @@ function ProfileForm({
                 session?.fullName ||
                 (role === 'CUSTOMER' ? 'Customer account' : 'Worker account')}
             </Text>
-            {(session?.phone || session?.contactPhone) && (
+            {session?.contactPhone && (
               <Text style={styles.editHeroMeta}>
-                {session?.phone || session?.contactPhone}
+                {session.contactPhone} · Unverified contact
               </Text>
             )}
             <Text style={styles.editHeroStatus}>
-              {session?.phone ? 'Phone verified' : 'Signed in'} ·{' '}
-              {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
+              {session?.contactPhone
+                ? 'Optional contact number not verified'
+                : 'Signed in securely'}{' '}
+              · {role === 'CUSTOMER' ? 'Customer' : 'Worker'}
             </Text>
           </View>
         </View>
@@ -1344,11 +1344,9 @@ function ProfileForm({
               )}
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.reviewName}>{data.fullName}</Text>
-                {(session?.phone || session?.contactPhone) && (
+                {session?.contactPhone && (
                   <Text style={styles.reviewMeta}>
-                    {session?.phone
-                      ? session.phone
-                      : `${session?.contactPhone} (Unverified)`}
+                    {`${session.contactPhone} (Unverified contact)`}
                   </Text>
                 )}
                 <Text style={styles.reviewMeta}>

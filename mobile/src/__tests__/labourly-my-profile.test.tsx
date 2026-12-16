@@ -106,7 +106,8 @@ test('profile never fabricates identity verification or support success', async 
       }}
     />,
   );
-  expect(screen.queryByText(/Phone verified/)).toBeNull();
+  expect(screen.getByText('Phone not verified')).toBeTruthy();
+  expect(screen.queryByText('Phone verified')).toBeNull();
   await fireEvent.press(
     screen.getByRole('button', { name: 'KYC Verification' }),
   );

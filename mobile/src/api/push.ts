@@ -12,8 +12,9 @@ export async function registerPushToken(token: string): Promise<void> {
 }
 
 export async function unregisterPushToken(token: string): Promise<void> {
-  await apiFetch(
-    `/api/v1/notifications/push-token?token=${encodeURIComponent(token)}`,
-    { method: 'DELETE' },
-  );
+  await apiFetch('/api/v1/notifications/push-token', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
 }

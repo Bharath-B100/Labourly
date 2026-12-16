@@ -49,7 +49,7 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception ex) {
-    LOG.error("Unhandled request failure", ex);
+    LOG.error("Unhandled request failure ({})", ex.getClass().getSimpleName());
     return ProblemDetail.forStatusAndDetail(
         HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
   }

@@ -1,5 +1,5 @@
 import { AnimatedPressable } from './ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from './theme';
@@ -14,74 +14,43 @@ export interface ListedWorker {
   dailyRate: string;
   availability: string;
   avatarEmoji: string;
+  distanceKm?: number | null;
+  verified?: boolean;
+  isSaved?: boolean;
 }
-
-const DEFAULT_WORKERS: ListedWorker[] = [
-  {
-    id: 'w1',
-    name: 'Ramesh Kumar',
-    rating: 4.8,
-    reviewCount: 124,
-    trade: 'Mason',
-    dailyRate: '₹600/day',
-    availability: 'Available today',
-    avatarEmoji: '👨🏾‍🔧',
-  },
-  {
-    id: 'w2',
-    name: 'Shahid Ansari',
-    rating: 4.6,
-    reviewCount: 98,
-    trade: 'Mason',
-    dailyRate: '₹550/day',
-    availability: 'Available tomorrow',
-    avatarEmoji: '🧔🏽‍♂️',
-  },
-  {
-    id: 'w3',
-    name: 'Manoj Yadav',
-    rating: 4.7,
-    reviewCount: 140,
-    trade: 'Mason',
-    dailyRate: '₹650/day',
-    availability: 'Available today',
-    avatarEmoji: '👨🏽‍🔧',
-  },
-  {
-    id: 'w4',
-    name: 'Suresh Naik',
-    rating: 4.5,
-    reviewCount: 86,
-    trade: 'Mason',
-    dailyRate: '₹500/day',
-    availability: 'Available today',
-    avatarEmoji: '👨🏾‍🌾',
-  },
-];
 
 const FILTERS = ['All', 'Nearby', 'Verified', 'Top Rated'];
 
 interface LabourlyLabourListingScreenProps {
-  title?: string;
-  workers?: ListedWorker[];
+  title: string;
+  workers: ListedWorker[];
   onBack?: () => void;
   onSearchPress?: () => void;
   onWorkerPress?: (worker: ListedWorker) => void;
+  onFavoriteToggle?: (worker: ListedWorker, saved: boolean) => void;
 }
 
 export function LabourlyLabourListingScreen({
-  title = 'Masons in Bengaluru',
-  workers = DEFAULT_WORKERS,
+  title,
+  workers,
   onBack,
   onSearchPress,
   onWorkerPress,
+  onFavoriteToggle,
 }: LabourlyLabourListingScreenProps) {
   const [activeFilter, setActiveFilter] = useState('All');
-  const [favorites, setFavorites] = useState<Record<string, boolean>>({});
-
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const visibleWorkers = useMemo(() => {
+    if (activeFilter === 'Nearby') {
+      return workers
+        .filter((worker) => worker.distanceKm != null)
+        .sort((a, b) => a.distanceKm! - b.distanceKm!);
+    }
+    if (activeFilter === 'Verified')
+      return workers.filter((worker) => worker.verified === true);
+    if (activeFilter === 'Top Rated')
+      return workers.filter((worker) => worker.rating >= 4.5);
+    return workers;
+  }, [activeFilter, workers]);
 
   return (
     <SafeAreaView
@@ -155,79 +124,92 @@ export function LabourlyLabourListingScreen({
           </ScrollView>
         </View>
 
-        {/* 4 Stacked Worker Cards */}
+        {/* Worker Cards */}
         <ScrollView
           contentContainerStyle={styles.cardsScroll}
           showsVerticalScrollIndicator={false}
         >
-          {workers.map((worker) => {
-            const isFavorited = !!favorites[worker.id];
+          {visibleWorkers.map((worker) => {
+            const isFavorited = worker.isSaved === true;
             return (
-              <AnimatedPressable
-                key={worker.id}
-                onPress={() => onWorkerPress?.(worker)}
-                accessibilityRole="button"
-                accessibilityLabel={`${worker.name}, ${worker.trade}. Rating ${worker.rating}. ${worker.dailyRate}. ${worker.availability}`}
-                style={({ pressed }) => [
-                  styles.workerCard,
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                {/* Left Square Worker Portrait */}
-                <View style={styles.portraitBox}>
-                  <Image
-                    source={getDefaultWorkerAvatar(worker.trade)}
-                    style={styles.portraitImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.helmetBadge}>
-                    <Text style={styles.helmetIcon}>⛑️</Text>
+              <View key={worker.id} style={styles.workerCard}>
+                <AnimatedPressable
+                  onPress={() => onWorkerPress?.(worker)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${worker.name}, ${worker.trade}. Rating ${worker.rating}. ${worker.dailyRate}. ${worker.availability}`}
+                  style={({ pressed }) => [
+                    styles.workerCardContent,
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  {/* Left Square Worker Portrait */}
+                  <View style={styles.portraitBox}>
+                    <Image
+                      source={getDefaultWorkerAvatar(worker.trade)}
+                      style={styles.portraitImage}
+                      resizeMode="cover"
+                    />
                   </View>
-                </View>
 
-                {/* Worker Details */}
-                <View style={styles.workerInfo}>
-                  <Text style={styles.workerName}>{worker.name}</Text>
-                  <View style={styles.ratingRow}>
-                    <Text style={styles.starIcon}>★</Text>
-                    <Text style={styles.ratingText}>{worker.rating}</Text>
-                    <Text style={styles.reviewText}>
-                      ({worker.reviewCount})
-                    </Text>
-                  </View>
-                  <Text style={styles.tradeLabel}>{worker.trade}</Text>
-
-                  <View style={styles.bottomRow}>
-                    <Text style={styles.dailyRate}>{worker.dailyRate}</Text>
-                    <View style={styles.availabilityBadge}>
-                      <Text style={styles.availabilityText}>
-                        {worker.availability}
+                  {/* Worker Details */}
+                  <View style={styles.workerInfo}>
+                    <Text style={styles.workerName}>{worker.name}</Text>
+                    <View style={styles.ratingRow}>
+                      <Text style={styles.starIcon}>★</Text>
+                      <Text style={styles.ratingText}>{worker.rating}</Text>
+                      <Text style={styles.reviewText}>
+                        ({worker.reviewCount})
                       </Text>
                     </View>
-                  </View>
-                </View>
+                    <Text style={styles.tradeLabel}>{worker.trade}</Text>
 
-                {/* Top-Right Favorite Heart */}
-                <AnimatedPressable
-                  onPress={() => toggleFavorite(worker.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isFavorited ? 'Remove from favorites' : 'Add to favorites'
-                  }
-                  style={styles.heartButton}
-                >
-                  <Text
-                    style={[
-                      styles.heartIcon,
-                      isFavorited && styles.heartFavorited,
-                    ]}
-                  >
-                    {isFavorited ? '❤️' : '🤍'}
-                  </Text>
+                    <View style={styles.bottomRow}>
+                      <Text style={styles.dailyRate}>{worker.dailyRate}</Text>
+                      <View style={styles.availabilityBadge}>
+                        <Text style={styles.availabilityText}>
+                          {worker.availability}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
                 </AnimatedPressable>
-              </AnimatedPressable>
+                {onFavoriteToggle && (
+                  <AnimatedPressable
+                    onPress={() => onFavoriteToggle(worker, !isFavorited)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isFavorited ? 'Remove from favorites' : 'Add to favorites'
+                    }
+                    accessibilityState={{ selected: isFavorited }}
+                    style={styles.heartButton}
+                  >
+                    <Text
+                      style={[
+                        styles.heartIcon,
+                        isFavorited && styles.heartFavorited,
+                      ]}
+                    >
+                      {isFavorited ? '❤️' : '🤍'}
+                    </Text>
+                  </AnimatedPressable>
+                )}
+              </View>
             );
           })}
+          {visibleWorkers.length === 0 && (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>No workers to show</Text>
+              <Text style={styles.emptyDescription}>
+                {activeFilter === 'Nearby'
+                  ? 'Worker distance is not available for this search yet.'
+                  : activeFilter === 'Verified'
+                    ? 'No workers have verified status in this result.'
+                    : activeFilter === 'Top Rated'
+                      ? 'No workers meet the top-rated filter yet.'
+                      : 'Try another trade or location.'}
+              </Text>
+            </View>
+          )}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -325,6 +307,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 10,
     elevation: 2,
+  },
+  workerCardContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   cardPressed: {
     opacity: 0.94,
@@ -424,15 +412,30 @@ const styles = StyleSheet.create({
     color: palette.ink, // #202326
   },
   heartButton: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    padding: 4,
+    alignSelf: 'flex-start',
+    padding: 8,
+    marginLeft: 4,
   },
   heartIcon: {
     fontSize: 18,
   },
   heartFavorited: {
     transform: [{ scale: 1.1 }],
+  },
+  emptyState: {
+    alignItems: 'center',
+    padding: 32,
+    gap: 8,
+  },
+  emptyTitle: {
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptyDescription: {
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
   },
 });

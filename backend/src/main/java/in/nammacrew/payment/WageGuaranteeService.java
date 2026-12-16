@@ -569,19 +569,25 @@ public class WageGuaranteeService {
   @Transactional
   public void releaseForAttendance(
       UUID bookingId, UUID attendanceLogId, UUID actorId, String triggerType) {
+    releaseForAttendanceInternal(bookingId, attendanceLogId, actorId, triggerType);
+  }
+
+  /** Returns true only when a payout transfer was recorded; false if skipped (e.g. disputed). */
+  private boolean releaseForAttendanceInternal(
+      UUID bookingId, UUID attendanceLogId, UUID actorId, String triggerType) {
     if (!isEnabled()) {
-      return;
+      return false;
     }
     List<UUID> contractIds =
         sql.queryForList(
             "SELECT id FROM booking_payment_contracts WHERE booking_id = ?", UUID.class, bookingId);
     if (contractIds.isEmpty()) {
-      return;
+      return false;
     }
     ContractRow c = lockContractByBookingId(bookingId);
     if (c.state() != PaymentContractState.HELD
         && c.state() != PaymentContractState.PARTIALLY_RELEASED) {
-      return;
+      return false;
     }
 
     var logs =
@@ -590,11 +596,11 @@ public class WageGuaranteeService {
             attendanceLogId,
             bookingId);
     if (logs.isEmpty()) {
-      return;
+      return false;
     }
     String attStatus = String.valueOf(logs.getFirst().get("status"));
     if ("ABSENT".equalsIgnoreCase(attStatus)) {
-      return;
+      return false;
     }
     UUID logWorkerId = (UUID) logs.getFirst().get("worker_id");
 
@@ -605,7 +611,7 @@ public class WageGuaranteeService {
             bookingId,
             attendanceLogId);
     if (existingTransfer != null && existingTransfer > 0) {
-      return;
+      return false;
     }
 
     ReleaseShare share;
@@ -656,7 +662,7 @@ public class WageGuaranteeService {
               attStatus);
     }
     if (share.grossPaise() <= 0) {
-      return;
+      return false;
     }
 
     recordReleaseTransfer(
@@ -668,6 +674,7 @@ public class WageGuaranteeService {
         "Day attendance (" + attStatus + ") payout release (" + triggerType + ")",
         actorId,
         targetSplitWorker);
+    return true;
   }
 
   @Transactional
@@ -835,10 +842,10 @@ public class WageGuaranteeService {
           gateway.releaseHeldTransfer(routeTransferId);
         } catch (Exception ex) {
           log.warn(
-              "Razorpay Route transfer release deferred for reconciliation (booking={}, transfer={}): {}",
+              "Razorpay Route transfer release deferred for reconciliation (booking={}, transfer={}, errorType={})",
               c.bookingId(),
               routeTransferId,
-              ex.getMessage());
+              ex.getClass().getSimpleName());
         }
       }
     }
@@ -1062,11 +1069,13 @@ public class WageGuaranteeService {
       @SuppressWarnings("unchecked")
       Map<String, Object> body = mapper.readValue(rawBody, Map.class);
       String eventType = String.valueOf(body.getOrDefault("event", "unknown"));
+      if (eventType.length() > 80 || !eventType.matches("[A-Za-z0-9._-]+")) {
+        throw new AuthFailure(400, "Malformed Razorpay webhook event type.");
+      }
       String sha256 = sha256Hex(rawBody);
-      String eventId =
-          eventIdHeader != null && !eventIdHeader.isBlank()
-              ? eventIdHeader.trim()
-              : eventType + ":" + sha256;
+      // The provider event-id header is not covered by Razorpay's raw-body HMAC. Bind replay
+      // deduplication to the signed payload so an unsigned header cannot suppress another event.
+      String eventId = eventType + ":" + sha256;
 
       List<UUID> inserted =
           sql.queryForList(
@@ -1093,6 +1102,21 @@ public class WageGuaranteeService {
           if (!pRows.isEmpty()) {
             UUID bookingId = (UUID) pRows.getFirst().get("booking_id");
             ContractRow c = getContractByBookingId(bookingId);
+            Object currency = entity.get("currency");
+            if (currency == null || !"INR".equalsIgnoreCase(String.valueOf(currency))) {
+              throw new AuthFailure(400, "Missing or unexpected Razorpay webhook currency.");
+            }
+            Object rawAmount = entity.get("amount");
+            if (rawAmount == null) {
+              throw new AuthFailure(400, "Missing Razorpay webhook amount.");
+            }
+            long webhookAmount =
+                rawAmount instanceof Number n
+                    ? n.longValue()
+                    : Long.parseLong(String.valueOf(rawAmount));
+            if (webhookAmount != c.customerPayablePaise()) {
+              throw new AuthFailure(400, "Razorpay webhook amount does not match contract.");
+            }
             capturePaymentAndConfirmBooking(
                 bookingId, orderId, paymentId, c.customerId(), "wh:" + eventId);
           }
@@ -1149,10 +1173,20 @@ public class WageGuaranteeService {
       UUID logId = (UUID) row.get("log_id");
       UUID actorId = (UUID) row.get("marked_by");
       try {
-        releaseForAttendance(bookingId, logId, actorId, "AUTO_RELEASE_24H");
-        count++;
+        // Execute inside a real REQUIRES_NEW transaction so SELECT ... FOR UPDATE holds the
+        // contract lock across the payout write (avoiding @Transactional self-invocation bypass),
+        // and count only rows that actually released funds (not rows skipped after a dispute
+        // freeze).
+        Boolean released =
+            newTxTemplate.execute(
+                status ->
+                    releaseForAttendanceInternal(bookingId, logId, actorId, "AUTO_RELEASE_24H"));
+        if (Boolean.TRUE.equals(released)) {
+          count++;
+        }
       } catch (Exception ex) {
-        log.warn("Auto-release failed for attendance log {}: {}", logId, ex.getMessage());
+        log.warn(
+            "Auto-release failed for attendance log {} ({})", logId, ex.getClass().getSimpleName());
       }
     }
     return count;
@@ -1462,7 +1496,9 @@ public class WageGuaranteeService {
             gateway.releaseHeldTransfer(routeTransferId);
           } catch (Exception ex) {
             log.warn(
-                "Dispute Route transfer release deferred ({}): {}", bookingId, ex.getMessage());
+                "Dispute Route transfer release deferred ({}, errorType={})",
+                bookingId,
+                ex.getClass().getSimpleName());
           }
         }
       }
@@ -2084,15 +2120,11 @@ public class WageGuaranteeService {
           targetStateOnSuccess.name(),
           contractId);
     } catch (Exception ex) {
-      String detail =
-          ex.getMessage() != null
-              ? ex.getMessage().substring(0, Math.min(ex.getMessage().length(), 490))
-              : "Gateway refund error";
+      String detail = "Gateway refund failed (" + ex.getClass().getSimpleName() + ")";
       log.warn(
-          "Gateway refund failed for booking {} ({}); transitioning to PENDING_REFUND: {}",
+          "Gateway refund failed for booking {}; transitioning to PENDING_REFUND ({})",
           bookingId,
-          idempotencyKey,
-          detail);
+          ex.getClass().getSimpleName());
       sql.update(
           "INSERT INTO gateway_refund_attempts("
               + "booking_id, contract_id, provider_payment_id, amount_paise, idempotency_key, target_contract_state, status, attempt_count, error_detail, next_retry_at"
@@ -2173,11 +2205,11 @@ public class WageGuaranteeService {
               nextCount);
         } else {
           log.warn(
-              "Gateway refund retry {} failed for booking {}; next retry in {} min: {}",
+              "Gateway refund retry {} failed for booking {}; next retry in {} min ({})",
               nextCount,
               bookingId,
               backoffMinutes,
-              ex.getMessage());
+              ex.getClass().getSimpleName());
         }
         final int fc = nextCount;
         final long fb = backoffMinutes;
@@ -2190,9 +2222,7 @@ public class WageGuaranteeService {
                     fc,
                     String.valueOf(fb),
                     terminal,
-                    ex.getMessage() != null
-                        ? ex.getMessage().substring(0, Math.min(ex.getMessage().length(), 490))
-                        : "unknown",
+                    "Gateway refund retry failed (" + ex.getClass().getSimpleName() + ")",
                     attemptId));
       }
     }

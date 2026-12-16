@@ -36,8 +36,11 @@ export default function WorkerProfile() {
   >(null);
 
   const profileQuery = useQuery({
-    queryKey: ['my-worker-profile', session?.userId],
-    queryFn: () => apiJson<Draft>('/api/v1/profile/worker'),
+    queryKey: ['my-worker-profile', session?.userId, session?.onboardingState],
+    queryFn: () =>
+      session?.onboardingState === 'COMPLETED'
+        ? apiJson<Draft>('/api/v1/profile/worker')
+        : apiJson<Draft>('/api/v1/onboarding'),
     enabled: !!session?.userId,
     staleTime: 60_000,
   });
@@ -201,22 +204,25 @@ export default function WorkerProfile() {
     ]
       .filter(Boolean)
       .join(', ');
-    const exp =
+    const experienceLine =
       typeof profileData?.experienceYears === 'number'
         ? `${profileData.experienceYears} years experience`
-        : 'Experienced craftsman';
-    const statusLine =
-      currentAvailability === 'BUSY'
+        : null;
+    const statusLine = !profileData
+      ? 'Availability not listed'
+      : currentAvailability === 'BUSY'
         ? 'Currently busy on a project'
         : 'Available for work now';
 
+    const hasApprovedVerification =
+      verificationQuery.data?.status === 'APPROVED';
     const message = [
-      `🔨 ${name} — Verified Worker on Labourly`,
+      `🔨 ${name} — ${hasApprovedVerification ? 'Verified Worker' : 'Worker'} on Labourly`,
       location ? `📍 Service Area: ${location}` : null,
-      `⭐ ${exp}`,
+      experienceLine ? `⭐ ${experienceLine}` : null,
       `✅ Status: ${statusLine}`,
       '',
-      'Book me directly on the Labourly app for safe, reliable work!',
+      'View my Labourly profile for service details and current availability.',
     ]
       .filter((line) => line !== null)
       .join('\n');
@@ -231,12 +237,15 @@ export default function WorkerProfile() {
   return (
     <LabourlyMyProfileScreen
       user={{
+        accountId: session?.userId,
         fullName:
           profileData?.fullName || session?.fullName || 'Worker account',
         profilePhotoUrl: profileData?.profilePhotoUrl || null,
-        phone: session?.phone || session?.contactPhone,
+        phone: session?.contactPhone,
         role: 'Worker',
-        isPhoneVerified: Boolean(session?.phone),
+        // Contact details are not verified because SMS verification is not
+        // part of the current signup flow.
+        isPhoneVerified: false,
         city: profileData?.city || null,
         district: profileData?.district || null,
         state: profileData?.state || null,
@@ -281,10 +290,14 @@ export default function WorkerProfile() {
       }}
       onBack={() => router.back()}
       onEdit={() =>
-        router.push({
-          pathname: '/edit-profile',
-          params: { role: 'WORKER' },
-        })
+        router.push(
+          session?.onboardingState === 'COMPLETED'
+            ? {
+                pathname: '/edit-profile',
+                params: { role: 'WORKER' },
+              }
+            : '/complete-profile',
+        )
       }
       onLogout={async () => {
         await logout().catch(() => {});

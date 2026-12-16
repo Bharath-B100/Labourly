@@ -1,27 +1,55 @@
-import { useSession } from '../auth/session';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
+  ActivityIndicator,
   Alert,
-  View,
+  Modal,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getChatThreads,
   getChatThread,
-  sendChatMessage,
+  getChatThreads,
   openChatForBooking,
+  sendChatMessage,
+  type SendChatMessageOptions,
 } from '../api/chat';
+import { type MediaAssetView } from '../api/media';
+import { AuthImage } from './AuthImage';
 import { getMyBookings } from '../api/quotations';
-import { palette, GlassCard, glassSurface } from './theme';
-import { Action, KeyboardAvoidView, AnimatedPressable } from './ui';
+import { useSession } from '../auth/session';
+import { uploadVoiceNote, type RecordedClip } from '../utils/audioRecorder';
+import {
+  cancelChatVoiceRecording,
+  ensureMicrophonePermission,
+  formatAudioClock,
+  openAppPermissionSettings,
+  pauseChatAudioPlayback,
+  playChatAudio,
+  startChatVoiceRecording,
+  stopChatAudioPlayback,
+  stopChatVoiceRecording,
+} from '../utils/chatAudio';
+import { pickAndUploadPhoto } from '../utils/imagePicker';
 import { ChatSafetyControls } from './ChatSafetyControls';
+import {
+  StandaloneCallHost,
+  type CallControllerValue,
+} from './chat/CallContext';
+import { MessageFeedItem } from './chat/MessageFeedItem';
+import { GlassCard, palette } from './theme';
+import { Action, AnimatedPressable, KeyboardAvoidView } from './ui';
 
 export interface LabourlyLiveChatProps {
   initialBookingId?: string;
@@ -42,6 +70,16 @@ interface AssistantMessage {
   };
 }
 
+const QUICK_REPLIES = [
+  'Work location confirmed',
+  'What time will you arrive?',
+  'Tools & materials ready',
+  'When can you start?',
+  'Sharing site photo',
+];
+
+const METER_SLOTS = 12;
+
 export function LabourlyLiveChat(props: LabourlyLiveChatProps) {
   const userId = useSession((state) => state.session?.userId);
   return (
@@ -55,53 +93,65 @@ export function LabourlyLiveChat(props: LabourlyLiveChatProps) {
         backgroundColor: '#FFFFFF',
       }}
     >
-      <AccountChat key={userId || 'signed-out'} {...props} accountId={userId} />
+      <StandaloneCallHost>
+        {(callController) => (
+          <AccountChat
+            key={userId || 'signed-out'}
+            {...props}
+            accountId={userId}
+            callController={callController}
+          />
+        )}
+      </StandaloneCallHost>
     </SafeAreaView>
   );
 }
+
+function makeClientMessageId(): string {
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+}
+
 function AccountChat({
   initialBookingId,
   role = 'CUSTOMER',
   accountId,
+  callController,
   onBack,
   onGoToJobs,
   onGoToWorkers,
-}: LabourlyLiveChatProps & { accountId?: string }) {
+}: LabourlyLiveChatProps & {
+  accountId?: string;
+  callController: CallControllerValue;
+}) {
   const isWorker = role === 'WORKER';
   const [activeTab, setActiveTab] = useState<'messages' | 'assistant'>(
     'messages',
   );
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [messageInput, setMessageInput] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showTeamModal, setShowTeamModal] = useState(false);
+  const [previewModal, setPreviewModal] = useState<{
+    uri: string;
+    caption?: string;
+  } | null>(null);
+
+  // Voice recording + staged clip state
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [meterBars, setMeterBars] = useState<number[]>(() =>
+    Array.from({ length: METER_SLOTS }, () => 0.25),
+  );
+  const [stagedVoiceClip, setStagedVoiceClip] = useState<RecordedClip | null>(
+    null,
+  );
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [uploadingVoice, setUploadingVoice] = useState(false);
 
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (isRecordingVoice) {
-      interval = setInterval(() => {
-        setVoiceSeconds((s) => s + 1);
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isRecordingVoice]);
-
-  const handleToggleChatVoice = () => {
-    if (isRecordingVoice) {
-      const secs = Math.max(1, voiceSeconds);
-      setIsRecordingVoice(false);
-      setVoiceSeconds(0);
-      setMessageInput(
-        `🎙️ Voice note (0:${String(secs).padStart(2, '0')}s) — Tap to listen`,
-      );
-    } else {
-      setVoiceSeconds(0);
-      setIsRecordingVoice(true);
-    }
-  };
+  // Staged photo attachment state
+  const [stagedPhoto, setStagedPhoto] = useState<MediaAssetView | null>(null);
+  const [photoProgress, setPhotoProgress] = useState<number | null>(null);
 
   const queryClient = useQueryClient();
   const scrollViewRef = useRef<ScrollView>(null);
@@ -110,11 +160,20 @@ function AccountChat({
     threadId: string;
     body: string;
     clientMessageId: string;
+    options?: SendChatMessageOptions;
   } | null>(null);
   const currentThread = useRef(activeThreadId);
+
   useEffect(() => {
     currentThread.current = activeThreadId;
   }, [activeThreadId]);
+
+  useEffect(() => {
+    return () => {
+      void cancelChatVoiceRecording();
+      void stopChatAudioPlayback();
+    };
+  }, []);
 
   // Assistant State
   const [assistantInput, setAssistantInput] = useState('');
@@ -124,7 +183,7 @@ function AccountChat({
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'This is an automated help guide with preset answers. It cannot check your bookings, contact support, or take actions for you.',
+      text: 'Ask quick questions about locations, quotations, bookings, or private in-app calls and voice notes.',
       timestamp: new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
@@ -132,15 +191,13 @@ function AccountChat({
     },
   ]);
 
-  // Threads list query
   const threadsQuery = useQuery({
     enabled: !!accountId,
     queryKey: ['chat-threads', accountId],
     queryFn: getChatThreads,
-    refetchInterval: 6000,
+    refetchInterval: callController.streamConnected ? 15_000 : 5_000,
   });
 
-  // Bookings query (fallback to start new chats)
   const bookingsQuery = useQuery({
     enabled: !!accountId,
     queryKey: ['chat-available-bookings', accountId],
@@ -148,12 +205,11 @@ function AccountChat({
     staleTime: 30_000,
   });
 
-  // Active thread query
   const threadDetailQuery = useQuery({
     queryKey: ['chat-thread', accountId, activeThreadId],
     queryFn: () => (activeThreadId ? getChatThread(activeThreadId) : null),
     enabled: !!accountId && !!activeThreadId,
-    refetchInterval: 3000,
+    refetchInterval: callController.streamConnected ? 8_000 : 2_500,
   });
 
   // Auto-open thread if initialBookingId is provided
@@ -181,27 +237,38 @@ function AccountChat({
     };
   }, [initialBookingId, accountId]);
 
-  // Send message mutation
   const sendMutation = useMutation({
     mutationFn: async ({
       threadId,
       body,
       clientMessageId,
+      options,
     }: {
       threadId: string;
       body: string;
       clientMessageId: string;
+      options?: SendChatMessageOptions;
     }) => {
-      return sendChatMessage(threadId, body, clientMessageId);
+      return sendChatMessage(threadId, body, clientMessageId, options);
     },
     onSuccess: (_response, variables) => {
       if (useSession.getState().session?.userId !== accountId) return;
-      if (retryMessage.current?.clientMessageId === variables.clientMessageId)
+      if (retryMessage.current?.clientMessageId === variables.clientMessageId) {
         retryMessage.current = null;
-      if (currentThread.current === variables.threadId)
-        setMessageInput((current) =>
-          current.trim() === variables.body ? '' : current,
-        );
+      }
+      if (currentThread.current === variables.threadId) {
+        if (variables.options?.messageType === 'VOICE_NOTE') {
+          setStagedVoiceClip(null);
+          setPreviewPlaying(false);
+        } else if (variables.options?.messageType === 'IMAGE') {
+          setStagedPhoto(null);
+          setMessageInput('');
+        } else {
+          setMessageInput((current) =>
+            current.trim() === variables.body ? '' : current,
+          );
+        }
+      }
       void queryClient.invalidateQueries({
         queryKey: ['chat-thread', accountId, variables.threadId],
       });
@@ -213,7 +280,7 @@ function AccountChat({
       if (useSession.getState().session?.userId === accountId)
         Alert.alert(
           'Message not confirmed',
-          'Your text has been kept. Check the conversation before retrying because the message may have reached the server.',
+          'Your draft is kept. Check the conversation before retrying because the message may have reached the server.',
         );
     },
     onSettled: () => {
@@ -221,32 +288,181 @@ function AccountChat({
     },
   });
 
-  const handleSendMessage = () => {
-    if (
-      !messageInput.trim() ||
-      !activeThreadId ||
-      sending.current ||
-      !threadDetailQuery.data ||
-      threadDetailQuery.isError
-    )
-      return;
-    if (messageInput.trim().length > 2000) {
+  const dispatchMessage = (body: string, options?: SendChatMessageOptions) => {
+    if (!activeThreadId || sending.current || !threadDetailQuery.data) return;
+    if (body.trim().length > 2000) {
       Alert.alert('Message too long', 'Please use 2000 characters or fewer.');
       return;
     }
     sending.current = true;
-    const body = messageInput.trim();
-    // Non-secret correlation key, retained on network failure for same-text retry.
-    if (
-      retryMessage.current?.threadId !== activeThreadId ||
-      retryMessage.current.body !== body
-    )
+    const trimmed = body.trim();
+    const sameRetry =
+      retryMessage.current?.threadId === activeThreadId &&
+      retryMessage.current.body === trimmed &&
+      retryMessage.current.options?.messageType === options?.messageType &&
+      retryMessage.current.options?.mediaUrl === options?.mediaUrl;
+
+    if (!sameRetry) {
       retryMessage.current = {
         threadId: activeThreadId,
-        body,
-        clientMessageId: `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`,
+        body: trimmed,
+        clientMessageId: makeClientMessageId(),
+        options,
       };
-    sendMutation.mutate(retryMessage.current);
+    }
+    sendMutation.mutate(retryMessage.current!);
+  };
+
+  const handleSendMessage = () => {
+    if (!threadDetailQuery.data || threadDetailQuery.isError) return;
+    if (stagedPhoto) {
+      const caption = messageInput.trim() || 'Photo';
+      dispatchMessage(caption, {
+        messageType: 'IMAGE',
+        mediaUrl: stagedPhoto.url,
+      });
+      return;
+    }
+    if (!messageInput.trim()) return;
+    dispatchMessage(messageInput.trim());
+  };
+
+  const handleStartVoiceRecord = async () => {
+    if (isRecordingVoice || uploadingVoice) return;
+    const perm = await ensureMicrophonePermission();
+    if (!perm.granted) {
+      Alert.alert(
+        'Microphone permission required',
+        perm.blocked
+          ? 'Microphone access was denied permanently. Open App Settings to record voice messages.'
+          : 'Allow microphone access to record voice notes.',
+        perm.blocked
+          ? [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open Settings', onPress: openAppPermissionSettings },
+            ]
+          : undefined,
+      );
+      return;
+    }
+    try {
+      await stopChatAudioPlayback();
+      setStagedVoiceClip(null);
+      setPreviewPlaying(false);
+      setVoiceSeconds(0);
+      setIsRecordingVoice(true);
+      await startChatVoiceRecording((meter) => {
+        setVoiceSeconds(Math.max(0, Math.floor(meter.durationMs / 1000)));
+        setMeterBars((prev) => [...prev.slice(1), meter.amplitude]);
+      });
+    } catch (err) {
+      setIsRecordingVoice(false);
+      Alert.alert(
+        'Voice recording unavailable',
+        err instanceof Error
+          ? err.message
+          : 'Could not access microphone right now.',
+      );
+    }
+  };
+
+  const handleStopVoiceRecord = async (sendImmediately = false) => {
+    if (!isRecordingVoice) return;
+    setIsRecordingVoice(false);
+    try {
+      const result = await stopChatVoiceRecording();
+      if (result.tooShort) {
+        Alert.alert(
+          'Recording too short',
+          'Record for at least 1 second to send a voice note.',
+        );
+        return;
+      }
+      setStagedVoiceClip(result.clip);
+      if (sendImmediately) {
+        await handleSendVoiceClip(result.clip);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Recording error',
+        err instanceof Error ? err.message : 'Unable to save audio recording.',
+      );
+    }
+  };
+
+  const handleCancelVoiceRecord = async () => {
+    setIsRecordingVoice(false);
+    setVoiceSeconds(0);
+    await cancelChatVoiceRecording();
+  };
+
+  const handleSendVoiceClip = async (clipOverride?: RecordedClip) => {
+    const clip = clipOverride ?? stagedVoiceClip;
+    if (!clip || !activeThreadId || uploadingVoice) return;
+    setUploadingVoice(true);
+    try {
+      await stopChatAudioPlayback();
+      setPreviewPlaying(false);
+      const uploadedUrl = await uploadVoiceNote(clip, activeThreadId);
+      const label = `Voice note (${formatAudioClock(clip.durationSec)})`;
+      dispatchMessage(label, {
+        messageType: 'VOICE_NOTE',
+        mediaUrl: uploadedUrl,
+        mediaDurationSec: clip.durationSec,
+      });
+    } catch (err) {
+      Alert.alert(
+        'Voice upload failed',
+        err instanceof Error
+          ? err.message
+          : 'Could not upload your voice note. Tap Send to retry.',
+      );
+    } finally {
+      setUploadingVoice(false);
+    }
+  };
+
+  const handleTogglePreviewPlayback = async () => {
+    if (!stagedVoiceClip) return;
+    if (previewPlaying) {
+      setPreviewPlaying(false);
+      await pauseChatAudioPlayback().catch(() => {});
+      return;
+    }
+    try {
+      setPreviewPlaying(true);
+      await playChatAudio(stagedVoiceClip.uri, 1, (status) => {
+        if (status.didJustFinish || !status.isPlaying) {
+          setPreviewPlaying(false);
+        }
+      });
+    } catch {
+      setPreviewPlaying(false);
+    }
+  };
+
+  const handlePickPhotoAttachment = async () => {
+    if (!activeThreadId || photoProgress !== null) return;
+    setPhotoProgress(5);
+    try {
+      const uploaded = await pickAndUploadPhoto({
+        entityType: 'CHAT_IMAGE',
+        entityId: activeThreadId,
+        onProgress: (pct) => setPhotoProgress(pct),
+      });
+      if (uploaded) {
+        setStagedPhoto(uploaded);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Photo upload failed',
+        err instanceof Error
+          ? err.message
+          : 'Unable to upload photo right now.',
+      );
+    } finally {
+      setPhotoProgress(null);
+    }
   };
 
   const handleStartBookingChat = async (bookingId: string) => {
@@ -265,11 +481,20 @@ function AccountChat({
     }
   };
 
-  const startCall = (_type: 'voice' | 'video') => {
-    Alert.alert(
-      'Calling is not available yet',
-      'Voice and video calls are not connected. You can send a text message in this booking chat.',
+  const startCall = (type: 'VOICE' | 'VIDEO') => {
+    if (!activeThreadId) return;
+    const thread = threadDetailQuery.data;
+    const summary = (threadsQuery.data ?? []).find(
+      (t) => t.threadId === activeThreadId,
     );
+    void callController.initiateCall({
+      threadId: activeThreadId,
+      peerName:
+        thread?.otherUserName || summary?.otherUserName || 'Project Contact',
+      requirementTitle:
+        thread?.requirementTitle || summary?.requirementTitle || 'Booking',
+      callType: type,
+    });
   };
 
   const handleAssistantSend = useCallback(
@@ -310,17 +535,18 @@ function AccountChat({
           lower.includes('call') ||
           lower.includes('phone') ||
           lower.includes('video') ||
-          lower.includes('number')
+          lower.includes('number') ||
+          lower.includes('voice')
         ) {
           replyText =
-            'Voice and video calling are not available yet. Booking participants can use text chat. Phone numbers are not automatically displayed.';
+            'Use the mic button in any booking chat to record real voice notes, or tap the Voice / Video call icons in the chat header for private in-app calls without sharing phone numbers.';
         } else if (
           lower.includes('team') ||
           lower.includes('crew') ||
           lower.includes('workers')
         ) {
           replyText =
-            'Chat shows the saved team name and size when provided. Individual team member details are not available; messages are exchanged with the booking account.';
+            'Chat shows the saved team name and size when provided. Tap the contact header inside any conversation to review booking and safety details.';
         } else if (
           lower.includes('price') ||
           lower.includes('rate') ||
@@ -334,7 +560,7 @@ function AccountChat({
             : undefined;
         } else {
           replyText =
-            'This help guide has preset answers about locations, quotations and booking chat. It cannot look up live account information or send a support request.';
+            'This help guide answers common questions about locations, quotations, voice notes, and in-app calls.';
         }
 
         const botMsg: AssistantMessage = {
@@ -349,157 +575,138 @@ function AccountChat({
         };
 
         setAssistantMessages((prev) => [...prev, botMsg]);
-      }, 450);
+      }, 350);
     },
     [assistantInput, onGoToJobs, onGoToWorkers],
   );
 
+  // Filtered inbox collections (must stay above early return!)
+  const rawThreads = threadsQuery.data;
+  const rawBookings = bookingsQuery.data;
+  const threads = useMemo(() => rawThreads ?? [], [rawThreads]);
+  const bookings = useMemo(() => rawBookings ?? [], [rawBookings]);
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const filteredThreads = useMemo(() => {
+    if (!normalizedSearch) return threads;
+    return threads.filter(
+      (th) =>
+        th.otherUserName.toLowerCase().includes(normalizedSearch) ||
+        th.requirementTitle.toLowerCase().includes(normalizedSearch) ||
+        (th.lastMessage ?? '').toLowerCase().includes(normalizedSearch),
+    );
+  }, [normalizedSearch, threads]);
+
+  const filteredBookings = useMemo(() => {
+    if (!normalizedSearch) return bookings;
+    return bookings.filter(
+      (b) =>
+        b.requirementTitle.toLowerCase().includes(normalizedSearch) ||
+        b.workerName.toLowerCase().includes(normalizedSearch),
+    );
+  }, [bookings, normalizedSearch]);
+
+  const totalUnread = useMemo(
+    () => threads.reduce((sum, th) => sum + (Number(th.unreadCount) || 0), 0),
+    [threads],
+  );
+
   // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: Active Thread View (Chatting with a Worker or Team)
+  // RENDER: Active Thread View
   // ─────────────────────────────────────────────────────────────────────────────
   if (activeThreadId) {
     const thread = threadDetailQuery.data;
     const messages = thread?.messages || [];
     const isTeam = thread?.workerType === 'TEAM' || Boolean(thread?.teamName);
     const teamSize = thread?.teamSize;
+    const canSubmitComposer =
+      Boolean(thread) &&
+      !threadDetailQuery.isError &&
+      !sendMutation.isPending &&
+      !uploadingVoice &&
+      (Boolean(stagedPhoto) || Boolean(messageInput.trim()));
 
     return (
       <KeyboardAvoidView style={{ backgroundColor: '#FFFFFF' }}>
-        {/* Thread Header with In-App Calling & Team Info */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 16,
-            paddingTop: 16,
-            paddingBottom: 12,
-            backgroundColor: '#FFFFFF',
-            borderBottomWidth: 1,
-            borderBottomColor: '#E5E7EB',
-            gap: 10,
-          }}
-        >
+        {/* Header */}
+        <View style={styles.threadHeader}>
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Back to messages"
-            onPress={() => setActiveThreadId(null)}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#F3F4F6',
-              alignItems: 'center',
-              justifyContent: 'center',
+            onPress={() => {
+              void handleCancelVoiceRecord();
+              void stopChatAudioPlayback();
+              setStagedVoiceClip(null);
+              setStagedPhoto(null);
+              setActiveThreadId(null);
             }}
+            style={styles.headerCircleBtn}
           >
             <Ionicons name="arrow-back" size={20} color={palette.ink} />
           </AnimatedPressable>
 
-          {/* Avatar */}
           <AnimatedPressable
             onPress={() => setShowTeamModal(true)}
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
-              backgroundColor: palette.yellow,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderWidth: 1.5,
-              borderColor: palette.ink,
-            }}
+            style={styles.headerAvatar}
           >
             {isTeam ? (
               <Ionicons name="people" size={20} color={palette.ink} />
             ) : (
-              <Text
-                style={{ fontWeight: '800', color: palette.ink, fontSize: 16 }}
-              >
-                {thread?.otherUserName?.charAt(0) || 'W'}
+              <Text style={styles.headerAvatarLetter}>
+                {thread?.otherUserName?.charAt(0)?.toUpperCase() || 'W'}
               </Text>
             )}
           </AnimatedPressable>
 
-          {/* Contact & Team Name */}
           <AnimatedPressable
             onPress={() => setShowTeamModal(true)}
-            style={{ flex: 1, gap: 1 }}
+            style={styles.headerTitleCol}
           >
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Text
-                style={{ fontSize: 15, fontWeight: '800', color: palette.ink }}
-                numberOfLines={1}
-              >
+            <View style={styles.headerNameRow}>
+              <Text style={styles.headerName} numberOfLines={1}>
                 {thread?.otherUserName || 'Project Contact'}
               </Text>
               <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: '#16A34A',
-                }}
+                style={[
+                  styles.statusDot,
+                  {
+                    backgroundColor: callController.streamConnected
+                      ? '#168A55'
+                      : palette.yellow,
+                  },
+                ]}
               />
             </View>
-            <Text
-              style={{ fontSize: 11, color: palette.muted }}
-              numberOfLines={1}
-            >
+            <Text style={styles.headerSubtitle} numberOfLines={1}>
               {isTeam
                 ? `${teamSize ? `Team of ${teamSize}` : 'Team size not provided'} · ${thread?.requirementTitle || 'Job'}`
-                : `🛠️ ${thread?.tradeName || 'Worker'} · ${thread?.requirementTitle || 'Job'}`}
+                : `${thread?.tradeName || 'Worker'} · ${thread?.requirementTitle || 'Job'}`}
             </Text>
           </AnimatedPressable>
 
-          {/* Action: Voice Call (Zero Number Sharing) */}
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Voice Call"
-            onPress={() => startCall('voice')}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#F3F4F6',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            onPress={() => startCall('VOICE')}
+            style={[styles.headerCircleBtn, { backgroundColor: '#ECFDF5' }]}
           >
-            <Ionicons name="call" size={19} color="#16A34A" />
+            <Ionicons name="call" size={19} color="#168A55" />
           </AnimatedPressable>
 
-          {/* Action: Video Call (Instagram-Style Zero Number Sharing) */}
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Video Call"
-            onPress={() => startCall('video')}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#F3F4F6',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            onPress={() => startCall('VIDEO')}
+            style={[styles.headerCircleBtn, { backgroundColor: '#EFF6FF' }]}
           >
             <Ionicons name="videocam" size={20} color="#2563EB" />
           </AnimatedPressable>
 
-          {/* Action: Project & Team Roster */}
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="View Team & Project Details"
             onPress={() => setShowTeamModal(true)}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#F3F4F6',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            style={styles.headerCircleBtn}
           >
             <Ionicons
               name="information-circle-outline"
@@ -509,42 +716,31 @@ function AccountChat({
           </AnimatedPressable>
         </View>
 
-        {/* Security & Zero Number Sharing Notice Banner */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 5,
-            paddingHorizontal: 12,
-            backgroundColor: '#FEF9C3',
-            borderBottomWidth: 1,
-            borderBottomColor: '#FDE047',
-            gap: 6,
-          }}
-        >
+        {/* Privacy Banner */}
+        <View style={styles.privacyBanner}>
           <Ionicons name="shield-checkmark" size={13} color="#854D0E" />
-          <Text
-            style={{
-              fontSize: 11,
-              fontWeight: '600',
-              color: '#854D0E',
-            }}
-          >
-            Booking text chat · Voice and video unavailable
+          <Text style={styles.privacyBannerText} numberOfLines={1}>
+            Private booking chat · Zero phone-number sharing
           </Text>
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel="Open safety options"
+            onPress={() => setShowTeamModal(true)}
+            style={styles.safetyPill}
+          >
+            <Text style={styles.safetyPillText}>Safety</Text>
+          </AnimatedPressable>
         </View>
 
         {/* Message Feed */}
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
-          style={{ flex: 1, backgroundColor: '#F9FAFB' }}
+          contentContainerStyle={styles.feedContent}
+          style={styles.feedScroll}
           onContentSizeChange={() =>
             scrollViewRef.current?.scrollToEnd({ animated: true })
           }
         >
-          {!!thread && <ChatSafetyControls threadId={activeThreadId} />}
           {threadDetailQuery.isPending && (
             <ActivityIndicator
               size="small"
@@ -554,8 +750,8 @@ function AccountChat({
           )}
 
           {threadDetailQuery.isError && (
-            <View style={{ gap: 12 }}>
-              <Text accessibilityRole="alert">
+            <View style={{ gap: 12, paddingTop: 12 }}>
+              <Text accessibilityRole="alert" style={styles.errorAlertText}>
                 Unable to load this conversation. Check your connection and
                 booking access.
               </Text>
@@ -567,566 +763,411 @@ function AccountChat({
               />
             </View>
           )}
+
           {messages.length === 0 && !!thread && !threadDetailQuery.isError && (
-            <View style={{ alignItems: 'center', padding: 24, gap: 8 }}>
-              <Ionicons
-                name="chatbubbles-outline"
-                size={40}
-                color={palette.muted}
-              />
-              <Text
-                style={{ color: palette.ink, fontWeight: '700', fontSize: 16 }}
-              >
-                Connected with {thread?.otherUserName || 'your worker'}
+            <View style={styles.emptyThreadBox}>
+              <View style={styles.emptyThreadIcon}>
+                <Ionicons
+                  name="chatbubbles-outline"
+                  size={34}
+                  color={palette.ink}
+                />
+              </View>
+              <Text style={styles.emptyThreadTitle}>
+                Connected with {thread.otherUserName || 'your contact'}
               </Text>
-              <Text
-                style={{
-                  color: palette.muted,
-                  fontSize: 13,
-                  textAlign: 'center',
-                  lineHeight: 18,
-                }}
-              >
-                Quotation accepted! You can send text messages about this
-                booking. Voice and video calling are not available yet.
+              <Text style={styles.emptyThreadBody}>
+                Send text messages, record voice notes, share job-site photos,
+                or start an encrypted in-app voice or video call.
               </Text>
             </View>
           )}
 
-          {messages.map((msg) => {
-            const isMe = msg.senderId === accountId;
-            const isCallRecord =
-              msg.body.startsWith('📞') || msg.body.startsWith('📹');
-
-            // Specialized Call Record Card
-            if (isCallRecord) {
-              const isVideo = msg.body.startsWith('📹');
-              return (
-                <View
-                  key={msg.id}
-                  style={{
-                    alignSelf: 'center',
-                    marginVertical: 4,
-                    width: '88%',
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: 14,
-                    padding: 12,
-                    borderWidth: 1,
-                    borderColor: '#E5E7EB',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.04,
-                    shadowRadius: 2,
-                    elevation: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 19,
-                      backgroundColor: isVideo ? '#EFF6FF' : '#F0FDF4',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Ionicons
-                      name={isVideo ? 'videocam' : 'call'}
-                      size={18}
-                      color={isVideo ? '#2563EB' : '#16A34A'}
-                    />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: '700',
-                        color: palette.ink,
-                      }}
-                    >
-                      {msg.body}
-                    </Text>
-                    <Text style={{ fontSize: 10.5, color: palette.muted }}>
-                      In-app encrypted · Zero number shared
-                    </Text>
-                  </View>
-                  <AnimatedPressable
-                    onPress={() => startCall(isVideo ? 'video' : 'voice')}
-                    style={{
-                      backgroundColor: palette.yellow,
-                      paddingVertical: 5,
-                      paddingHorizontal: 10,
-                      borderRadius: 8,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: '800',
-                        color: palette.ink,
-                      }}
-                    >
-                      Call back
-                    </Text>
-                  </AnimatedPressable>
-                </View>
-              );
-            }
-
-            // Normal Text Message Bubble
-            return (
-              <View
-                key={msg.id}
-                style={{
-                  alignSelf: isMe ? 'flex-end' : 'flex-start',
-                  maxWidth: '82%',
-                }}
-              >
-                {!isMe && (
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      color: palette.muted,
-                      marginBottom: 2,
-                      marginLeft: 4,
-                    }}
-                  >
-                    {msg.senderName}
-                  </Text>
-                )}
-                <View
-                  style={{
-                    backgroundColor: isMe ? palette.ink : palette.white,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                    borderRadius: 18,
-                    borderBottomRightRadius: isMe ? 4 : 18,
-                    borderBottomLeftRadius: !isMe ? 4 : 18,
-                    borderWidth: isMe ? 0 : 1,
-                    borderColor: '#E5E7EB',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.05,
-                    shadowRadius: 3,
-                    elevation: 1,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: isMe ? palette.white : palette.ink,
-                      fontSize: 15,
-                      lineHeight: 21,
-                    }}
-                  >
-                    {msg.body}
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    fontSize: 10,
-                    color: palette.muted,
-                    marginTop: 3,
-                    alignSelf: isMe ? 'flex-end' : 'flex-start',
-                    marginHorizontal: 4,
-                  }}
-                >
-                  {new Date(msg.sentAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </Text>
-              </View>
-            );
-          })}
-        </ScrollView>
-
-        {/* Quick Suggestions Bar */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            gap: 8,
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-          }}
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderTopWidth: 1,
-            borderTopColor: '#F3F4F6',
-            maxHeight: 48,
-          }}
-        >
-          {[
-            '📍 Work location confirmed',
-            '⏰ What time will you arrive?',
-            '🛠️ Tools and materials ready',
-            'When can you start?',
-            'Please confirm the schedule',
-          ].map((chip) => (
-            <AnimatedPressable
-              key={chip}
-              onPress={() => setMessageInput(chip)}
-              style={{
-                backgroundColor: '#F3F4F6',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: '#E5E7EB',
-              }}
-            >
-              <Text
-                style={{ fontSize: 12, color: palette.ink, fontWeight: '500' }}
-              >
-                {chip}
-              </Text>
-            </AnimatedPressable>
+          {messages.map((msg, idx) => (
+            <MessageFeedItem
+              key={msg.id}
+              msg={msg}
+              previousSentAt={idx > 0 ? messages[idx - 1]?.sentAt : undefined}
+              isMe={msg.senderId === accountId}
+              onCallBack={startCall}
+              onPreviewImage={(uri, caption) =>
+                setPreviewModal({ uri, caption })
+              }
+            />
           ))}
         </ScrollView>
 
-        {/* Voice Recording Indicator Banner */}
-        {isRecordingVoice && (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: '#FEF2F2',
-              borderTopWidth: 1,
-              borderTopColor: '#FCA5A5',
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-            }}
+        {/* Collapsible Quick Replies Strip */}
+        {showSuggestions && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsContent}
+            style={styles.chipsScroll}
           >
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-            >
-              <Ionicons name="radio" size={18} color="#DC2626" />
-              <Text
-                style={{ color: '#991B1B', fontWeight: '800', fontSize: 13 }}
+            {QUICK_REPLIES.map((chip) => (
+              <AnimatedPressable
+                key={chip}
+                onPress={() => {
+                  setMessageInput((cur) => (cur ? `${cur} ${chip}` : chip));
+                  setShowSuggestions(false);
+                }}
+                style={styles.suggestionChip}
               >
-                🎙️ Recording voice note... 0:
-                {String(voiceSeconds).padStart(2, '0')}
+                <Text style={styles.suggestionChipText}>{chip}</Text>
+              </AnimatedPressable>
+            ))}
+          </ScrollView>
+        )}
+
+        {/* Staged Photo Preview */}
+        {stagedPhoto && (
+          <View style={styles.stagedStrip}>
+            <AuthImage uri={stagedPhoto.url} style={styles.stagedPhotoThumb} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.stagedTitle}>Photo ready to send</Text>
+              <Text style={styles.stagedSubtitle}>
+                Add an optional caption below or tap Send
               </Text>
             </View>
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel="Cancel voice recording"
-              onPress={() => {
-                setIsRecordingVoice(false);
-                setVoiceSeconds(0);
-              }}
-              style={{ paddingHorizontal: 10, paddingVertical: 4 }}
+              accessibilityLabel="Remove staged photo"
+              onPress={() => setStagedPhoto(null)}
+              style={styles.stagedDismissBtn}
             >
-              <Text
-                style={{ color: '#DC2626', fontWeight: '700', fontSize: 13 }}
-              >
-                Cancel
-              </Text>
+              <Ionicons name="close" size={18} color="#737373" />
             </AnimatedPressable>
           </View>
         )}
 
-        {/* Input Bar */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            backgroundColor: '#FFFFFF',
-            borderTopWidth: 1,
-            borderTopColor: '#E5E7EB',
-            gap: 8,
-          }}
-        >
+        {/* Photo Upload Progress Bar */}
+        {photoProgress !== null && (
+          <View style={styles.uploadBanner}>
+            <ActivityIndicator size="small" color={palette.ink} />
+            <Text style={styles.uploadBannerText}>
+              Uploading photo… {photoProgress}%
+            </Text>
+          </View>
+        )}
+
+        {/* Live Voice Recording Banner */}
+        {isRecordingVoice && (
+          <View style={styles.recordingBanner}>
+            <View style={styles.recordingLeft}>
+              <View style={styles.recDot} />
+              <Text style={styles.recClock}>
+                {formatAudioClock(voiceSeconds)}
+              </Text>
+              <View style={styles.liveWaveRow}>
+                {meterBars.map((amp, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.liveWaveBar,
+                      { height: Math.round(6 + amp * 18) },
+                    ]}
+                  />
+                ))}
+              </View>
+            </View>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel voice recording"
+              onPress={() => void handleCancelVoiceRecord()}
+              style={styles.recCancelBtn}
+            >
+              <Ionicons name="trash-outline" size={17} color="#DC2626" />
+              <Text style={styles.recCancelText}>Cancel</Text>
+            </AnimatedPressable>
+          </View>
+        )}
+
+        {/* Staged Recorded Voice Clip Preview (Play / Discard / Send) */}
+        {stagedVoiceClip && !isRecordingVoice && (
+          <View style={styles.stagedStrip}>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                previewPlaying ? 'Pause recorded voice' : 'Play recorded voice'
+              }
+              onPress={() => void handleTogglePreviewPlayback()}
+              style={styles.previewPlayBtn}
+            >
+              <Ionicons
+                name={previewPlaying ? 'pause' : 'play'}
+                size={16}
+                color={palette.ink}
+              />
+            </AnimatedPressable>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.stagedTitle}>
+                Voice note ({formatAudioClock(stagedVoiceClip.durationSec)})
+              </Text>
+              <Text style={styles.stagedSubtitle}>
+                {uploadingVoice
+                  ? 'Uploading & sending voice message…'
+                  : 'Tap play to preview or tap Send'}
+              </Text>
+            </View>
+            {!uploadingVoice && (
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel="Discard recorded voice"
+                onPress={() => {
+                  void stopChatAudioPlayback();
+                  setPreviewPlaying(false);
+                  setStagedVoiceClip(null);
+                }}
+                style={styles.stagedDismissBtn}
+              >
+                <Ionicons name="trash-outline" size={18} color="#D64545" />
+              </AnimatedPressable>
+            )}
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Send voice note"
+              disabled={uploadingVoice || sendMutation.isPending}
+              onPress={() => void handleSendVoiceClip()}
+              style={styles.voiceSendPill}
+            >
+              {uploadingVoice ? (
+                <ActivityIndicator size="small" color={palette.ink} />
+              ) : (
+                <>
+                  <Ionicons name="send" size={15} color={palette.ink} />
+                  <Text style={styles.voiceSendText}>Send</Text>
+                </>
+              )}
+            </AnimatedPressable>
+          </View>
+        )}
+
+        {/* Composer Bar */}
+        <View style={styles.composerBar}>
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={
               isRecordingVoice ? 'Stop voice note' : 'Record voice note'
             }
-            onPress={handleToggleChatVoice}
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: isRecordingVoice ? '#DC2626' : '#16A34A',
-              alignItems: 'center',
-              justifyContent: 'center',
+            disabled={uploadingVoice}
+            onPress={() => {
+              if (isRecordingVoice) {
+                void handleStopVoiceRecord(false);
+              } else {
+                void handleStartVoiceRecord();
+              }
             }}
+            style={[
+              styles.composerRoundBtn,
+              {
+                backgroundColor: isRecordingVoice ? '#DC2626' : '#ECFDF5',
+                borderWidth: isRecordingVoice ? 0 : 1,
+                borderColor: '#A7F3D0',
+              },
+            ]}
           >
             <Ionicons
               name={isRecordingVoice ? 'stop' : 'mic'}
-              size={22}
-              color="#FFFFFF"
+              size={20}
+              color={isRecordingVoice ? '#FFFFFF' : '#168A55'}
             />
           </AnimatedPressable>
+
+          {!isRecordingVoice && (
+            <>
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel="Attach photo"
+                disabled={photoProgress !== null || sendMutation.isPending}
+                onPress={() => void handlePickPhotoAttachment()}
+                style={styles.composerIconBtn}
+              >
+                <Ionicons name="image-outline" size={21} color={palette.ink} />
+              </AnimatedPressable>
+
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel="Quick suggestions"
+                onPress={() => setShowSuggestions((v) => !v)}
+                style={[
+                  styles.composerIconBtn,
+                  showSuggestions && { backgroundColor: '#FFFBEB' },
+                ]}
+              >
+                <Ionicons
+                  name="flash-outline"
+                  size={20}
+                  color={showSuggestions ? '#B45309' : palette.muted}
+                />
+              </AnimatedPressable>
+            </>
+          )}
+
           <TextInput
             accessibilityLabel="Message text"
             maxLength={2000}
-            placeholder="Type or tap mic to speak..."
+            placeholder={
+              stagedPhoto ? 'Add a caption...' : 'Message or tap mic...'
+            }
             placeholderTextColor={palette.muted}
             value={messageInput}
             onChangeText={setMessageInput}
-            style={{
-              flex: 1,
-              minHeight: 48,
-              maxHeight: 100,
-              backgroundColor: '#F3F4F6',
-              borderRadius: 24,
-              paddingHorizontal: 16,
-              paddingVertical: 10,
-              fontSize: 15,
-              color: palette.ink,
-            }}
+            editable={!isRecordingVoice}
+            style={styles.composerInput}
             multiline
           />
+
           <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={
-              !messageInput.trim() ||
-              sendMutation.isPending ||
-              !thread ||
-              threadDetailQuery.isError
-            }
-            onPress={handleSendMessage}
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: messageInput.trim() ? palette.yellow : '#E5E7EB',
-              alignItems: 'center',
-              justifyContent: 'center',
+            disabled={!isRecordingVoice && !canSubmitComposer}
+            onPress={() => {
+              if (isRecordingVoice) {
+                void handleStopVoiceRecord(true);
+              } else {
+                handleSendMessage();
+              }
             }}
+            style={[
+              styles.composerRoundBtn,
+              {
+                backgroundColor:
+                  isRecordingVoice || canSubmitComposer
+                    ? palette.yellow
+                    : '#E8E8E8',
+              },
+            ]}
           >
-            {sendMutation.isPending ? (
+            {sendMutation.isPending || uploadingVoice ? (
               <ActivityIndicator size="small" color={palette.ink} />
             ) : (
               <Ionicons
                 name="send"
                 size={18}
-                color={messageInput.trim() ? palette.ink : palette.muted}
+                color={
+                  isRecordingVoice || canSubmitComposer
+                    ? palette.ink
+                    : palette.muted
+                }
               />
             )}
           </AnimatedPressable>
         </View>
 
-        {/* ─────────────────────────────────────────────────────────────────────────────
-            OVERLAY: Fullscreen In-App Voice / Video Call (Instagram-Style Zero Number Sharing)
-           ───────────────────────────────────────────────────────────────────────────── */}
-        {showTeamModal && (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                zIndex: 999,
-                backgroundColor: 'rgba(0,0,0,0.5)',
-                justifyContent: 'flex-end',
-              },
-            ]}
+        {/* Full-screen photo lightbox */}
+        {previewModal && (
+          <Modal
+            visible
+            transparent
+            animationType="fade"
+            onRequestClose={() => setPreviewModal(null)}
           >
-            <View
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                padding: 20,
-                gap: 16,
-                maxHeight: '85%',
-              }}
-            >
-              {/* Modal Header */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
+            <View style={styles.lightboxBackdrop}>
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel="Close photo preview"
+                onPress={() => setPreviewModal(null)}
+                style={styles.lightboxClose}
               >
-                <View>
-                  <Text
-                    style={{
-                      fontSize: 20,
-                      fontWeight: '800',
-                      color: palette.ink,
-                    }}
-                  >
+                <Ionicons name="close" size={24} color="#FFFFFF" />
+              </AnimatedPressable>
+              <AuthImage
+                uri={previewModal.uri}
+                style={styles.lightboxImage}
+                resizeMode="contain"
+              />
+              {!!previewModal.caption && (
+                <Text style={styles.lightboxCaption}>
+                  {previewModal.caption}
+                </Text>
+              )}
+            </View>
+          </Modal>
+        )}
+
+        {/* Team, Project & Conversation Safety Bottom Sheet */}
+        {showTeamModal && (
+          <View style={styles.modalScrim}>
+            <View style={styles.bottomSheet}>
+              <View style={styles.sheetHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetTitle}>
                     {isTeam ? 'Team & Work Info' : 'Craftsman Info'}
                   </Text>
-                  <Text style={{ fontSize: 13, color: palette.muted }}>
+                  <Text style={styles.sheetSubtitle}>
                     {thread?.requirementTitle}
                   </Text>
                 </View>
                 <AnimatedPressable
                   onPress={() => setShowTeamModal(false)}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: '#F3F4F6',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                  style={styles.headerCircleBtn}
                 >
                   <Ionicons name="close" size={20} color={palette.ink} />
                 </AnimatedPressable>
               </View>
 
               <ScrollView contentContainerStyle={{ gap: 14 }}>
-                {/* Leader / Primary Contact Card */}
-                <View
-                  style={{
-                    backgroundColor: '#F9FAFB',
-                    padding: 16,
-                    borderRadius: 16,
-                    borderWidth: 1,
-                    borderColor: '#E5E7EB',
-                    gap: 8,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: palette.muted,
-                    }}
-                  >
-                    PRIMARY CONTACT
-                  </Text>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: 23,
-                        backgroundColor: palette.yellow,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 18,
-                          fontWeight: '800',
-                          color: palette.ink,
-                        }}
-                      >
-                        {thread?.otherUserName?.charAt(0)}
+                <View style={styles.sheetCard}>
+                  <Text style={styles.sheetSectionLabel}>PRIMARY CONTACT</Text>
+                  <View style={styles.sheetContactRow}>
+                    <View style={styles.sheetAvatar}>
+                      <Text style={styles.sheetAvatarText}>
+                        {thread?.otherUserName?.charAt(0)?.toUpperCase() || 'W'}
                       </Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          fontSize: 16,
-                          fontWeight: '700',
-                          color: palette.ink,
-                        }}
-                      >
+                      <Text style={styles.sheetContactName}>
                         {thread?.otherUserName}
                       </Text>
-                      <Text style={{ fontSize: 13, color: palette.muted }}>
+                      <Text style={styles.sheetContactRole}>
                         {isTeam
                           ? `Lead Contractor · ${thread?.tradeName || 'Specialist'}`
                           : `${thread?.tradeName || 'Craftsman'}`}
                       </Text>
                     </View>
-                    <View
-                      style={{
-                        backgroundColor: '#DCFCE7',
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 8,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: '#16A34A',
-                          fontWeight: '700',
-                          fontSize: 11,
-                        }}
-                      >
-                        VERIFIED
-                      </Text>
+                    <View style={styles.verifiedBadge}>
+                      <Text style={styles.verifiedBadgeText}>VERIFIED</Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Team Roster (If team) */}
                 {isTeam && (
-                  <View style={{ gap: 8 }}>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: '700',
-                        color: palette.ink,
-                      }}
-                    >
+                  <View style={styles.sheetCard}>
+                    <Text style={styles.sheetSectionLabel}>
                       {teamSize
                         ? `TEAM SIZE (${teamSize} Workers)`
                         : 'Team size not provided'}
                     </Text>
-                    <Text style={{ color: palette.ink }}>
+                    <Text style={{ color: palette.ink, fontSize: 13.5 }}>
                       Individual team member details have not been provided.
                     </Text>
                   </View>
                 )}
 
-                {/* Zero Number Privacy Shield */}
-                <View
-                  style={{
-                    backgroundColor: '#FEF9C3',
-                    padding: 14,
-                    borderRadius: 14,
-                    borderWidth: 1,
-                    borderColor: '#FDE047',
-                    gap: 6,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
+                <View style={styles.privacySheetCard}>
+                  <View style={styles.privacySheetHead}>
                     <Ionicons
                       name="shield-checkmark"
                       size={16}
                       color="#854D0E"
                     />
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: '800',
-                        color: '#854D0E',
-                      }}
-                    >
+                    <Text style={styles.privacySheetTitle}>
                       Zero-Number Sharing Security
                     </Text>
                   </View>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: '#854D0E',
-                      lineHeight: 18,
-                    }}
-                  >
-                    To protect your privacy and security, personal phone numbers
-                    are not automatically displayed. Share sensitive information
-                    only when needed. Voice and video calling are not available
-                    yet.
+                  <Text style={styles.privacySheetBody}>
+                    Personal phone numbers stay hidden by default. Send text
+                    messages, voice notes, photos, or start private in-app voice
+                    and video calls directly inside this booking thread.
                   </Text>
                 </View>
+
+                {!!thread && (
+                  <View style={styles.sheetCard}>
+                    <ChatSafetyControls threadId={activeThreadId} />
+                  </View>
+                )}
               </ScrollView>
 
               <Action
@@ -1142,111 +1183,104 @@ function AccountChat({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: Main Chat Module (Tabs: Messages vs Assistant)
+  // RENDER: Main Chat Hub (Inbox & Help Guide)
   // ─────────────────────────────────────────────────────────────────────────────
-  const threads = threadsQuery.data || [];
-  const bookings = bookingsQuery.data || [];
-
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      {/* Top Header */}
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingTop: 16,
-          paddingBottom: 12,
-          backgroundColor: '#FFFFFF',
-          borderBottomWidth: 1,
-          borderBottomColor: '#E5E7EB',
-          gap: 12,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={styles.hubHeader}>
+        <View style={styles.hubTitleRow}>
           {onBack && (
             <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={onBack}
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                backgroundColor: '#F3F4F6',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+              style={styles.headerCircleBtn}
             >
               <Ionicons name="arrow-back" size={22} color={palette.ink} />
             </AnimatedPressable>
           )}
-          <Text
-            accessibilityRole="header"
-            style={{ fontSize: 26, fontWeight: '800', color: palette.ink }}
-          >
-            Chat & Support
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text accessibilityRole="header" style={styles.hubTitle}>
+              Messages
+            </Text>
+            <View style={styles.syncRow}>
+              <View
+                style={[
+                  styles.statusDot,
+                  {
+                    backgroundColor: callController.streamConnected
+                      ? '#168A55'
+                      : '#9CA3AF',
+                  },
+                ]}
+              />
+              <Text style={styles.syncLabel}>
+                {callController.streamConnected
+                  ? 'Live sync & calling active'
+                  : 'Private booking chat & calling'}
+              </Text>
+            </View>
+          </View>
         </View>
 
-        {/* Tab Switcher */}
-        <View
-          style={{
-            flexDirection: 'row',
-            backgroundColor: '#F3F4F6',
-            borderRadius: 12,
-            padding: 3,
-          }}
-        >
+        <View style={styles.segmentBar}>
           <AnimatedPressable
             onPress={() => setActiveTab('messages')}
-            style={{
-              flex: 1,
-              paddingVertical: 8,
-              alignItems: 'center',
-              borderRadius: 10,
-              backgroundColor:
-                activeTab === 'messages' ? palette.yellow : 'transparent',
-            }}
+            style={[
+              styles.segmentBtn,
+              activeTab === 'messages' && styles.segmentBtnActive,
+            ]}
           >
-            <Text
-              style={{
-                fontWeight: '700',
-                fontSize: 14,
-                color: palette.ink,
-              }}
-            >
-              💬 Work Messages
-            </Text>
+            <View style={styles.segmentInner}>
+              <Text style={styles.segmentText}>Work Messages</Text>
+              {totalUnread > 0 && (
+                <View style={styles.tabUnreadBadge}>
+                  <Text style={styles.tabUnreadText}>{totalUnread}</Text>
+                </View>
+              )}
+            </View>
           </AnimatedPressable>
+
           <AnimatedPressable
             onPress={() => setActiveTab('assistant')}
-            style={{
-              flex: 1,
-              paddingVertical: 8,
-              alignItems: 'center',
-              borderRadius: 10,
-              backgroundColor:
-                activeTab === 'assistant' ? palette.yellow : 'transparent',
-            }}
+            style={[
+              styles.segmentBtn,
+              activeTab === 'assistant' && styles.segmentBtnActive,
+            ]}
           >
-            <Text
-              style={{
-                fontWeight: '700',
-                fontSize: 14,
-                color: palette.ink,
-              }}
-            >
-              Help guide
-            </Text>
+            <Text style={styles.segmentText}>Help guide</Text>
           </AnimatedPressable>
         </View>
       </View>
 
-      {/* TAB 1: WORK MESSAGES */}
       {activeTab === 'messages' && (
         <ScrollView
-          contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-          style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+          contentContainerStyle={styles.inboxScrollContent}
+          style={{ flex: 1, backgroundColor: '#F7F7F7' }}
         >
+          {(threads.length > 0 || bookings.length > 0) && (
+            <View style={styles.searchWrap}>
+              <Ionicons name="search" size={18} color={palette.muted} />
+              <TextInput
+                accessibilityLabel="Search conversations"
+                placeholder="Search conversations or jobs..."
+                placeholderTextColor={palette.muted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                style={styles.searchInput}
+              />
+              {!!searchQuery && (
+                <AnimatedPressable onPress={() => setSearchQuery('')}>
+                  <Ionicons
+                    name="close-circle"
+                    size={18}
+                    color={palette.muted}
+                  />
+                </AnimatedPressable>
+              )}
+            </View>
+          )}
+
           {threadsQuery.isPending && (
             <ActivityIndicator
               size="large"
@@ -1255,19 +1289,10 @@ function AccountChat({
             />
           )}
 
-          {/* Active Threads List */}
-          {threads.length > 0 && (
+          {filteredThreads.length > 0 && (
             <View style={{ gap: 10 }}>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: palette.muted,
-                }}
-              >
-                ACTIVE CONVERSATIONS
-              </Text>
-              {threads.map((thread) => {
+              <Text style={styles.sectionHeading}>ACTIVE CONVERSATIONS</Text>
+              {filteredThreads.map((thread) => {
                 const isTeam =
                   thread.workerType === 'TEAM' || Boolean(thread.teamName);
                 return (
@@ -1276,62 +1301,24 @@ function AccountChat({
                     accessibilityRole="button"
                     accessibilityLabel={`Chat with ${thread.otherUserName}`}
                     onPress={() => setActiveThreadId(thread.threadId)}
-                    style={[
-                      glassSurface,
-                      {
-                        padding: 14,
-                        borderRadius: 16,
-                        backgroundColor: '#FFFFFF',
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 12,
-                        borderWidth: 1,
-                        borderColor: '#E5E7EB',
-                      },
-                    ]}
+                    style={styles.threadCard}
                   >
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 24,
-                        backgroundColor: palette.yellow,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
+                    <View style={styles.threadAvatar}>
                       {isTeam ? (
-                        <Ionicons name="people" size={24} color={palette.ink} />
+                        <Ionicons name="people" size={22} color={palette.ink} />
                       ) : (
-                        <Text
-                          style={{
-                            fontSize: 18,
-                            fontWeight: '800',
-                            color: palette.ink,
-                          }}
-                        >
-                          {thread.otherUserName.charAt(0)}
+                        <Text style={styles.threadAvatarLetter}>
+                          {thread.otherUserName.charAt(0).toUpperCase()}
                         </Text>
                       )}
                     </View>
 
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 15,
-                            fontWeight: '700',
-                            color: palette.ink,
-                          }}
-                        >
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View style={styles.threadTopRow}>
+                        <Text style={styles.threadName} numberOfLines={1}>
                           {thread.otherUserName}
                         </Text>
-                        <Text style={{ fontSize: 11, color: palette.muted }}>
+                        <Text style={styles.threadDate}>
                           {new Date(thread.lastMessageAt).toLocaleDateString(
                             [],
                             {
@@ -1341,42 +1328,23 @@ function AccountChat({
                           )}
                         </Text>
                       </View>
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          color: palette.yellow,
-                          fontWeight: '600',
-                        }}
-                        numberOfLines={1}
-                      >
-                        {isTeam ? '👥 ' : '🛠️ '}
-                        {thread.requirementTitle}
-                      </Text>
-                      <Text
-                        style={{ fontSize: 13, color: palette.muted }}
-                        numberOfLines={1}
-                      >
+                      <View style={styles.jobBadgeRow}>
+                        <View style={styles.jobTag}>
+                          <Text style={styles.jobTagText} numberOfLines={1}>
+                            {isTeam ? 'Team · ' : ''}
+                            {thread.requirementTitle}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={styles.threadPreview} numberOfLines={1}>
                         {thread.lastMessage || 'No messages yet. Tap to start.'}
                       </Text>
                     </View>
 
                     {thread.unreadCount > 0 && (
-                      <View
-                        style={{
-                          backgroundColor: palette.ink,
-                          borderRadius: 10,
-                          paddingHorizontal: 8,
-                          paddingVertical: 2,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: palette.white,
-                            fontSize: 11,
-                            fontWeight: '700',
-                          }}
-                        >
-                          {thread.unreadCount}
+                      <View style={styles.unreadCircle}>
+                        <Text style={styles.unreadText}>
+                          {thread.unreadCount > 9 ? '9+' : thread.unreadCount}
                         </Text>
                       </View>
                     )}
@@ -1386,53 +1354,36 @@ function AccountChat({
             </View>
           )}
 
-          {/* Bookings available to chat */}
-          {bookings.length > 0 && (
-            <View style={{ gap: 10, marginTop: threads.length > 0 ? 12 : 0 }}>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: palette.muted,
-                }}
-              >
+          {filteredBookings.length > 0 && (
+            <View
+              style={{
+                gap: 10,
+                marginTop: filteredThreads.length > 0 ? 8 : 0,
+              }}
+            >
+              <Text style={styles.sectionHeading}>
                 START CHAT FOR BOOKED PROJECTS
               </Text>
-              {bookings.map((booking) => (
-                <GlassCard key={booking.id} style={{ gap: 8, padding: 14 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        fontWeight: '700',
-                        color: palette.ink,
-                        flex: 1,
-                      }}
-                    >
+              {filteredBookings.map((booking) => (
+                <GlassCard key={booking.id} style={styles.bookingChatCard}>
+                  <View style={styles.bookingCardTop}>
+                    <Text style={styles.bookingTitle} numberOfLines={2}>
                       {booking.requirementTitle}
                     </Text>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        color: '#16A34A',
-                        fontWeight: '700',
-                      }}
-                    >
-                      {booking.status}
-                    </Text>
+                    <View style={styles.bookingStatusPill}>
+                      <Text style={styles.bookingStatusText}>
+                        {booking.status}
+                      </Text>
+                    </View>
                   </View>
-                  <Text style={{ fontSize: 13, color: palette.muted }}>
-                    Worker: {booking.workerName} · ₹
-                    {Number(booking.amount).toLocaleString('en-IN')}
+                  <Text style={styles.bookingSub}>
+                    {isWorker
+                      ? 'Project booking'
+                      : `Worker: ${booking.workerName}`}{' '}
+                    · ₹{Number(booking.amount).toLocaleString('en-IN')}
                   </Text>
                   <Action
-                    label={`💬 Chat with ${booking.workerName}`}
+                    label={`Open chat · ${booking.workerName}`}
                     variant="secondary"
                     onPress={() => handleStartBookingChat(booking.id)}
                   />
@@ -1441,46 +1392,24 @@ function AccountChat({
             </View>
           )}
 
-          {/* Empty State */}
           {threads.length === 0 &&
             bookings.length === 0 &&
             !threadsQuery.isPending && (
-              <GlassCard
-                style={{
-                  gap: 14,
-                  alignItems: 'center',
-                  padding: 24,
-                  marginTop: 12,
-                }}
-              >
+              <GlassCard style={styles.emptyInboxCard}>
                 <Ionicons
                   name="chatbubbles-outline"
-                  size={48}
+                  size={44}
                   color={palette.ink}
                 />
-                <Text
-                  style={{
-                    fontSize: 20,
-                    fontWeight: '700',
-                    color: palette.ink,
-                    textAlign: 'center',
-                  }}
-                >
+                <Text style={styles.emptyInboxTitle}>
                   No active job conversations yet
                 </Text>
-                <Text
-                  style={{
-                    color: palette.muted,
-                    textAlign: 'center',
-                    fontSize: 14,
-                    lineHeight: 20,
-                  }}
-                >
+                <Text style={styles.emptyInboxBody}>
                   {isWorker
-                    ? 'Once a quotation is accepted and a project is booked, you can send text messages to your customer directly here.'
-                    : 'Once a quotation is accepted and a project is booked, you can send text messages to your workers or team directly here.'}
+                    ? 'Once a quotation is accepted and a project is booked, you can send messages, voice notes, and private calls to your customer directly here.'
+                    : 'Once a quotation is accepted and a project is booked, you can send messages, voice notes, and private calls to your workers or team directly here.'}
                 </Text>
-                <View style={{ width: '100%', gap: 12, marginTop: 12 }}>
+                <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
                   {onGoToWorkers && (
                     <Action
                       label={
@@ -1503,15 +1432,25 @@ function AccountChat({
                 </View>
               </GlassCard>
             )}
+
+          {(threads.length > 0 || bookings.length > 0) &&
+            filteredThreads.length === 0 &&
+            filteredBookings.length === 0 && (
+              <View style={{ padding: 24, alignItems: 'center', gap: 6 }}>
+                <Text style={styles.emptyInboxTitle}>No matching chats</Text>
+                <Text style={styles.emptyInboxBody}>
+                  Try another name or clear your search filter.
+                </Text>
+              </View>
+            )}
         </ScrollView>
       )}
 
-      {/* TAB 2: ASSISTANT BOT */}
       {activeTab === 'assistant' && (
         <KeyboardAvoidView>
           <ScrollView
-            contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
-            style={{ flex: 1, backgroundColor: '#F9FAFB' }}
+            contentContainerStyle={styles.feedContent}
+            style={{ flex: 1, backgroundColor: '#F7F7F7' }}
           >
             {assistantMessages.map((msg) => {
               const isMe = msg.sender === 'user';
@@ -1524,44 +1463,22 @@ function AccountChat({
                   }}
                 >
                   <View
-                    style={{
-                      backgroundColor: isMe ? palette.ink : palette.white,
-                      paddingHorizontal: 14,
-                      paddingVertical: 12,
-                      borderRadius: 18,
-                      borderBottomRightRadius: isMe ? 4 : 18,
-                      borderBottomLeftRadius: !isMe ? 4 : 18,
-                      borderWidth: isMe ? 0 : 1,
-                      borderColor: '#E5E7EB',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 3,
-                      elevation: 1,
-                      gap: 8,
-                    }}
+                    style={[
+                      styles.assistantBubble,
+                      {
+                        backgroundColor: isMe ? palette.ink : palette.white,
+                        borderBottomRightRadius: isMe ? 4 : 18,
+                        borderBottomLeftRadius: !isMe ? 4 : 18,
+                        borderWidth: isMe ? 0 : 1,
+                        borderColor: '#E8E8E8',
+                      },
+                    ]}
                   >
                     {!isMe && (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <Ionicons
-                          name="sparkles"
-                          size={14}
-                          color={palette.yellow}
-                        />
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: '700',
-                            color: palette.muted,
-                          }}
-                        >
-                          Labourly Assistant
+                      <View style={styles.assistantHeaderRow}>
+                        <Ionicons name="sparkles" size={14} color="#D97706" />
+                        <Text style={styles.assistantLabel}>
+                          Labourly Help Guide
                         </Text>
                       </View>
                     )}
@@ -1577,22 +1494,9 @@ function AccountChat({
                     {msg.action && (
                       <AnimatedPressable
                         onPress={msg.action.onPress}
-                        style={{
-                          backgroundColor: palette.yellow,
-                          paddingVertical: 8,
-                          paddingHorizontal: 12,
-                          borderRadius: 10,
-                          alignSelf: 'flex-start',
-                          marginTop: 4,
-                        }}
+                        style={styles.assistantActionBtn}
                       >
-                        <Text
-                          style={{
-                            fontWeight: '700',
-                            fontSize: 13,
-                            color: palette.ink,
-                          }}
-                        >
+                        <Text style={styles.assistantActionText}>
                           {msg.action.label} →
                         </Text>
                       </AnimatedPressable>
@@ -1600,7 +1504,7 @@ function AccountChat({
                   </View>
                   <Text
                     style={{
-                      fontSize: 10,
+                      fontSize: 10.5,
                       color: palette.muted,
                       marginTop: 3,
                       alignSelf: isMe ? 'flex-end' : 'flex-start',
@@ -1614,99 +1518,50 @@ function AccountChat({
             })}
           </ScrollView>
 
-          {/* Quick FAQ prompts */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              gap: 8,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderTopWidth: 1,
-              borderTopColor: '#F3F4F6',
-              maxHeight: 48,
-            }}
+            contentContainerStyle={styles.chipsContent}
+            style={styles.chipsScroll}
           >
             {[
-              '📍 How does location matching work in Bengaluru/Coimbatore?',
-              '📞 Can I call workers without sharing my phone number?',
-              '👥 How do team bookings work?',
-              '💰 How are quotations calculated?',
+              'How do voice notes & private calls work?',
+              'How does location matching work?',
+              'How do team bookings work?',
+              'How are quotations calculated?',
             ].map((prompt) => (
               <AnimatedPressable
                 key={prompt}
                 onPress={() => handleAssistantSend(prompt)}
-                style={{
-                  backgroundColor: '#F3F4F6',
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: '#E5E7EB',
-                }}
+                style={styles.suggestionChip}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: palette.ink,
-                    fontWeight: '500',
-                  }}
-                >
-                  {prompt}
-                </Text>
+                <Text style={styles.suggestionChipText}>{prompt}</Text>
               </AnimatedPressable>
             ))}
           </ScrollView>
 
-          {/* Assistant Input Bar */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              backgroundColor: '#FFFFFF',
-              borderTopWidth: 1,
-              borderTopColor: '#E5E7EB',
-              gap: 10,
-            }}
-          >
+          <View style={styles.composerBar}>
             <TextInput
-              placeholder="Ask the Labourly Assistant anything..."
+              placeholder="Ask the Labourly Help Guide..."
               placeholderTextColor={palette.muted}
               value={assistantInput}
               onChangeText={setAssistantInput}
               onSubmitEditing={() => handleAssistantSend()}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                maxHeight: 100,
-                backgroundColor: '#F3F4F6',
-                borderRadius: 22,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                fontSize: 15,
-                color: palette.ink,
-              }}
+              style={styles.composerInput}
             />
             <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Ask assistant"
               disabled={!assistantInput.trim()}
               onPress={() => handleAssistantSend()}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: assistantInput.trim()
-                  ? palette.yellow
-                  : '#E5E7EB',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+              style={[
+                styles.composerRoundBtn,
+                {
+                  backgroundColor: assistantInput.trim()
+                    ? palette.yellow
+                    : '#E8E8E8',
+                },
+              ]}
             >
               <Ionicons
                 name="send"
@@ -1720,3 +1575,698 @@ function AccountChat({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  threadHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+    gap: 8,
+  },
+  headerCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: palette.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: palette.ink,
+  },
+  headerAvatarLetter: {
+    fontWeight: '800',
+    color: palette.ink,
+    fontSize: 16,
+  },
+  headerTitleCol: {
+    flex: 1,
+    gap: 1,
+  },
+  headerNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  headerName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: palette.ink,
+    flexShrink: 1,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  headerSubtitle: {
+    fontSize: 11.5,
+    color: palette.muted,
+  },
+  privacyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    backgroundColor: '#FFFBEB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FDE68A',
+    gap: 6,
+  },
+  privacyBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#854D0E',
+  },
+  safetyPill: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  safetyPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  feedScroll: {
+    flex: 1,
+    backgroundColor: '#F7F7F7',
+  },
+  feedContent: {
+    padding: 14,
+    gap: 12,
+    paddingBottom: 22,
+  },
+  errorAlertText: {
+    color: '#D64545',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emptyThreadBox: {
+    alignItems: 'center',
+    padding: 24,
+    gap: 10,
+  },
+  emptyThreadIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyThreadTitle: {
+    color: palette.ink,
+    fontWeight: '800',
+    fontSize: 16.5,
+    textAlign: 'center',
+  },
+  emptyThreadBody: {
+    color: palette.muted,
+    fontSize: 13.5,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  chipsScroll: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    maxHeight: 48,
+  },
+  chipsContent: {
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  suggestionChip: {
+    backgroundColor: '#F7F7F7',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  suggestionChipText: {
+    fontSize: 12,
+    color: palette.ink,
+    fontWeight: '600',
+  },
+  stagedStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFBEB',
+    borderTopWidth: 1,
+    borderTopColor: '#FDE68A',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  stagedPhotoThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#E5E7EB',
+  },
+  stagedTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: palette.ink,
+  },
+  stagedSubtitle: {
+    fontSize: 11.5,
+    color: palette.muted,
+  },
+  stagedDismissBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  previewPlayBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: palette.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceSendPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: palette.yellow,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  voiceSendText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  uploadBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F7F7F7',
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  uploadBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: palette.ink,
+  },
+  recordingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FEF2F2',
+    borderTopWidth: 1,
+    borderTopColor: '#FECACA',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  recordingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  recDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#DC2626',
+  },
+  recClock: {
+    color: '#991B1B',
+    fontWeight: '800',
+    fontSize: 14,
+    minWidth: 38,
+  },
+  liveWaveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 24,
+  },
+  liveWaveBar: {
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: '#DC2626',
+  },
+  recCancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  recCancelText: {
+    color: '#DC2626',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  composerBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+    gap: 6,
+  },
+  composerRoundBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composerIconBtn: {
+    width: 36,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composerInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 104,
+    backgroundColor: '#F7F7F7',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: palette.ink,
+  },
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.94)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  lightboxClose: {
+    position: 'absolute',
+    top: 46,
+    right: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  lightboxImage: {
+    width: '100%',
+    height: '78%',
+  },
+  lightboxCaption: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  modalScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 999,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    justifyContent: 'flex-end',
+  },
+  bottomSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    gap: 14,
+    maxHeight: '86%',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sheetTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  sheetSubtitle: {
+    fontSize: 13,
+    color: palette.muted,
+  },
+  sheetCard: {
+    backgroundColor: '#F7F7F7',
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    gap: 8,
+  },
+  sheetSectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: palette.muted,
+  },
+  sheetContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sheetAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: palette.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetAvatarText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  sheetContactName: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: palette.ink,
+  },
+  sheetContactRole: {
+    fontSize: 12.5,
+    color: palette.muted,
+  },
+  verifiedBadge: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  verifiedBadgeText: {
+    color: '#168A55',
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  privacySheetCard: {
+    backgroundColor: '#FFFBEB',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    gap: 6,
+  },
+  privacySheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  privacySheetTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#854D0E',
+  },
+  privacySheetBody: {
+    fontSize: 12,
+    color: '#854D0E',
+    lineHeight: 18,
+  },
+  hubHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E8E8',
+    gap: 12,
+  },
+  hubTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  hubTitle: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  syncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  syncLabel: {
+    fontSize: 12,
+    color: palette.muted,
+    fontWeight: '600',
+  },
+  segmentBar: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 12,
+    padding: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    alignItems: 'center',
+    borderRadius: 10,
+  },
+  segmentBtnActive: {
+    backgroundColor: palette.yellow,
+  },
+  segmentInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  segmentText: {
+    fontWeight: '700',
+    fontSize: 13.5,
+    color: palette.ink,
+  },
+  tabUnreadBadge: {
+    backgroundColor: palette.ink,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  tabUnreadText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  inboxScrollContent: {
+    padding: 16,
+    gap: 14,
+    paddingBottom: 40,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    color: palette.ink,
+  },
+  sectionHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: palette.muted,
+    letterSpacing: 0.4,
+  },
+  threadCard: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  threadAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: palette.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  threadAvatarLetter: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: palette.ink,
+  },
+  threadTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  threadName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: palette.ink,
+    flex: 1,
+  },
+  threadDate: {
+    fontSize: 11,
+    color: palette.muted,
+  },
+  jobBadgeRow: {
+    flexDirection: 'row',
+  },
+  jobTag: {
+    backgroundColor: '#FFF8E1',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    maxWidth: '100%',
+  },
+  jobTagText: {
+    fontSize: 11.5,
+    color: '#8D5B00',
+    fontWeight: '700',
+  },
+  threadPreview: {
+    fontSize: 13,
+    color: palette.muted,
+  },
+  unreadCircle: {
+    backgroundColor: palette.ink,
+    borderRadius: 999,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadText: {
+    color: palette.white,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  bookingChatCard: {
+    gap: 8,
+    padding: 14,
+  },
+  bookingCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bookingTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: palette.ink,
+    flex: 1,
+  },
+  bookingStatusPill: {
+    backgroundColor: '#ECFDF5',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  bookingStatusText: {
+    fontSize: 11,
+    color: '#168A55',
+    fontWeight: '800',
+  },
+  bookingSub: {
+    fontSize: 13,
+    color: palette.muted,
+  },
+  emptyInboxCard: {
+    gap: 12,
+    alignItems: 'center',
+    padding: 24,
+    marginTop: 8,
+  },
+  emptyInboxTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: palette.ink,
+    textAlign: 'center',
+  },
+  emptyInboxBody: {
+    color: palette.muted,
+    textAlign: 'center',
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  assistantBubble: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 18,
+    gap: 8,
+  },
+  assistantHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  assistantLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: palette.muted,
+  },
+  assistantActionBtn: {
+    backgroundColor: palette.yellow,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  assistantActionText: {
+    fontWeight: '700',
+    fontSize: 13,
+    color: palette.ink,
+  },
+});

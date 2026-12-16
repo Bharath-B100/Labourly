@@ -35,6 +35,7 @@ export type DashboardTab = 'home' | 'workers' | 'jobs' | 'chat' | 'profile';
 
 interface LabourlyHomeDashboardScreenProps {
   location?: string;
+  hasUnreadNotifications?: boolean;
   onLocationPress?: () => void;
   onNotificationPress?: () => void;
   onCategorySelect?: (categoryId: string) => void;
@@ -46,7 +47,8 @@ interface LabourlyHomeDashboardScreenProps {
 }
 
 export function LabourlyHomeDashboardScreen({
-  location = 'Bengaluru, Karnataka',
+  location = '',
+  hasUnreadNotifications = false,
   onLocationPress,
   onNotificationPress,
   onCategorySelect,
@@ -86,11 +88,15 @@ export function LabourlyHomeDashboardScreen({
               <AnimatedPressable
                 onPress={onLocationPress}
                 accessibilityRole="button"
-                accessibilityLabel={`Location: ${location}`}
+                accessibilityLabel={
+                  location ? `Location: ${location}` : 'Choose your location'
+                }
                 style={styles.locationButton}
               >
                 <Text style={styles.locationPin}>📍</Text>
-                <Text style={styles.locationText}>{location}</Text>
+                <Text style={styles.locationText}>
+                  {location || 'Choose location'}
+                </Text>
                 <Text style={styles.dropdownChevron}>⌄</Text>
               </AnimatedPressable>
             </View>
@@ -106,7 +112,9 @@ export function LabourlyHomeDashboardScreen({
               ]}
             >
               <Text style={styles.bellIcon}>🔔</Text>
-              <View style={styles.notificationDot} />
+              {hasUnreadNotifications && (
+                <View style={styles.notificationDot} />
+              )}
             </AnimatedPressable>
           </View>
 
@@ -170,7 +178,7 @@ export function LabourlyHomeDashboardScreen({
           <AnimatedPressable
             onPress={onBannerPress}
             accessibilityRole="button"
-            accessibilityLabel="Get skilled labour near you. Verified, reliable, on demand"
+            accessibilityLabel="Browse skilled workers and compare their profiles"
             style={({ pressed }) => [
               styles.promoBanner,
               pressed && styles.bannerPressed,
@@ -188,7 +196,7 @@ export function LabourlyHomeDashboardScreen({
                 Get Skilled Labour{'\n'}Near You
               </Text>
               <Text style={styles.bannerSubtext}>
-                Verified • Reliable • On Demand
+                Compare profiles and availability
               </Text>
             </View>
             <View style={styles.bannerArrowBtn}>

@@ -24,9 +24,20 @@ public class ChatMessage {
   @Column(name = "client_message_id", length = 80)
   private String clientMessageId;
 
-  public void setClientMessageId(String value) {
-    clientMessageId = value;
-  }
+  @Column(name = "message_type", nullable = false, length = 24)
+  private String messageType = "TEXT";
+
+  @Column(name = "media_url", length = 512)
+  private String mediaUrl;
+
+  @Column(name = "media_duration_sec")
+  private Integer mediaDurationSec;
+
+  @Column(name = "call_type", length = 16)
+  private String callType;
+
+  @Column(name = "call_status", length = 24)
+  private String callStatus;
 
   @Column(name = "sent_at", nullable = false, updatable = false)
   private Instant sentAt = Instant.now();
@@ -50,6 +61,30 @@ public class ChatMessage {
     return body;
   }
 
+  public String getClientMessageId() {
+    return clientMessageId;
+  }
+
+  public String getMessageType() {
+    return messageType;
+  }
+
+  public String getMediaUrl() {
+    return mediaUrl;
+  }
+
+  public Integer getMediaDurationSec() {
+    return mediaDurationSec;
+  }
+
+  public String getCallType() {
+    return callType;
+  }
+
+  public String getCallStatus() {
+    return callStatus;
+  }
+
   public Instant getSentAt() {
     return sentAt;
   }
@@ -68,6 +103,30 @@ public class ChatMessage {
 
   public void setBody(String body) {
     this.body = body;
+  }
+
+  public void setClientMessageId(String value) {
+    clientMessageId = value;
+  }
+
+  public void setMessageType(String messageType) {
+    this.messageType = messageType;
+  }
+
+  public void setMediaUrl(String mediaUrl) {
+    this.mediaUrl = mediaUrl;
+  }
+
+  public void setMediaDurationSec(Integer mediaDurationSec) {
+    this.mediaDurationSec = mediaDurationSec;
+  }
+
+  public void setCallType(String callType) {
+    this.callType = callType;
+  }
+
+  public void setCallStatus(String callStatus) {
+    this.callStatus = callStatus;
   }
 
   public void setReadAt(Instant readAt) {

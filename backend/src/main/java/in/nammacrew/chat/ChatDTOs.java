@@ -22,9 +22,34 @@ public class ChatDTOs {
       String tradeName) {}
 
   public record MessageView(
-      UUID id, UUID senderId, String senderName, String body, Instant sentAt, boolean readByMe) {}
+      UUID id,
+      UUID senderId,
+      String senderName,
+      String body,
+      Instant sentAt,
+      boolean readByMe,
+      Instant readAt,
+      String messageType,
+      String mediaUrl,
+      Integer mediaDurationSec,
+      String callType,
+      String callStatus) {
+    public MessageView(
+        UUID id, UUID senderId, String senderName, String body, Instant sentAt, boolean readByMe) {
+      this(id, senderId, senderName, body, sentAt, readByMe, null, "TEXT", null, null, null, null);
+    }
+  }
 
-  public record SendMessageRequest(String body, String clientMessageId) {}
+  public record SendMessageRequest(
+      String body,
+      String clientMessageId,
+      String messageType,
+      String mediaUrl,
+      Integer mediaDurationSec) {
+    public SendMessageRequest(String body, String clientMessageId) {
+      this(body, clientMessageId, null, null, null);
+    }
+  }
 
   public record ThreadDetail(
       UUID threadId,

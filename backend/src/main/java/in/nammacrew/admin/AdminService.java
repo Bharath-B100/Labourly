@@ -55,26 +55,30 @@ public class AdminService {
   public List<VerificationQueueItem> listVerifications() {
     return sql.query(
         "SELECT wv.id, wv.worker_id, u.display_name, c.name AS trade_name, l.city, "
-            + "wv.status, wv.verification_type, wv.created_at, wv.reviewed_at "
+            + "wv.status, wv.verification_type, wv.document_media_id, wv.document_note, wv.created_at, wv.reviewed_at "
             + "FROM worker_verifications wv "
             + "JOIN users u ON u.id = wv.worker_id "
             + "LEFT JOIN worker_profiles wp ON wp.user_id = wv.worker_id "
             + "LEFT JOIN labour_categories c ON c.id = wp.primary_trade_id "
             + "LEFT JOIN LATERAL (SELECT city FROM worker_service_locations loc WHERE loc.worker_id = wv.worker_id ORDER BY loc.created_at LIMIT 1) l ON true "
             + "ORDER BY CASE WHEN wv.status = 'PENDING' THEN 0 ELSE 1 END, wv.created_at DESC LIMIT 100",
-        (rs, n) ->
-            new VerificationQueueItem(
-                UUID.fromString(rs.getString("id")),
-                UUID.fromString(rs.getString("worker_id")),
-                rs.getString("display_name"),
-                rs.getString("trade_name"),
-                rs.getString("city"),
-                rs.getString("status"),
-                rs.getString("verification_type"),
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("reviewed_at") == null
-                    ? null
-                    : rs.getTimestamp("reviewed_at").toInstant()));
+        (rs, n) -> {
+          String docId = rs.getString("document_media_id");
+          return new VerificationQueueItem(
+              UUID.fromString(rs.getString("id")),
+              UUID.fromString(rs.getString("worker_id")),
+              rs.getString("display_name"),
+              rs.getString("trade_name"),
+              rs.getString("city"),
+              rs.getString("status"),
+              rs.getString("verification_type"),
+              docId == null ? null : "/api/v1/media/" + docId,
+              rs.getString("document_note"),
+              rs.getTimestamp("created_at").toInstant(),
+              rs.getTimestamp("reviewed_at") == null
+                  ? null
+                  : rs.getTimestamp("reviewed_at").toInstant());
+        });
   }
 
   @Transactional
@@ -104,7 +108,7 @@ public class AdminService {
 
   public List<AdminUserView> listUsers() {
     return sql.query(
-        "SELECT u.id, u.display_name, u.phone, u.status, u.onboarding_state, u.created_at, "
+        "SELECT u.id, u.display_name, u.contact_phone AS phone, u.status, u.onboarding_state, u.created_at, "
             + "COALESCE((SELECT string_agg(ur.role_code, ',') FROM user_roles ur WHERE ur.user_id = u.id), '') AS roles "
             + "FROM users u ORDER BY u.created_at DESC LIMIT 100",
         (rs, n) ->

@@ -27,7 +27,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Explicit opt-in, never delete or replace existing identities/history.
     if (Boolean.TRUE.equals(
         sql.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM users WHERE phone BETWEEN '+919999999990' AND '+919999999995')",
+            "SELECT EXISTS(SELECT 1 FROM users WHERE contact_phone BETWEEN '+919999999990' AND '+919999999995')",
             Boolean.class))) {
       throw new IllegalStateException(
           "Seed identities already exist; use a fresh disposable database for seeding.");
@@ -41,7 +41,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Customer
     UUID customerId = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999990', 'ACTIVE', 'COMPLETED', 'Test Customer')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999990', 'ACTIVE', 'COMPLETED', 'Test Customer')",
         customerId);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'CUSTOMER')", customerId);
     sql.update(
@@ -51,7 +51,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Worker A: Carpenter, AVAILABLE, inside radius (Bangalore center)
     UUID workerA = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999991', 'ACTIVE', 'COMPLETED', 'Worker A (Carpenter, In)')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999991', 'ACTIVE', 'COMPLETED', 'Worker A (Carpenter, In)')",
         workerA);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'WORKER')", workerA);
     sql.update(
@@ -69,7 +69,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Worker B: Electrician, AVAILABLE, inside radius
     UUID workerB = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999992', 'ACTIVE', 'COMPLETED', 'Worker B (Electrician, In)')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999992', 'ACTIVE', 'COMPLETED', 'Worker B (Electrician, In)')",
         workerB);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'WORKER')", workerB);
     sql.update(
@@ -87,7 +87,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Worker C: Carpenter, UNAVAILABLE, inside radius
     UUID workerC = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999993', 'ACTIVE', 'COMPLETED', 'Worker C (Carpenter, Unavail)')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999993', 'ACTIVE', 'COMPLETED', 'Worker C (Carpenter, Unavail)')",
         workerC);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'WORKER')", workerC);
     sql.update(
@@ -105,7 +105,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Worker D: Carpenter, AVAILABLE, outside radius (Mysore)
     UUID workerD = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999994', 'ACTIVE', 'COMPLETED', 'Worker D (Carpenter, Out)')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999994', 'ACTIVE', 'COMPLETED', 'Worker D (Carpenter, Out)')",
         workerD);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'WORKER')", workerD);
     sql.update(
@@ -123,7 +123,7 @@ public class DevDataSeeder implements CommandLineRunner {
     // Worker E: Carpenter, AVAILABLE, inside radius (Second eligible for Phase 4)
     UUID workerE = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users (id, phone, status, onboarding_state, display_name) VALUES (?, '+919999999995', 'ACTIVE', 'COMPLETED', 'Worker E (Carpenter, In)')",
+        "INSERT INTO users (id, contact_phone, status, onboarding_state, display_name) VALUES (?, '+919999999995', 'ACTIVE', 'COMPLETED', 'Worker E (Carpenter, In)')",
         workerE);
     sql.update("INSERT INTO user_roles (user_id, role_code) VALUES (?, 'WORKER')", workerE);
     sql.update(

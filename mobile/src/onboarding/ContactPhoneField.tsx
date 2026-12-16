@@ -114,9 +114,8 @@ export function ContactPhoneField() {
       </View>
 
       <Text style={styles.helperCopy}>
-        {account?.phone
-          ? `Shown to customers for work updates. Separate from sign-in number (${account.phone}).`
-          : 'Shown on your work profile for project coordination. Separate from your Google sign-in.'}
+        Optional, unverified contact information for project coordination. It is
+        never used to sign in or identify your account.
       </Text>
 
       <View style={styles.inputRow}>

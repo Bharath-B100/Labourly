@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   Alert,
   Image,
+  Share,
   Text,
   View,
   Modal,
@@ -21,6 +22,7 @@ import { resolveMediaUrl } from '../api/media';
 import { useAppLanguage, SupportedLanguage } from '../hooks/useAppLanguage';
 
 export interface ProfileUserData {
+  accountId?: string | null;
   fullName?: string | null;
   profilePhotoUrl?: string | null;
   phone?: string | null;
@@ -359,12 +361,14 @@ export function LabourlyMyProfileScreen({
             {isVerified ? (
               <View style={styles.verifiedBadge}>
                 <Ionicons name="checkmark-circle" size={14} color="#16A34A" />
-                <Text style={styles.verifiedBadgeText}>Verified</Text>
+                <Text style={styles.verifiedBadgeText}>Phone verified</Text>
               </View>
             ) : (
               <View style={styles.unverifiedBadge}>
                 <Ionicons name="ellipse-outline" size={14} color="#64748B" />
-                <Text style={styles.unverifiedBadgeText}>Unverified</Text>
+                <Text style={styles.unverifiedBadgeText}>
+                  Phone not verified
+                </Text>
               </View>
             )}
           </View>
@@ -969,6 +973,17 @@ export function LabourlyMyProfileScreen({
 
       <Text style={styles.sectionHeader}>Account & security</Text>
       <View style={styles.menuCard}>
+        {role === 'WORKER' &&
+          user?.accountId &&
+          renderRow(
+            'Share worker account ID',
+            'share-outline',
+            () => void Share.share({ message: user.accountId ?? '' }),
+            {
+              rightValue: 'For crew invites',
+              rightValueColor: '#64748B',
+            },
+          )}
         {renderRow(
           'KYC Verification',
           'shield-checkmark-outline',
@@ -1215,7 +1230,7 @@ export function LabourlyMyProfileScreen({
                   </View>
                   <View style={styles.modalBox}>
                     <Text style={styles.modalBoxTitle}>
-                      Phone number on account
+                      Optional contact number
                     </Text>
                     <Text style={styles.modalSubText}>
                       {user?.phone || 'No phone number on profile'}

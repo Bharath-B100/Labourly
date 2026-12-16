@@ -36,13 +36,14 @@ export async function googleCredentials() {
     if (result.cancelled) return null;
     if (!result.idToken)
       throw new Error('Google did not return a sign-in token. Please retry.');
+    const payload: Record<string, unknown> = {
+      idToken: result.idToken,
+      challenge: challenge.challenge,
+    };
     return credentialsSchema.parse(
       await publicJson(
         '/api/v1/auth/google',
-        {
-          idToken: result.idToken,
-          challenge: challenge.challenge,
-        },
+        payload,
         LOGIN_REQUEST_TIMEOUT_MS,
       ),
     );

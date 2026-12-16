@@ -53,18 +53,63 @@ public class GoogleAuthService {
                   identity.subject());
           User user;
           if (ids.isEmpty()) {
-            user = new User(null);
-            user.setDisplayName(identity.name());
-            user = users.saveAndFlush(user);
+            user = null;
+            if (identity.email() != null) {
+              sql.queryForList(
+                  "SELECT pg_advisory_xact_lock(hashtextextended(?,0))",
+                  "email:" + identity.email());
+              user = users.findByEmailIgnoreCase(identity.email()).orElse(null);
+              if (user != null) {
+                sql.queryForList("SELECT id FROM users WHERE id=? FOR UPDATE", user.getId());
+                var linkedSubjects =
+                    sql.queryForList(
+                        "SELECT subject FROM external_identities WHERE provider='GOOGLE' AND user_id=?",
+                        String.class,
+                        user.getId());
+                if (!linkedSubjects.isEmpty()) {
+                  throw new AuthFailure(
+                      409, "A different Google account is already linked to this account.");
+                }
+                // The verifier only returns an email after checking Google's
+                // email_verified claim. Preserve the user's existing Labourly
+                // data while retiring the legacy password credential and its sessions.
+                boolean hadLegacyPassword = user.getPasswordHash() != null;
+                user.setAuthProvider("GOOGLE");
+                user.setPasswordHash(null);
+                users.saveAndFlush(user);
+                if (hadLegacyPassword) {
+                  sql.update(
+                      "UPDATE auth_sessions SET revoked = true WHERE user_id = ? AND revoked = false",
+                      user.getId());
+                  sql.update(
+                      "UPDATE refresh_tokens SET revoked = true WHERE user_id = ? AND revoked = false",
+                      user.getId());
+                }
+              }
+            }
+            if (user == null) {
+              user = new User(null);
+              user.setDisplayName(identity.name());
+              if (identity.email() != null) user.setEmail(identity.email());
+              user.setAuthProvider("GOOGLE");
+              user = users.saveAndFlush(user);
+            }
             sql.update(
                 "INSERT INTO external_identities(provider,subject,user_id) VALUES('GOOGLE',?,?)",
                 identity.subject(),
                 user.getId());
-          } else
+          } else {
             user =
                 users
                     .findById(ids.getFirst())
                     .orElseThrow(() -> new AuthFailure(401, "Account unavailable."));
+            if (user.getEmail() == null
+                && identity.email() != null
+                && !users.existsByEmailIgnoreCase(identity.email())) {
+              user.setEmail(identity.email());
+              users.saveAndFlush(user);
+            }
+          }
           return auth.createProviderSession(user);
         });
   }
