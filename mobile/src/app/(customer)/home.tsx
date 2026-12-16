@@ -38,6 +38,7 @@ import {
 } from '../../components/HomeBottomSheets';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { formatNetworkError } from '../../utils/networkError';
 import { getDefaultWorkerAvatar } from '../../assets/defaultAvatars';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
 import { detectDeviceLocation } from '../../location/deviceLocation';
@@ -93,6 +94,7 @@ export default function CustomerHome() {
     setGpsLabel('');
     setDetectingGps(false);
     setGpsError('');
+    setShowAllWorkersFallback(false);
   };
 
   const [districtLabel, setDistrictLabel] = useState<string>('');
@@ -192,7 +194,8 @@ export default function CustomerHome() {
 
   const effectiveGps =
     gps ??
-    (onboardingPerms.location?.latitude != null &&
+    (!selection &&
+    onboardingPerms.location?.latitude != null &&
     onboardingPerms.location?.longitude != null
       ? {
           latitude: onboardingPerms.location.latitude,
@@ -228,7 +231,11 @@ export default function CustomerHome() {
               radiusKm: Number(homeFilters.radius) || 30,
             }
           : useLocationFilter && city?.id
-            ? { cityId: city.id }
+            ? {
+                cityId: city.id,
+                lat: city.latitude,
+                lng: city.longitude,
+              }
             : {}),
         availability: homeFilters.availability,
         size: 6,
@@ -782,8 +789,10 @@ export default function CustomerHome() {
             {nearbyWorkersQuery.isError && (
               <View style={styles.stateCard}>
                 <Text accessibilityRole="alert" style={styles.stateCardText}>
-                  Nearby workers could not be loaded. Check your connection and
-                  try again.
+                  {formatNetworkError(
+                    nearbyWorkersQuery.error,
+                    'Nearby workers could not be loaded. Check your connection and try again.',
+                  )}
                 </Text>
                 <Action
                   label="Retry nearby workers"

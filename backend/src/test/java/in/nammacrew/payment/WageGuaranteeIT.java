@@ -193,7 +193,7 @@ class WageGuaranteeIT {
             + payId
             + "\",\"order_id\":\""
             + orderId
-            + "\"}}}}";
+            + "\",\"amount\":200000,\"currency\":\"INR\"}}}}";
     String sig = hmac(webhookBody, "rzp_webhook_secret");
 
     // Unauthorized/invalid webhook rejects cleanly

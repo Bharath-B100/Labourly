@@ -1095,19 +1095,20 @@ public class WageGuaranteeService {
           if (!pRows.isEmpty()) {
             UUID bookingId = (UUID) pRows.getFirst().get("booking_id");
             ContractRow c = getContractByBookingId(bookingId);
-            if (entity.containsKey("currency")
-                && entity.get("currency") != null
-                && !"INR".equalsIgnoreCase(String.valueOf(entity.get("currency")))) {
-              throw new AuthFailure(400, "Unexpected Razorpay webhook currency.");
+            Object currency = entity.get("currency");
+            if (currency == null || !"INR".equalsIgnoreCase(String.valueOf(currency))) {
+              throw new AuthFailure(400, "Missing or unexpected Razorpay webhook currency.");
             }
-            if (entity.containsKey("amount") && entity.get("amount") != null) {
-              long webhookAmount =
-                  entity.get("amount") instanceof Number n
-                      ? n.longValue()
-                      : Long.parseLong(String.valueOf(entity.get("amount")));
-              if (webhookAmount != c.customerPayablePaise()) {
-                throw new AuthFailure(400, "Razorpay webhook amount does not match contract.");
-              }
+            Object rawAmount = entity.get("amount");
+            if (rawAmount == null) {
+              throw new AuthFailure(400, "Missing Razorpay webhook amount.");
+            }
+            long webhookAmount =
+                rawAmount instanceof Number n
+                    ? n.longValue()
+                    : Long.parseLong(String.valueOf(rawAmount));
+            if (webhookAmount != c.customerPayablePaise()) {
+              throw new AuthFailure(400, "Razorpay webhook amount does not match contract.");
             }
             capturePaymentAndConfirmBooking(
                 bookingId, orderId, paymentId, c.customerId(), "wh:" + eventId);

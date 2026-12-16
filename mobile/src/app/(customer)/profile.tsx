@@ -12,6 +12,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
 import type { Draft } from '../../onboarding/profile';
 import data from '../../location/india-cities.json';
+import { indiaStates } from '../../location/indiaCities';
 
 export default function Profile() {
   const router = useRouter();
@@ -53,10 +54,22 @@ export default function Profile() {
   const profileData = profileQuery.data?.data;
   const canSwitchToWorker = hasRole(session, 'WORKER');
 
-  const handleFindWorkersInCity = (cityName: string, _state: string) => {
-    const matchedCity = data.cities.find(
-      (c) => c.name.toLowerCase() === cityName.toLowerCase(),
+  const handleFindWorkersInCity = (cityName: string, state: string) => {
+    const normalizedCity = cityName.trim().toLowerCase();
+    const normalizedState = state.trim().toLowerCase();
+    const matchedState = normalizedState
+      ? indiaStates.find(
+          (item) =>
+            item.name.toLowerCase() === normalizedState ||
+            item.code.toLowerCase() === normalizedState,
+        )
+      : undefined;
+    const candidates = data.cities.filter(
+      (c) =>
+        c.name.toLowerCase() === normalizedCity &&
+        (!matchedState || c.stateCode === matchedState.code),
     );
+    const matchedCity = candidates.length === 1 ? candidates[0] : undefined;
     if (matchedCity) {
       router.push({
         pathname: '/(customer)/discover',

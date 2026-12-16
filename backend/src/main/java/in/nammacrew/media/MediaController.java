@@ -45,6 +45,8 @@ public class MediaController {
             : CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic();
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(data.contentType()))
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Content-Security-Policy", "default-src 'none'; sandbox")
         .cacheControl(cache)
         .body(data.bytes());
   }

@@ -67,7 +67,19 @@ public class SecurityConfig {
       HttpSecurity http, ObjectMapper mapper, JwtAuthenticationFilter jwtFilter) throws Exception {
     return http.csrf(c -> c.disable())
         .cors(Customizer.withDefaults())
-        .headers(h -> h.contentTypeOptions(Customizer.withDefaults()).frameOptions(f -> f.deny()))
+        .headers(
+            h ->
+                h.contentTypeOptions(Customizer.withDefaults())
+                    .frameOptions(f -> f.deny())
+                    .referrerPolicy(
+                        r ->
+                            r.policy(
+                                org.springframework.security.web.header.writers
+                                    .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                    .addHeaderWriter(
+                        (req, res) ->
+                            res.setHeader(
+                                "Permissions-Policy", "camera=(), microphone=(), geolocation=()")))
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
             a ->

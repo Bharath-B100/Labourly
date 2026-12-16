@@ -72,10 +72,19 @@ public class GoogleAuthService {
                 }
                 // The verifier only returns an email after checking Google's
                 // email_verified claim. Preserve the user's existing Labourly
-                // data while retiring the legacy password credential.
+                // data while retiring the legacy password credential and its sessions.
+                boolean hadLegacyPassword = user.getPasswordHash() != null;
                 user.setAuthProvider("GOOGLE");
                 user.setPasswordHash(null);
                 users.saveAndFlush(user);
+                if (hadLegacyPassword) {
+                  sql.update(
+                      "UPDATE auth_sessions SET revoked = true WHERE user_id = ? AND revoked = false",
+                      user.getId());
+                  sql.update(
+                      "UPDATE refresh_tokens SET revoked = true WHERE user_id = ? AND revoked = false",
+                      user.getId());
+                }
               }
             }
             if (user == null) {

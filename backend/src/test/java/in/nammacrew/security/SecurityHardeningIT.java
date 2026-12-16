@@ -283,53 +283,27 @@ class SecurityHardeningIT {
   }
 
   @Test
-  void phoneCheckIgnoresContactPhoneAndAuthEndpointsAreRateLimited() throws Exception {
+  void legacyPhoneAndEmailEndpointsReturnGoneAndWorkerRoleEnforced() throws Exception {
     sql.update("UPDATE users SET contact_phone = '+919700009999' WHERE id = ?", worker);
 
-    // Optional contact_phone must not block or leak primary phone check
     mvc.perform(
             post("/api/v1/auth/check-phone")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"+919700009999\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.exists").value(false));
+        .andExpect(status().isGone());
 
-    // Rate limit per normalized phone (8 allowed per 5m, 9th blocked with 429)
-    String enumPhone = "{\"phone\":\"+919700008888\"}";
-    for (int i = 0; i < 8; i++) {
-      mvc.perform(
-              post("/api/v1/auth/check-phone")
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content(enumPhone))
-          .andExpect(status().isOk());
-    }
-    mvc.perform(
-            post("/api/v1/auth/check-phone")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(enumPhone))
-        .andExpect(status().isTooManyRequests());
-
-    // Email login brute-force lock after 6 failed password attempts
     mvc.perform(
             post("/api/v1/auth/register/email")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"phone\":\"+919700007777\",\"email\":\"LockTest@Gmail.com\",\"password\":\"StrongPass123\",\"fullName\":\"Lock Test\"}"))
-        .andExpect(status().isOk());
+        .andExpect(status().isGone());
 
-    String badLogin = "{\"email\":\"locktest@gmail.com\",\"password\":\"WrongPass999\"}";
-    for (int i = 0; i < 6; i++) {
-      mvc.perform(
-              post("/api/v1/auth/login/email")
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content(badLogin))
-          .andExpect(status().isUnauthorized());
-    }
     mvc.perform(
             post("/api/v1/auth/login/email")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"locktest@gmail.com\",\"password\":\"StrongPass123\"}"))
-        .andExpect(status().isTooManyRequests());
+                .content("{\"email\":\"locktest@gmail.com\",\"password\":\"WrongPass999\"}"))
+        .andExpect(status().isGone());
 
     // Worker without customer_profiles receives clean 403 rather than DB FK 409
     var form =

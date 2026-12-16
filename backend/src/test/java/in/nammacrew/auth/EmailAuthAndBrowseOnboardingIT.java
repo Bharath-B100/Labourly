@@ -5,9 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.nammacrew.user.ProfileService;
+import in.nammacrew.user.User;
+import in.nammacrew.user.UserRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,86 +29,44 @@ class EmailAuthAndBrowseOnboardingIT {
   @Autowired JdbcTemplate sql;
   @Autowired ObjectMapper mapper;
   @Autowired ProfileService profiles;
+  @Autowired AuthService auth;
+  @Autowired UserRepository users;
   @MockBean OtpProvider otpProvider;
 
   @Test
-  void phoneCheckEmailRegisterEmailLoginAndBrowseReadyWorkerFlow() throws Exception {
-    String freshPhone = "+919876500111";
-
-    // 1. Fresh phone check returns exists=false
+  void legacyPhoneEmailAuthReturnGoneAndBrowseReadyWorkerFlowWorks() throws Exception {
+    // 1. Legacy phone-check, email registration, and email login endpoints return 410 Gone
     mvc.perform(
             post("/api/v1/auth/check-phone")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"9876500111\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.exists").value(false))
-        .andExpect(jsonPath("$.phone").value(freshPhone));
-
-    // 2. Register with phone + Gmail email + password succeeds
-    String registerBody =
-        """
-        {"phone":"9876500111","email":"Worker.Sample@Gmail.com","password":"StrongPass123","fullName":"Ramesh Kumar"}
-        """;
-    String registerJson =
-        mvc.perform(
-                post("/api/v1/auth/register/email")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(registerBody))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.accessToken").isNotEmpty())
-            .andExpect(jsonPath("$.refreshToken").isNotEmpty())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    JsonNode registerTokens = mapper.readTree(registerJson);
-    String accessToken = registerTokens.get("accessToken").asText();
-
-    // 3. Re-checking the registered phone reports exists=true
-    mvc.perform(
-            post("/api/v1/auth/check-phone")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"+919876500111\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.exists").value(true));
-
-    // 4. Duplicate phone or email registration is rejected with 409 Conflict
-    mvc.perform(
-            post("/api/v1/auth/register/email")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"phone":"+919876500111","email":"other@gmail.com","password":"StrongPass123"}
-                    """))
-        .andExpect(status().isConflict());
+        .andExpect(status().isGone());
 
     mvc.perform(
             post("/api/v1/auth/register/email")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {"phone":"+919876500222","email":"worker.sample@gmail.com","password":"StrongPass123"}
+                    {"phone":"9876500111","email":"Worker.Sample@Gmail.com","password":"StrongPass123","fullName":"Ramesh Kumar"}
                     """))
-        .andExpect(status().isConflict());
-
-    // 5. Email login succeeds case-insensitively and rejects wrong password
-    mvc.perform(
-            post("/api/v1/auth/login/email")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"email":"worker.sample@gmail.com","password":"WrongPassword1"}
-                    """))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isGone());
 
     mvc.perform(
             post("/api/v1/auth/login/email")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {"email":"WORKER.SAMPLE@gmail.com","password":"StrongPass123"}
+                    {"email":"worker.sample@gmail.com","password":"StrongPass123"}
                     """))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        .andExpect(status().isGone());
+
+    // 2. Create Google-authenticated user session directly for browse-ready onboarding assertions
+    User workerUser = new User(null);
+    workerUser.setEmail("worker.sample@gmail.com");
+    workerUser.setDisplayName("Ramesh Kumar");
+    workerUser.setAuthProvider("GOOGLE");
+    workerUser = users.saveAndFlush(workerUser);
+    String accessToken = auth.createProviderSession(workerUser).accessToken();
 
     // 6. Seed one Bengaluru OPEN job and one distant Mumbai OPEN job
     UUID customerId = UUID.randomUUID();

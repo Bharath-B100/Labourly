@@ -96,6 +96,24 @@ export async function searchWorkers(params: {
   page?: number;
   size?: number;
 }): Promise<Paginated<WorkerCard>> {
+  const hasLat = params.lat !== undefined;
+  const hasLng = params.lng !== undefined;
+  if (hasLat !== hasLng) {
+    throw new Error('Provide both latitude and longitude for location search.');
+  }
+  if (params.cityId && (!hasLat || !hasLng)) {
+    throw new Error('City search requires matching coordinates.');
+  }
+  if (
+    hasLat &&
+    hasLng &&
+    (!Number.isFinite(params.lat) ||
+      !Number.isFinite(params.lng) ||
+      Math.abs(params.lat!) > 90 ||
+      Math.abs(params.lng!) > 180)
+  ) {
+    throw new Error('Invalid search coordinates.');
+  }
   const query = new URLSearchParams();
   if (params.nearby) query.append('nearby', 'true');
   if (params.cityId) query.append('cityId', params.cityId);

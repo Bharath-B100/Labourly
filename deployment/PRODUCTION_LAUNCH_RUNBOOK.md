@@ -3,12 +3,7 @@
 ## 1. Database & Migrations (PostgreSQL + PostGIS)
 1. Provision a PostgreSQL 16 + PostGIS database (Supabase, Neon, or Render Managed Postgres).
 2. Enable `postgis` and `pgcrypto` extensions (`CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS pgcrypto;`).
-3. The repository currently contains migrations through `V32`. Review the complete migration chain and compare it with the target database's `flyway_schema_history`; apply only missing reviewed migrations through a controlled release job. Never assume a new database or an existing database is at a particular version. The production profile keeps `spring.flyway.enabled=false`. Confirm the target identity and a verified backup before migrating:
-   ```bash
-   DB_URL="jdbc:postgresql://<host>:5432/<db>?sslmode=verify-full" \
-   DB_USERNAME="<user>" DB_PASSWORD="<pass>" \
-   ./mvnw -f backend/pom.xml flyway:migrate
-   ```
+3. The repository currently contains migrations through `V33`. Review the complete migration chain and compare it with the target database's `flyway_schema_history`; apply only missing reviewed migrations through a controlled release job using the migration/admin role (not the least-privilege runtime DB user). Never assume a new database or an existing database is at a particular version. The production profile keeps `spring.flyway.enabled=false`. Confirm the target identity and a verified backup before migrating (for example, using `flyway/flyway:11.7.2` in Docker against port `5432` with `sslmode=verify-full` or `require`, and grant `SELECT, INSERT, UPDATE, DELETE` on newly created application tables — plus `USAGE, SELECT ON SEQUENCE public.chat_call_signals_id_seq` for `V30` — to the least-privilege runtime role, never granting access to `flyway_schema_history`).
 4. Enable automated daily backups and point-in-time recovery.
 
 ## 2. Backend & Admin Deployment

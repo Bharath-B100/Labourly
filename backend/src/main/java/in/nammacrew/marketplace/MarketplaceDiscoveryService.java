@@ -80,6 +80,15 @@ public class MarketplaceDiscoveryService {
         && !availability.isBlank()
         && !List.of("ALL", "AVAILABLE", "BUSY", "UNAVAILABLE").contains(availability))
       throw new in.nammacrew.auth.AuthFailure(400, "Invalid availability filter.");
+    String normalizedCityId = cityId == null || cityId.isBlank() ? null : cityId;
+    String stateId = null;
+    if (normalizedCityId != null && lat == null && lng == null) {
+      var cities = sql.queryForList("SELECT * FROM location_cities WHERE id=?", normalizedCityId);
+      if (cities.isEmpty()) throw new in.nammacrew.auth.AuthFailure(400, "Unknown search city.");
+      lat = ((Number) cities.get(0).get("latitude")).doubleValue();
+      lng = ((Number) cities.get(0).get("longitude")).doubleValue();
+      stateId = (String) cities.get(0).get("state_id");
+    }
     if (nearby
         && (lat == null
             || lng == null
@@ -104,7 +113,7 @@ public class MarketplaceDiscoveryService {
       where.append(" AND w.availability_status = 'AVAILABLE'");
     }
 
-    if (lat != null || lng != null || cityId != null) {
+    if (lat != null || lng != null || normalizedCityId != null) {
       if (lat == null
           || lng == null
           || !Double.isFinite(lat)
@@ -112,9 +121,8 @@ public class MarketplaceDiscoveryService {
           || Math.abs(lat) > 90
           || Math.abs(lng) > 180)
         throw new in.nammacrew.auth.AuthFailure(400, "Invalid search coordinates.");
-      String stateId = null;
-      if (cityId != null) {
-        var cities = sql.queryForList("SELECT * FROM location_cities WHERE id=?", cityId);
+      if (normalizedCityId != null && stateId == null) {
+        var cities = sql.queryForList("SELECT * FROM location_cities WHERE id=?", normalizedCityId);
         if (cities.isEmpty()
             || Math.abs(((Number) cities.get(0).get("latitude")).doubleValue() - lat) > 0.000001
             || Math.abs(((Number) cities.get(0).get("longitude")).doubleValue() - lng) > 0.000001)
@@ -129,7 +137,7 @@ public class MarketplaceDiscoveryService {
       args.add(lng);
       args.add(lat);
       args.add(stateId);
-      args.add(cityId);
+      args.add(normalizedCityId);
     }
 
     String base =
