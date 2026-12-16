@@ -142,18 +142,23 @@ class AuthenticationIT {
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;
 
+  private final Map<String, UUID> testAccounts = new HashMap<>();
+
   @BeforeEach
   void reset() {
     sql.execute("TRUNCATE users,otp_challenges CASCADE");
+    testAccounts.clear();
     clock.now.set(Instant.now());
     otp.codes.clear();
   }
 
   AuthTokens login(String phone) {
+    UUID existingId = testAccounts.get(phone);
     var user =
-        users
-            .findByPhone(phone)
-            .orElseGet(() -> users.saveAndFlush(new in.nammacrew.user.User(phone)));
+        existingId != null
+            ? users.findById(existingId).orElseThrow()
+            : users.saveAndFlush(new in.nammacrew.user.User(phone));
+    testAccounts.put(phone, user.getId());
     return auth.createProviderSession(user);
   }
 

@@ -63,13 +63,22 @@ class GoogleAuthIT {
 
   @Test
   void typedPhoneDoesNotLinkOrVerifyAnotherAccount() {
-    var legacy = users.saveAndFlush(new User("+919800000001"));
+    String phone = "+919800000001";
+    var legacy = users.saveAndFlush(new User(phone));
     var id = userId(login());
-    profiles.contact(id, legacy.getPhone());
+    profiles.contact(id, phone);
     assertNotEquals(legacy.getId(), id);
     assertEquals("", profiles.me(id).phone());
-    assertEquals(legacy.getPhone(), profiles.me(id).contactPhone());
-    assertEquals(legacy.getId(), users.findByPhone(legacy.getPhone()).orElseThrow().getId());
+    assertEquals(phone, profiles.me(id).contactPhone());
+    var reloadedLegacy = users.findById(legacy.getId()).orElseThrow();
+    assertNull(reloadedLegacy.getPhone());
+    assertEquals(phone, reloadedLegacy.getContactPhone());
+    assertEquals(
+        0,
+        sql.queryForObject(
+            "SELECT count(*) FROM external_identities WHERE user_id=?",
+            Integer.class,
+            legacy.getId()));
   }
 
   @Test
