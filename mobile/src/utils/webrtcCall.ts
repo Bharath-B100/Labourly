@@ -201,13 +201,25 @@ export async function createRtcOffer(
   const native = getNativeRtc();
   if (native) {
     if (typeof native.addListener === 'function') {
-      nativeIceSub = native.addListener(
-        'onIceCandidate',
-        handlers.onIceCandidate as (payload: never) => void,
-      );
-      nativeConnSub = native.addListener('onConnectionState', ((ev: {
-        state: string;
-      }) => handlers.onConnectionState(ev.state)) as (payload: never) => void);
+      nativeIceSub = native.addListener('onIceCandidate', ((
+        ev: Partial<RtcIceCandidateEvent> | null | undefined,
+      ) => {
+        if (ev && typeof ev.candidate === 'string') {
+          handlers.onIceCandidate({
+            sdpMid: typeof ev.sdpMid === 'string' ? ev.sdpMid : '',
+            sdpMLineIndex:
+              typeof ev.sdpMLineIndex === 'number' ? ev.sdpMLineIndex : 0,
+            candidate: ev.candidate,
+          });
+        }
+      }) as (payload: never) => void);
+      nativeConnSub = native.addListener('onConnectionState', ((
+        ev: { state?: string } | null | undefined,
+      ) => {
+        if (ev && typeof ev.state === 'string') {
+          handlers.onConnectionState(ev.state);
+        }
+      }) as (payload: never) => void);
     }
     const res = await native.createOffer(callType, iceServers);
     return res.sdp;
@@ -246,13 +258,25 @@ export async function acceptRtcOffer(
   const native = getNativeRtc();
   if (native) {
     if (typeof native.addListener === 'function') {
-      nativeIceSub = native.addListener(
-        'onIceCandidate',
-        handlers.onIceCandidate as (payload: never) => void,
-      );
-      nativeConnSub = native.addListener('onConnectionState', ((ev: {
-        state: string;
-      }) => handlers.onConnectionState(ev.state)) as (payload: never) => void);
+      nativeIceSub = native.addListener('onIceCandidate', ((
+        ev: Partial<RtcIceCandidateEvent> | null | undefined,
+      ) => {
+        if (ev && typeof ev.candidate === 'string') {
+          handlers.onIceCandidate({
+            sdpMid: typeof ev.sdpMid === 'string' ? ev.sdpMid : '',
+            sdpMLineIndex:
+              typeof ev.sdpMLineIndex === 'number' ? ev.sdpMLineIndex : 0,
+            candidate: ev.candidate,
+          });
+        }
+      }) as (payload: never) => void);
+      nativeConnSub = native.addListener('onConnectionState', ((
+        ev: { state?: string } | null | undefined,
+      ) => {
+        if (ev && typeof ev.state === 'string') {
+          handlers.onConnectionState(ev.state);
+        }
+      }) as (payload: never) => void);
     }
     const res = await native.acceptOffer(callType, offerSdp, iceServers);
     return res.sdp;

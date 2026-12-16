@@ -15,6 +15,8 @@ import {
 import { storeCredentials } from '../auth/credentials';
 import { useSession } from '../auth/session';
 import { uploadVoiceNote } from '../utils/audioRecorder';
+import { uploadImageFile } from '../api/media';
+import { parseVoiceSearchAudio } from '../api/voiceAndWhatsapp';
 import { subscribeChatStream } from '../utils/chatStream';
 import { reportClientError, scrubSensitiveText } from '../utils/errorReporter';
 
@@ -84,11 +86,58 @@ describe('Security hardening checks', () => {
     expect(body.context.screen).toBe('ChatScreen');
   });
 
-  test('uploadVoiceNote uses apiFetch with FormData intact and refreshes after 401', async () => {
+  test('uploadVoiceNote uses native XMLHttpRequest instead of expo/fetch and refreshes after 401', async () => {
     await storeCredentials({
       accessToken: 'expired-access',
       refreshToken: 'valid-refresh',
     });
+
+    const sentRequests: {
+      method: string;
+      url: string;
+      headers: Record<string, string>;
+      body: unknown;
+    }[] = [];
+    const responses = [
+      { status: 401, responseText: '' },
+      {
+        status: 201,
+        responseText: JSON.stringify({ url: '/api/v1/media/voice-999' }),
+      },
+    ];
+    const OriginalXhr = globalThis.XMLHttpRequest;
+    class MockXhr {
+      status = 0;
+      responseText = '';
+      timeout = 0;
+      upload = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      ontimeout: (() => void) | null = null;
+      private method = '';
+      private url = '';
+      private headers: Record<string, string> = {};
+      open(method: string, url: string) {
+        this.method = method;
+        this.url = url;
+      }
+      setRequestHeader(name: string, value: string) {
+        this.headers[name] = value;
+      }
+      send(body: unknown) {
+        sentRequests.push({
+          method: this.method,
+          url: this.url,
+          headers: { ...this.headers },
+          body,
+        });
+        const next = responses.shift() ?? { status: 500, responseText: '' };
+        this.status = next.status;
+        this.responseText = next.responseText;
+        this.onload?.();
+      }
+    }
+    globalThis.XMLHttpRequest = MockXhr as unknown as typeof XMLHttpRequest;
 
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
@@ -112,28 +161,108 @@ describe('Security hardening checks', () => {
       } as unknown as Response)
       .mockResolvedValueOnce({
         ok: true,
-        status: 201,
-        text: async () => JSON.stringify({ url: '/api/v1/media/voice-999' }),
-        json: async () => ({ url: '/api/v1/media/voice-999' }),
+        status: 200,
+        text: async () => JSON.stringify({ id: 'user-1' }),
+        json: async () => ({ id: 'user-1' }),
       } as unknown as Response);
 
-    const url = await uploadVoiceNote(
-      {
-        uri: 'file:///tmp/clip.m4a',
-        mimeType: 'audio/mp4',
-        durationSec: 4,
-      },
-      'thread-42',
-    );
+    try {
+      const url = await uploadVoiceNote(
+        {
+          uri: 'file:///tmp/clip.m4a',
+          mimeType: 'audio/mp4',
+          durationSec: 4,
+        },
+        'thread-42',
+      );
 
-    expect(url).toBe('/api/v1/media/voice-999');
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(url).toBe('/api/v1/media/voice-999');
+      expect(sentRequests).toHaveLength(2);
+      expect(sentRequests[0]?.url).toContain('/api/v1/media/upload');
+      expect(sentRequests[0]?.headers.Authorization).toBe(
+        'Bearer expired-access',
+      );
+      expect(sentRequests[1]?.headers.Authorization).toBe(
+        'Bearer fresh-access',
+      );
+      expect(
+        Object.keys(sentRequests[1]?.headers ?? {}).map((k) => k.toLowerCase()),
+      ).not.toContain('content-type');
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(
+        fetchSpy.mock.calls.every(
+          ([reqUrl]) => !String(reqUrl).includes('/api/v1/media/upload'),
+        ),
+      ).toBe(true);
+    } finally {
+      globalThis.XMLHttpRequest = OriginalXhr;
+    }
+  });
 
-    const uploadHeaders = new Headers(
-      fetchSpy.mock.calls[2]?.[1]?.headers as HeadersInit,
-    );
-    expect(uploadHeaders.get('Authorization')).toBe('Bearer fresh-access');
-    expect(uploadHeaders.get('Content-Type')).toBeNull();
+  test('uploadImageFile (without onProgress) and parseVoiceSearchAudio route native uri parts via XMLHttpRequest', async () => {
+    await storeCredentials({
+      accessToken: 'media-access',
+      refreshToken: 'media-refresh',
+    });
+    const sentUrls: string[] = [];
+    const OriginalXhr = globalThis.XMLHttpRequest;
+    class MockXhr {
+      status = 200;
+      responseText = '';
+      timeout = 0;
+      upload = {};
+      onload: (() => void) | null = null;
+      private url = '';
+      open(_method: string, url: string) {
+        this.url = url;
+      }
+      setRequestHeader() {}
+      send() {
+        sentUrls.push(this.url);
+        this.responseText = this.url.includes('/voice/parse-search')
+          ? JSON.stringify({
+              tradeCode: 'PLUMBING',
+              cityHint: 'Chennai',
+              tradeId: 't-1',
+              tradeName: 'Plumbing',
+            })
+          : JSON.stringify({
+              id: 'm-1',
+              ownerId: 'u-1',
+              entityType: 'CHAT_IMAGE',
+              contentType: 'image/jpeg',
+              fileSize: 1000,
+              url: '/api/v1/media/m-1',
+              createdAt: new Date().toISOString(),
+            });
+        this.onload?.();
+      }
+    }
+    globalThis.XMLHttpRequest = MockXhr as unknown as typeof XMLHttpRequest;
+    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+
+    try {
+      const asset = await uploadImageFile({
+        uri: 'file:///tmp/photo.jpg',
+        fileName: 'photo.jpg',
+        mimeType: 'image/jpeg',
+        fileSize: 1000,
+        entityType: 'CHAT_IMAGE',
+        entityId: 'th-1',
+      });
+      const parsed = await parseVoiceSearchAudio(
+        'file:///tmp/query.m4a',
+        'audio/mp4',
+      );
+      expect(asset.url).toBe('/api/v1/media/m-1');
+      expect(parsed.tradeCode).toBe('PLUMBING');
+      expect(sentUrls).toHaveLength(2);
+      expect(sentUrls[0]).toContain('/api/v1/media/upload');
+      expect(sentUrls[1]).toContain('/api/v1/voice/parse-search');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.XMLHttpRequest = OriginalXhr;
+    }
   });
 
   test('subscribeChatStream stops reconnecting on 403 Forbidden', async () => {

@@ -15,6 +15,7 @@ class LabourlyRtcVideoView(context: Context, appContext: AppContext) :
   private val renderer = SurfaceViewRenderer(context)
   private var currentRole = "remote"
   private var attached = false
+  private var rendererInitialized = false
 
   init {
     addView(
@@ -24,9 +25,19 @@ class LabourlyRtcVideoView(context: Context, appContext: AppContext) :
             LinearLayout.LayoutParams.MATCH_PARENT,
         ),
     )
-    renderer.init(LabourlyRtcEngine.getEglContext(context), null)
-    renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
-    renderer.setEnableHardwareScaler(true)
+    ensureRendererInitialized()
+  }
+
+  private fun ensureRendererInitialized() {
+    if (rendererInitialized) return
+    try {
+      renderer.init(LabourlyRtcEngine.getEglContext(context), null)
+      renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+      renderer.setEnableHardwareScaler(true)
+      rendererInitialized = true
+    } catch (_: Exception) {
+      rendererInitialized = false
+    }
   }
 
   fun setRole(role: String) {
@@ -36,18 +47,24 @@ class LabourlyRtcVideoView(context: Context, appContext: AppContext) :
       LabourlyRtcEngine.detachRenderer(currentRole, renderer)
     }
     currentRole = next
+    ensureRendererInitialized()
+    if (!rendererInitialized) return
     renderer.setZOrderMediaOverlay(next == "local")
     LabourlyRtcEngine.attachRenderer(next, renderer)
     attached = true
   }
 
   fun setMirror(mirror: Boolean) {
-    renderer.setMirror(mirror)
+    if (!rendererInitialized) return
+    try {
+      renderer.setMirror(mirror)
+    } catch (_: Exception) {}
   }
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    if (!attached) {
+    ensureRendererInitialized()
+    if (!attached && rendererInitialized) {
       renderer.setZOrderMediaOverlay(currentRole == "local")
       LabourlyRtcEngine.attachRenderer(currentRole, renderer)
       attached = true
@@ -59,9 +76,12 @@ class LabourlyRtcVideoView(context: Context, appContext: AppContext) :
       LabourlyRtcEngine.detachRenderer(currentRole, renderer)
       attached = false
     }
-    try {
-      renderer.release()
-    } catch (_: Exception) {}
+    if (rendererInitialized) {
+      try {
+        renderer.release()
+      } catch (_: Exception) {}
+      rendererInitialized = false
+    }
     super.onDetachedFromWindow()
   }
 }
