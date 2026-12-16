@@ -60,7 +60,7 @@ class VoiceAndWhatsAppIT {
 
     userId = UUID.randomUUID();
     sql.update(
-        "INSERT INTO users(id, phone, display_name, status, onboarding_state) VALUES (?, '+919700000001', 'Murugan', 'ACTIVE', 'COMPLETED')",
+        "INSERT INTO users(id, contact_phone, display_name, status, onboarding_state) VALUES (?, '+919700000001', 'Murugan', 'ACTIVE', 'COMPLETED')",
         userId);
     sql.update("INSERT INTO user_roles(user_id, role_code) VALUES (?, 'CUSTOMER')", userId);
   }
