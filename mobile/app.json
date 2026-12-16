@@ -12,7 +12,7 @@
       "bundleIdentifier": "in.nammacrew.mobile"
     },
     "android": {
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/labourly/hardhat-mark.png",
