@@ -569,19 +569,25 @@ public class WageGuaranteeService {
   @Transactional
   public void releaseForAttendance(
       UUID bookingId, UUID attendanceLogId, UUID actorId, String triggerType) {
+    releaseForAttendanceInternal(bookingId, attendanceLogId, actorId, triggerType);
+  }
+
+  /** Returns true only when a payout transfer was recorded; false if skipped (e.g. disputed). */
+  private boolean releaseForAttendanceInternal(
+      UUID bookingId, UUID attendanceLogId, UUID actorId, String triggerType) {
     if (!isEnabled()) {
-      return;
+      return false;
     }
     List<UUID> contractIds =
         sql.queryForList(
             "SELECT id FROM booking_payment_contracts WHERE booking_id = ?", UUID.class, bookingId);
     if (contractIds.isEmpty()) {
-      return;
+      return false;
     }
     ContractRow c = lockContractByBookingId(bookingId);
     if (c.state() != PaymentContractState.HELD
         && c.state() != PaymentContractState.PARTIALLY_RELEASED) {
-      return;
+      return false;
     }
 
     var logs =
@@ -590,11 +596,11 @@ public class WageGuaranteeService {
             attendanceLogId,
             bookingId);
     if (logs.isEmpty()) {
-      return;
+      return false;
     }
     String attStatus = String.valueOf(logs.getFirst().get("status"));
     if ("ABSENT".equalsIgnoreCase(attStatus)) {
-      return;
+      return false;
     }
     UUID logWorkerId = (UUID) logs.getFirst().get("worker_id");
 
@@ -605,7 +611,7 @@ public class WageGuaranteeService {
             bookingId,
             attendanceLogId);
     if (existingTransfer != null && existingTransfer > 0) {
-      return;
+      return false;
     }
 
     ReleaseShare share;
@@ -656,7 +662,7 @@ public class WageGuaranteeService {
               attStatus);
     }
     if (share.grossPaise() <= 0) {
-      return;
+      return false;
     }
 
     recordReleaseTransfer(
@@ -668,6 +674,7 @@ public class WageGuaranteeService {
         "Day attendance (" + attStatus + ") payout release (" + triggerType + ")",
         actorId,
         targetSplitWorker);
+    return true;
   }
 
   @Transactional
@@ -1166,8 +1173,17 @@ public class WageGuaranteeService {
       UUID logId = (UUID) row.get("log_id");
       UUID actorId = (UUID) row.get("marked_by");
       try {
-        releaseForAttendance(bookingId, logId, actorId, "AUTO_RELEASE_24H");
-        count++;
+        // Execute inside a real REQUIRES_NEW transaction so SELECT ... FOR UPDATE holds the
+        // contract lock across the payout write (avoiding @Transactional self-invocation bypass),
+        // and count only rows that actually released funds (not rows skipped after a dispute
+        // freeze).
+        Boolean released =
+            newTxTemplate.execute(
+                status ->
+                    releaseForAttendanceInternal(bookingId, logId, actorId, "AUTO_RELEASE_24H"));
+        if (Boolean.TRUE.equals(released)) {
+          count++;
+        }
       } catch (Exception ex) {
         log.warn(
             "Auto-release failed for attendance log {} ({})", logId, ex.getClass().getSimpleName());
