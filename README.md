@@ -367,12 +367,12 @@ The following items are still pending before a public Google Play release:
 
 - [ ] Configure TURN relay for reliable WebRTC connectivity across restrictive mobile networks.
 - [ ] Enable push notifications.
-- [ ] Implement automated account deletion and associated data-retention workflows.
+- [x] Implement automated self-service in-app account deletion workflow (`POST /api/v1/account/delete` — CI verified after PR merge).
 - [ ] Complete voice upload and WebRTC end-to-end physical-device verification.
 - [ ] Configure Google Play App Signing.
 - [ ] Move from free-tier hosting to always-on production infrastructure.
 - [ ] Complete final security and release verification.
-- [ ] Select and add the root repository license.
+- [x] Select and add the root repository license (Proprietary — All Rights Reserved; see [LICENSE](LICENSE)).
 
 The current WebRTC implementation uses STUN-based connectivity. TURN is required for reliable calling in networks where direct peer-to-peer connectivity is unavailable.
 
@@ -386,15 +386,15 @@ Detailed technical documentation is maintained separately.
 
 | Document | Description |
 |---|---|
-| `docs/README.md` | Documentation index |
-| `docs/ARCHITECTURE.md` | System architecture |
-| `docs/API_DESIGN.md` | API specifications |
-| `docs/DATABASE.md` | Database schema and migrations |
-| `docs/LOCAL_DEVELOPMENT.md` | Local development setup |
-| `deployment/README.md` | Deployment documentation |
-| `deployment/PRODUCTION_LAUNCH_RUNBOOK.md` | Production release procedure |
-| `CONTRIBUTING.md` | Development and contribution guidelines |
-| `SECURITY.md` | Security controls and vulnerability reporting |
+| [docs/README.md](docs/README.md) | Documentation index |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
+| [docs/API_DESIGN.md](docs/API_DESIGN.md) | API specifications |
+| [docs/DATABASE.md](docs/DATABASE.md) | Database schema and migrations |
+| [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) | Local development setup |
+| [deployment/README.md](deployment/README.md) | Deployment documentation |
+| [deployment/PRODUCTION_LAUNCH_RUNBOOK.md](deployment/PRODUCTION_LAUNCH_RUNBOOK.md) | Production release procedure |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Solo development guide & local quality gates |
+| [SECURITY.md](SECURITY.md) | Security controls and vulnerability reporting |
 
 ---
 
@@ -417,6 +417,12 @@ It is about creating a complete ecosystem where skilled professionals can discov
 Creator, Architect & Developer of Labourly.
 
 This is an independently conceived and developed project, built from the ground up with a focus on solving real-world workforce discovery and construction-management challenges.
+
+---
+
+## License
+
+Proprietary — All Rights Reserved. See [LICENSE](LICENSE) (`mobile/LICENSE` is Expo's template license for generated boilerplate).
 
 ---
 

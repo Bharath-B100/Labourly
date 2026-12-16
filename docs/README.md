@@ -1,6 +1,6 @@
 # Labourly Documentation Index
 
-Welcome to the documentation index for the **Labourly** monorepo (formerly `NammaCrew`).
+Welcome to the documentation index for the **Labourly** monorepo.
 
 ---
 

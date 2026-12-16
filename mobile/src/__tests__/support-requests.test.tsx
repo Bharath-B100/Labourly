@@ -19,6 +19,13 @@ jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('../api/client', () => ({
   apiJson: jest.fn(),
   publicJson: jest.fn(),
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  },
 }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
@@ -160,4 +167,57 @@ test('opening with ACCOUNT_DELETION parameter preselects deletion and exposes we
   expect(Linking.openURL).toHaveBeenCalledWith(
     expect.stringMatching(/\/legal\/delete-account\.html$/),
   );
+});
+test('instant account deletion requires confirmation phrase, calls API, and signs out', async () => {
+  mockSearchParams = { kind: 'ACCOUNT_DELETION' };
+  const logoutSpy = jest
+    .spyOn(useSession.getState(), 'logout')
+    .mockResolvedValueOnce();
+  await mount();
+  const deleteBtn = screen.getByRole('button', {
+    name: 'Delete my account permanently',
+  });
+  await fireEvent.press(deleteBtn);
+  expect(apiJson).toHaveBeenCalledTimes(1);
+  await fireEvent.changeText(
+    screen.getByLabelText('Type DELETE MY ACCOUNT to confirm'),
+    'delete my account',
+  );
+  jest.mocked(apiJson).mockResolvedValueOnce({ status: 'DELETED' });
+  await fireEvent.press(deleteBtn);
+  await waitFor(() => expect(logoutSpy).toHaveBeenCalledTimes(1));
+  expect(apiJson).toHaveBeenCalledWith('/api/v1/account/delete', {
+    method: 'POST',
+    body: JSON.stringify({ confirmation: 'delete my account' }),
+  });
+  logoutSpy.mockRestore();
+});
+test('instant account deletion surfaces 409 and 401 guidance without signing out', async () => {
+  mockSearchParams = { kind: 'ACCOUNT_DELETION' };
+  const { ApiError } = jest.requireMock('../api/client');
+  const logoutSpy = jest
+    .spyOn(useSession.getState(), 'logout')
+    .mockResolvedValue();
+  await mount();
+  await fireEvent.changeText(
+    screen.getByLabelText('Type DELETE MY ACCOUNT to confirm'),
+    'DELETE MY ACCOUNT',
+  );
+  const deleteBtn = screen.getByRole('button', {
+    name: 'Delete my account permanently',
+  });
+  jest.mocked(apiJson).mockRejectedValueOnce(new ApiError(409, 'Conflict'));
+  await fireEvent.press(deleteBtn);
+  await waitFor(() =>
+    expect(screen.getByText(/Finish any active bookings/i)).toBeTruthy(),
+  );
+  jest.mocked(apiJson).mockRejectedValueOnce(new ApiError(401, 'Stale'));
+  await fireEvent.press(deleteBtn);
+  await waitFor(() =>
+    expect(
+      screen.getByText(/For your security, please sign out/i),
+    ).toBeTruthy(),
+  );
+  expect(logoutSpy).not.toHaveBeenCalled();
+  logoutSpy.mockRestore();
 });

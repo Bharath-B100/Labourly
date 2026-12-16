@@ -1,6 +1,8 @@
-# Contributing to Labourly
+# Labourly Development Guide
 
-Thank you for contributing to the Labourly monorepo (formerly `NammaCrew`).
+Engineering workflow and quality-gate reference for the **Labourly** monorepo.
+
+Labourly is a proprietary application solely created, owned, and maintained by **Bharath Raj B**. External pull requests or contributions are **not accepted** without prior written permission from the owner; see [LICENSE](LICENSE) for full terms.
 
 ## Repository Layout
 
@@ -16,13 +18,13 @@ Thank you for contributing to the Labourly monorepo (formerly `NammaCrew`).
 
 ## Branching & Commits
 
-- Target pull requests to `main`. Keep feature/fix branches short-lived (for example `feat/...`, `fix/...`, `chore/...`, `docs/...`).
+- Target changes to `main` via short-lived feature or fix branches (for example `feat/...`, `fix/...`, `chore/...`, `docs/...`).
 - Use **Conventional Commits** (`feat(mobile): ...`, `fix(media): ...`, `docs(repo): ...`, `chore(ci): ...`).
 - Keep commits focused and avoid mixing unrelated formatting or generated build outputs with behavior changes.
 
 ## Local Quality Gates
 
-Run the relevant checks before opening a PR (see `.github/workflows/ci.yml`):
+Run the relevant checks before merging to `main` (see `.github/workflows/ci.yml`):
 
 ### Backend (`backend/`)
 - Format check & unit tests (no Docker required):
@@ -63,4 +65,4 @@ npm run build
 
 - Never commit `.env` files, API keys, service-account JSONs, signing keystores (`.jks`/`.keystore`), APKs/AABs, or real user PII.
 - Keep `mobile/package-lock.json` and `admin/package-lock.json` in sync with their `package.json` files so `npm ci` passes in CI and EAS Build.
-- Report vulnerabilities privately following [SECURITY.md](SECURITY.md).
+- Report security issues privately following [SECURITY.md](SECURITY.md).

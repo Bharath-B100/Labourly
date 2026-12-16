@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiJson } from '../api/client';
+import { ApiError, apiJson } from '../api/client';
 import { useSession } from '../auth/session';
 import { Action, Input, Screen } from '../components/ui';
 import { openLegalDocument } from '../utils/legalLinks';
@@ -41,13 +41,50 @@ function SupportForm({
   const [kind, setKind] = useState<'SUPPORT' | 'ACCOUNT_DELETION'>(initialKind);
   const [details, setDetails] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const [deletePhrase, setDeletePhrase] = useState('');
+  const [deleteNotice, setDeleteNotice] = useState('');
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const deletePending = useRef(false);
   const key = ['support-requests', account];
   const requests = useQuery({
     queryKey: key,
     enabled: !!account,
     queryFn: () => apiJson<Request[]>('/api/v1/support/requests'),
+  });
+  const deleteNow = useMutation({
+    mutationFn: () =>
+      apiJson<{ status: string }>('/api/v1/account/delete', {
+        method: 'POST',
+        body: JSON.stringify({ confirmation: deletePhrase.trim() }),
+      }),
+    onSuccess: async () => {
+      if (useSession.getState().session?.userId !== account) return;
+      cache.clear();
+      await useSession
+        .getState()
+        .logout()
+        .catch(() => undefined);
+    },
+    onError: (err) => {
+      if (useSession.getState().session?.userId !== account) return;
+      if (err instanceof ApiError && err.status === 401) {
+        setDeleteNotice(
+          'For your security, please sign out and sign in again within the last 5 minutes before deleting your account.',
+        );
+      } else if (err instanceof ApiError && err.status === 409) {
+        setDeleteNotice(
+          'Finish any active bookings, open disputes, or pending refunds first — or submit a deletion request below.',
+        );
+      } else {
+        setDeleteNotice(
+          'Could not delete your account right now. Please try again or submit a deletion request below.',
+        );
+      }
+    },
+    onSettled: () => {
+      deletePending.current = false;
+    },
   });
   const submit = useMutation({
     mutationFn: () =>
@@ -117,6 +154,64 @@ function SupportForm({
           ? 'Request deletion of your account and associated personal data. This submits a request, not an immediate deletion. Booking, dispute and legally required records may need retention; support must explain what is retained and why.'
           : 'Tell us what happened and what help you need.'}
       </Text>
+      {kind === 'ACCOUNT_DELETION' && (
+        <View
+          style={{
+            padding: 16,
+            borderWidth: 1,
+            borderColor: '#FCA5A5',
+            backgroundColor: '#FEF2F2',
+            borderRadius: 12,
+            gap: 10,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            style={{ fontSize: 18, fontWeight: '700', color: '#991B1B' }}
+          >
+            Delete account now (instant)
+          </Text>
+          <Text style={{ color: '#7F1D1D' }}>
+            Permanently anonymizes your profile, removes saved contact details
+            and unlinked media, and signs you out immediately. Requires signing
+            in within the last 5 minutes and having no active bookings, open
+            disputes, or pending refunds.
+          </Text>
+          <Input
+            label="Type DELETE MY ACCOUNT to confirm"
+            value={deletePhrase}
+            onChangeText={(value) => {
+              setDeletePhrase(value);
+              if (deleteNotice) setDeleteNotice('');
+            }}
+            autoCapitalize="characters"
+            editable={!deleteNow.isPending && !submit.isPending}
+          />
+          <Action
+            label={
+              deleteNow.isPending
+                ? 'Deleting account…'
+                : 'Delete my account permanently'
+            }
+            disabled={
+              deletePhrase.trim().toUpperCase() !== 'DELETE MY ACCOUNT' ||
+              submit.isPending
+            }
+            loading={deleteNow.isPending}
+            onPress={() => {
+              if (deletePending.current) return;
+              deletePending.current = true;
+              setDeleteNotice('');
+              deleteNow.mutate();
+            }}
+          />
+          {!!deleteNotice && (
+            <Text accessibilityRole="alert" style={{ color: '#991B1B' }}>
+              {deleteNotice}
+            </Text>
+          )}
+        </View>
+      )}
       <Input
         label="Request details"
         value={details}
