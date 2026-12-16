@@ -176,9 +176,8 @@ class TeamCrewLeadIT {
                 Boolean.class,
                 leadId)));
 
-    // Invite helper via phone -> starts as INVITED, cannot bid before helper accepts
-    teams.inviteMember(
-        leadId, team.id(), new InviteMemberRequest("+919555555503", null, "HELPER", 4000));
+    // Invite helper via Labourly workerId -> starts as INVITED, cannot bid before helper accepts
+    teams.inviteMember(leadId, team.id(), new InviteMemberRequest(null, helper1Id, "HELPER", 4000));
 
     Instant s = Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
     Instant e = s.plus(2, ChronoUnit.DAYS);
