@@ -9,14 +9,31 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1")
 public class SupportController {
   private final SupportService service;
+  private final AccountDeletionService deletions;
 
-  public SupportController(SupportService service) {
+  public SupportController(SupportService service, AccountDeletionService deletions) {
     this.service = service;
+    this.deletions = deletions;
   }
 
   public record NewRequest(String kind, String details) {}
 
   public record Review(String status, String note) {}
+
+  public record DeleteAccountRequest(String confirmation) {}
+
+  @PostMapping("/account/delete")
+  public AccountDeletionService.DeletionResult deleteAccount(
+      Authentication auth,
+      @RequestHeader(value = "Authorization", required = false) String authHeader,
+      @RequestBody DeleteAccountRequest request) {
+    String token =
+        authHeader != null && authHeader.regionMatches(true, 0, "Bearer ", 0, 7)
+            ? authHeader.substring(7).trim()
+            : "";
+    return deletions.deleteAccount(
+        UUID.fromString(auth.getName()), token, request == null ? null : request.confirmation());
+  }
 
   @PostMapping("/support/requests")
   public SupportService.Request create(Authentication auth, @RequestBody NewRequest r) {

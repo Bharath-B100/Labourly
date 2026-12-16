@@ -96,6 +96,27 @@ class MediaStorageSupabaseTest {
 
   @Test
   @SuppressWarnings("unchecked")
+  void supabaseDeleteUsesApiKeyOnlyAndTreats404AsAlreadyDeleted() throws Exception {
+    String secretKey = "sb_secret_test_only_placeholder_value_0123456789";
+    HttpClient http = mock(HttpClient.class);
+    when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+        .thenReturn(response(404, null));
+
+    var storage = new MediaStorage("s3", "uploads", SUPABASE_BASE, secretKey, http);
+    assertDoesNotThrow(() -> storage.delete("s3:" + KEY));
+
+    var captor = ArgumentCaptor.forClass(HttpRequest.class);
+    verify(http).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+    var deleteReq = captor.getValue();
+
+    assertEquals("DELETE", deleteReq.method());
+    assertEquals(SUPABASE_BASE + "/" + KEY, deleteReq.uri().toString());
+    assertEquals(secretKey, deleteReq.headers().firstValue("apikey").orElse(null));
+    assertTrue(deleteReq.headers().firstValue("Authorization").isEmpty());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
   void genericEndpointKeepsPutAndBearerOnlyBehavior() throws Exception {
     HttpClient http = mock(HttpClient.class);
     when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))

@@ -133,6 +133,10 @@ public class AuthService {
   }
 
   void requireRecentSession(UUID userId, String accessToken) {
+    requireRecentSession(userId, accessToken, "Sign in again before linking Google.");
+  }
+
+  private void requireRecentSession(UUID userId, String accessToken, String message) {
     var c = jwt.validateAndParseToken(accessToken);
     if (c == null
         || !userId.toString().equals(c.getSubject())
@@ -141,18 +145,24 @@ public class AuthService {
                 "SELECT EXISTS(SELECT 1 FROM auth_sessions WHERE id=? AND user_id=? AND NOT revoked AND expires_at>now() AND created_at>now()-interval '5 minutes')",
                 Boolean.class,
                 UUID.fromString(c.get("sid", String.class)),
-                userId))) throw new AuthFailure(401, "Sign in again before linking Google.");
+                userId))) throw new AuthFailure(401, message);
   }
 
   // Called inside the linking transaction, after provider I/O. Shares logout's
   // session lock so revocation and identity attachment have a defined order.
   void lockRecentSession(UUID userId, String accessToken) {
+    lockRecentSession(userId, accessToken, "Sign in again before linking Google.");
+  }
+
+  // Shares logout's session lock so session revocation and sensitive account
+  // actions (such as Google linking or self-service account deletion) are serialized.
+  public void lockRecentSession(UUID userId, String accessToken, String message) {
     var claims = jwt.validateAndParseToken(accessToken);
-    if (claims == null) throw new AuthFailure(401, "Sign in again before linking Google.");
+    if (claims == null) throw new AuthFailure(401, message);
     sessions
         .lockById(UUID.fromString(claims.get("sid", String.class)))
-        .orElseThrow(() -> new AuthFailure(401, "Sign in again before linking Google."));
-    requireRecentSession(userId, accessToken);
+        .orElseThrow(() -> new AuthFailure(401, message));
+    requireRecentSession(userId, accessToken, message);
     var statuses =
         sql.queryForList("SELECT status FROM users WHERE id=? FOR UPDATE", String.class, userId);
     if (statuses.isEmpty()

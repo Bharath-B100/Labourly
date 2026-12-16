@@ -152,6 +152,49 @@ public class MediaStorage {
     }
   }
 
+  public void delete(String storagePath) {
+    if (storagePath == null || storagePath.isBlank()) {
+      return;
+    }
+    if (storagePath.startsWith("s3:")) {
+      if (!"s3".equals(mode)) {
+        return;
+      }
+      String objectKey = storagePath.substring(3);
+      validateObjectKey(objectKey);
+      boolean supabase = isSupabaseObjectEndpoint(s3BaseUrl);
+      String url = s3BaseUrl + "/" + objectKey;
+      try {
+        HttpRequest.Builder req =
+            HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).DELETE();
+        applyAuthHeaders(req, supabase);
+        HttpResponse<Void> res = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
+        if (res.statusCode() != 404 && (res.statusCode() < 200 || res.statusCode() >= 300)) {
+          throw new IllegalStateException(
+              "Object storage delete returned HTTP " + res.statusCode());
+        }
+      } catch (IllegalStateException e) {
+        throw e;
+      } catch (Exception e) {
+        throw new IllegalStateException("Could not delete media from S3/R2 storage.", e);
+      }
+      return;
+    }
+
+    try {
+      Path path = Path.of(storagePath).toAbsolutePath().normalize();
+      if (!path.startsWith(localRoot) || !Files.exists(path)) {
+        return;
+      }
+      if (!path.toRealPath().startsWith(localRoot.toRealPath())) {
+        return;
+      }
+      Files.deleteIfExists(path);
+    } catch (IOException e) {
+      throw new IllegalStateException("Could not delete local media file.", e);
+    }
+  }
+
   private static byte[] readBounded(InputStream body) throws IOException {
     byte[] bytes = body.readNBytes(MAX_OBJECT_BYTES + 1);
     if (bytes.length > MAX_OBJECT_BYTES) {
