@@ -62,6 +62,40 @@ class MediaStorageSupabaseTest {
 
   @Test
   @SuppressWarnings("unchecked")
+  void supabaseSecretKeyUsesApiKeyHeaderWithoutBearerAuthorization() throws Exception {
+    String secretKey = "sb_secret_test_only_placeholder_value_0123456789";
+    HttpClient http = mock(HttpClient.class);
+    when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+        .thenAnswer(
+            inv -> {
+              HttpRequest req = inv.getArgument(0);
+              if ("GET".equals(req.method())) {
+                return response(200, new ByteArrayInputStream(new byte[] {4, 5}));
+              }
+              return response(200, null);
+            });
+
+    var storage = new MediaStorage("s3", "uploads", SUPABASE_BASE, secretKey, http);
+    assertEquals("s3:" + KEY, storage.save(KEY, new byte[] {4, 5}, "image/jpeg"));
+    assertArrayEquals(new byte[] {4, 5}, storage.load("s3:" + KEY));
+
+    var captor = ArgumentCaptor.forClass(HttpRequest.class);
+    verify(http, times(2)).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+    var upload = captor.getAllValues().get(0);
+    var download = captor.getAllValues().get(1);
+
+    assertEquals("POST", upload.method());
+    assertEquals(secretKey, upload.headers().firstValue("apikey").orElse(null));
+    assertTrue(upload.headers().firstValue("Authorization").isEmpty());
+    assertEquals("true", upload.headers().firstValue("x-upsert").orElse(null));
+
+    assertEquals("GET", download.method());
+    assertEquals(secretKey, download.headers().firstValue("apikey").orElse(null));
+    assertTrue(download.headers().firstValue("Authorization").isEmpty());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
   void genericEndpointKeepsPutAndBearerOnlyBehavior() throws Exception {
     HttpClient http = mock(HttpClient.class);
     when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))

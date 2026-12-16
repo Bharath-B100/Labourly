@@ -181,9 +181,14 @@ public class MediaStorage {
 
   private void applyAuthHeaders(HttpRequest.Builder req, boolean supabase) {
     if (!s3BearerToken.isEmpty()) {
-      req.header("Authorization", "Bearer " + s3BearerToken);
       if (supabase) {
         req.header("apikey", s3BearerToken);
+        // Newer sb_secret_ keys are not JWTs; sending them as Bearer tokens fails on Supabase.
+        if (!s3BearerToken.startsWith("sb_secret_")) {
+          req.header("Authorization", "Bearer " + s3BearerToken);
+        }
+      } else {
+        req.header("Authorization", "Bearer " + s3BearerToken);
       }
     }
   }
