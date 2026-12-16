@@ -2,7 +2,7 @@
 
 Engineering workflow and quality-gate reference for the **Labourly** monorepo.
 
-Labourly is a proprietary application solely created, owned, and maintained by **Bharath Raj B** (`NammaCrew` was its earlier internal development name). External pull requests or contributions are **not accepted** without prior written permission from the owner; see [LICENSE](LICENSE) for full terms.
+Labourly is a proprietary application solely created, owned, and maintained by **Bharath Raj B**. External pull requests or contributions are **not accepted** without prior written permission from the owner; see [LICENSE](LICENSE) for full terms.
 
 ## Repository Layout
 
