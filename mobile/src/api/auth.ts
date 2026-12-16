@@ -30,7 +30,9 @@ export interface RoleSelectionPayload {
 export async function checkPhoneAvailability(
   _phone: string,
 ): Promise<PhoneCheckResponse> {
-  throw new Error('Phone numbers are optional contact details, not account identifiers.');
+  throw new Error(
+    'Phone numbers are optional contact details, not account identifiers.',
+  );
 }
 
 export async function registerWithEmail(
@@ -39,9 +41,7 @@ export async function registerWithEmail(
   throw new Error('Use Google sign-in to create a Labourly account.');
 }
 
-export async function loginWithEmail(
-  _input: EmailLoginInput,
-): Promise<never> {
+export async function loginWithEmail(_input: EmailLoginInput): Promise<never> {
   throw new Error('Use Google sign-in to access your Labourly account.');
 }
 

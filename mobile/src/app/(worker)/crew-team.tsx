@@ -133,7 +133,11 @@ export default function CrewTeamScreen() {
 
   const handleInvite = async (teamId: string) => {
     const workerId = inviteWorkerId.trim();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workerId)) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        workerId,
+      )
+    ) {
       Alert.alert(
         'Worker ID needed',
         'Enter the helper’s Labourly account ID. Contact numbers are optional and unverified, so they cannot be used to select an account.',
@@ -685,8 +689,11 @@ export default function CrewTeamScreen() {
                         color: '#202326',
                       }}
                     >
-                        +{' '}
-                        {t('inviteHelperId', 'Invite Helper by Labourly Account ID')}
+                      +{' '}
+                      {t(
+                        'inviteHelperId',
+                        'Invite Helper by Labourly Account ID',
+                      )}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {(['HELPER', 'SENIOR_TECH', 'APPRENTICE'] as const).map(
@@ -718,8 +725,11 @@ export default function CrewTeamScreen() {
                         ),
                       )}
                     </View>
-                    <Text style={{ color: '#475569', fontSize: 12, lineHeight: 17 }}>
-                      Ask the worker to share their account ID from Profile. Phone numbers are optional and unverified.
+                    <Text
+                      style={{ color: '#475569', fontSize: 12, lineHeight: 17 }}
+                    >
+                      Ask the worker to share their account ID from Profile.
+                      Phone numbers are optional and unverified.
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TextInput

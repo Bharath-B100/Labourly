@@ -973,7 +973,8 @@ export function LabourlyMyProfileScreen({
 
       <Text style={styles.sectionHeader}>Account & security</Text>
       <View style={styles.menuCard}>
-        {role === 'WORKER' && user?.accountId &&
+        {role === 'WORKER' &&
+          user?.accountId &&
           renderRow(
             'Share worker account ID',
             'share-outline',

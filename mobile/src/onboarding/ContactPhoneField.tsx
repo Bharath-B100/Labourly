@@ -114,8 +114,8 @@ export function ContactPhoneField() {
       </View>
 
       <Text style={styles.helperCopy}>
-        Optional, unverified contact information for project coordination. It
-        is never used to sign in or identify your account.
+        Optional, unverified contact information for project coordination. It is
+        never used to sign in or identify your account.
       </Text>
 
       <View style={styles.inputRow}>

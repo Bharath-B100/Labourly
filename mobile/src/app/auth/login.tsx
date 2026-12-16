@@ -35,7 +35,8 @@ export default function LoginScreen() {
       const state = useSession.getState();
       if (!state.session) {
         throw new Error(
-          state.error ?? 'Unable to load your profile. Check your connection and try again.',
+          state.error ??
+            'Unable to load your profile. Check your connection and try again.',
         );
       }
     },
@@ -61,7 +62,11 @@ export default function LoginScreen() {
         </View>
 
         <Action
-          label={googleLogin.isPending ? 'Connecting to Google…' : 'Continue with Google'}
+          label={
+            googleLogin.isPending
+              ? 'Connecting to Google…'
+              : 'Continue with Google'
+          }
           icon="logo-google"
           disabled={googleLogin.isPending}
           loading={googleLogin.isPending}
@@ -72,7 +77,8 @@ export default function LoginScreen() {
 
         {cancelled && (
           <Text accessibilityRole="alert" style={styles.cancelNote}>
-            Google sign-in was cancelled. You can try again whenever you’re ready.
+            Google sign-in was cancelled. You can try again whenever you’re
+            ready.
           </Text>
         )}
 
@@ -89,8 +95,8 @@ export default function LoginScreen() {
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={styles.contactTitle}>Phone number is optional</Text>
             <Text style={styles.contactCopy}>
-              Add a contact number later for project coordination. It is not used
-              to sign in or identify your account.
+              Add a contact number later for project coordination. It is not
+              used to sign in or identify your account.
             </Text>
           </View>
         </View>
