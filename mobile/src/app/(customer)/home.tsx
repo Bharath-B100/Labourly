@@ -38,6 +38,7 @@ import {
 } from '../../components/HomeBottomSheets';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { useWebShellActive } from '../../web/WebShellContext';
 import { formatNetworkError } from '../../utils/networkError';
 import { getDefaultWorkerAvatar } from '../../assets/defaultAvatars';
 import { indiaStates, citiesForState } from '../../location/indiaCities';
@@ -65,6 +66,9 @@ export default function CustomerHome() {
   const { features } = useAppConfig();
   const { t } = useAppLanguage();
   const { width, fontScale } = useWindowDimensions();
+  const webShellActive = useWebShellActive();
+  const contentMaxWidth =
+    webShellActive && width >= 980 ? 1160 : width >= 600 ? 760 : undefined;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -423,15 +427,57 @@ export default function CustomerHome() {
           { paddingHorizontal: horizontalPadding },
         ]}
       >
-        <View
-          style={[
-            styles.centeredColumn,
-            { maxWidth: width >= 600 ? 760 : undefined },
-          ]}
-        >
-          <View style={styles.headerRow}>
-            <View style={styles.brandAndLocationColumn}>
-              <LabourlyLogo width={124} />
+        <View style={[styles.centeredColumn, { maxWidth: contentMaxWidth }]}>
+          {!webShellActive && (
+            <View style={styles.headerRow}>
+              <View style={styles.brandAndLocationColumn}>
+                <LabourlyLogo width={124} />
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose work location"
+                  accessibilityState={{ expanded: locationOpen }}
+                  onPress={() => setLocationOpen(true)}
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.locationPill,
+                    pressed && styles.surfacePressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="location-sharp"
+                    size={16}
+                    color={HOME_COLORS.ink}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={styles.locationPillText}
+                  >
+                    {locationDisplay}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={15}
+                    color={HOME_COLORS.secondaryText}
+                  />
+                </AnimatedPressable>
+              </View>
+
+              <View style={styles.headerActions}>
+                <NotificationBell />
+                <ChatHeaderButton role="CUSTOMER" />
+              </View>
+            </View>
+          )}
+          {webShellActive && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                marginBottom: 4,
+              }}
+            >
               <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Choose work location"
@@ -462,12 +508,7 @@ export default function CustomerHome() {
                 />
               </AnimatedPressable>
             </View>
-
-            <View style={styles.headerActions}>
-              <NotificationBell />
-              <ChatHeaderButton role="CUSTOMER" />
-            </View>
-          </View>
+          )}
 
           <View
             style={[
@@ -560,12 +601,7 @@ export default function CustomerHome() {
           { paddingHorizontal: horizontalPadding },
         ]}
       >
-        <View
-          style={[
-            styles.feedColumn,
-            { maxWidth: width >= 600 ? 760 : undefined },
-          ]}
-        >
+        <View style={[styles.feedColumn, { maxWidth: contentMaxWidth }]}>
           {isBrowseOnlyProfile && (
             <View style={styles.completeProfileBanner}>
               <View style={{ flex: 1, gap: 2 }}>

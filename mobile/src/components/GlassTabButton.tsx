@@ -1,6 +1,12 @@
 import type { ComponentProps } from 'react';
 import { useEffect, useState } from 'react';
-import { Animated, View, Text, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  Platform,
+  View,
+  Text,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PlatformPressable } from 'expo-router/react-navigation';
 import { useGlassMotion } from './glass';
@@ -49,7 +55,7 @@ export function GlassTabButton({
       toValue: value,
       speed: 32,
       bounciness: 2,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
   const selected =

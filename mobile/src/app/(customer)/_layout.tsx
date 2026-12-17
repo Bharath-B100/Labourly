@@ -1,8 +1,8 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { AnimatedPressable } from '../../components/ui';
 import { GlassTabBackground } from '../../components/theme';
-import { Tabs, useRouter } from 'expo-router';
+import { Slot, Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useContext } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
   type DraftExitGuard,
 } from '../../navigation/DraftNavigationGuard';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { WebAppShell } from '../../web/WebAppShell';
 
 export default function CustomerLayout() {
   const guard: DraftExitGuard = useContext(DraftNavigationGuard);
@@ -22,6 +23,15 @@ export default function CustomerLayout() {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { t } = useAppLanguage();
+  if (Platform.OS === 'web') {
+    return (
+      <DraftNavigationGuard.Provider value={guard}>
+        <WebAppShell role="CUSTOMER">
+          <Slot />
+        </WebAppShell>
+      </DraftNavigationGuard.Provider>
+    );
+  }
   return (
     <DraftNavigationGuard.Provider value={guard}>
       <Tabs

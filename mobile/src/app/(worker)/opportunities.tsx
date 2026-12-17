@@ -19,6 +19,7 @@ import {
   useAppLanguage,
   SUPPORTED_LANGUAGES,
 } from '../../hooks/useAppLanguage';
+import { useWebShellActive } from '../../web/WebShellContext';
 
 export default function OpportunitiesScreen() {
   const userId = useSession((state) => state.session?.userId);
@@ -31,6 +32,7 @@ function FindJobs() {
     session?.onboardingStep === 'BROWSE_READY';
   const cachedPerms = getOnboardingPermissionsSnapshot(session?.userId);
   const { language, setLanguage, t } = useAppLanguage();
+  const webShellActive = useWebShellActive();
   const [area, setArea] = useState<
     | {
         lat: number;
@@ -129,87 +131,98 @@ function FindJobs() {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      className={webShellActive ? 'flex-1' : 'flex-1 bg-canvas'}
+      style={{
+        width: '100%',
+        maxWidth: webShellActive ? 1160 : 960,
+        alignSelf: 'center',
+        backgroundColor: webShellActive ? '#F8FAFC' : undefined,
+      }}
     >
-      <GlassBackdrop />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          paddingTop: 16,
-          paddingBottom: 10,
-          backgroundColor: '#FFFFFF',
-          borderBottomWidth: 1,
-          borderBottomColor: '#E5E7EB',
-        }}
-      >
-        <View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: '#202326' }}>
-            {t('findJobs', 'Find Jobs')}
-          </Text>
-          {language !== 'en' && (
-            <Text style={{ fontSize: 12, fontWeight: '600', color: '#4B5563' }}>
-              Find Jobs
+      {!webShellActive && <GlassBackdrop />}
+      {!webShellActive && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 16,
+            paddingBottom: 10,
+            backgroundColor: '#FFFFFF',
+            borderBottomWidth: 1,
+            borderBottomColor: '#E5E7EB',
+          }}
+        >
+          <View>
+            <Text style={{ fontSize: 22, fontWeight: '800', color: '#202326' }}>
+              {t('findJobs', 'Find Jobs')}
             </Text>
-          )}
+            {language !== 'en' && (
+              <Text
+                style={{ fontSize: 12, fontWeight: '600', color: '#4B5563' }}
+              >
+                Find Jobs
+              </Text>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationBell />
+            <ChatHeaderButton role="WORKER" />
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <NotificationBell />
-          <ChatHeaderButton role="WORKER" />
-        </View>
-      </View>
+      )}
 
       {/* One-Tap Regional Language Switcher Strip (First-Screen Accessibility) */}
-      <View
-        style={{
-          backgroundColor: '#FFFBEB',
-          borderBottomWidth: 1,
-          borderBottomColor: '#FDE68A',
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-        }}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
+      {!webShellActive && (
+        <View
+          style={{
+            backgroundColor: '#FFFBEB',
+            borderBottomWidth: 1,
+            borderBottomColor: '#FDE68A',
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+          }}
         >
-          {SUPPORTED_LANGUAGES.map((lang) => {
-            const active = language === lang.code;
-            return (
-              <AnimatedPressable
-                key={lang.code}
-                accessibilityRole="button"
-                accessibilityLabel={`Switch language to ${lang.name}`}
-                onPress={() => setLanguage(lang.code)}
-                style={{
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: 20,
-                  backgroundColor: active ? '#202326' : '#FFFFFF',
-                  borderWidth: 1.5,
-                  borderColor: active ? '#202326' : '#D1D5DB',
-                  minHeight: 38,
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => {
+              const active = language === lang.code;
+              return (
+                <AnimatedPressable
+                  key={lang.code}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Switch language to ${lang.name}`}
+                  onPress={() => setLanguage(lang.code)}
                   style={{
-                    color: active ? '#FFCC25' : '#202326',
-                    fontWeight: '800',
-                    fontSize: 13,
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 20,
+                    backgroundColor: active ? '#202326' : '#FFFFFF',
+                    borderWidth: 1.5,
+                    borderColor: active ? '#202326' : '#D1D5DB',
+                    minHeight: 38,
+                    justifyContent: 'center',
                   }}
                 >
-                  {lang.nativeName}
-                </Text>
-              </AnimatedPressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+                  <Text
+                    style={{
+                      color: active ? '#FFCC25' : '#202326',
+                      fontWeight: '800',
+                      fontSize: 13,
+                    }}
+                  >
+                    {lang.nativeName}
+                  </Text>
+                </AnimatedPressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
         {isBrowseOnlyWorker && (

@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useGlassMotion } from './glass';
 
 /** Native adaptation of the supplied CSS pill; reflections do not intercept input. */
@@ -22,7 +29,7 @@ export function GlassStartButton({
       toValue: disabled || reduced ? 0 : pressed ? -1 : hovered ? 1 : 0,
       speed: 28,
       bounciness: 3,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();

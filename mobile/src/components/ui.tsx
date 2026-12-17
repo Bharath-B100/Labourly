@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { GlassBackdrop, Brand, glassSurface, GlassRim } from './theme';
 import { GlassReveal, useGlassMotion } from './glass';
+import { useWebShellActive } from '../web/WebShellContext';
 import {
   ActivityIndicator,
   Animated,
@@ -61,7 +62,7 @@ export function AnimatedPressable({
       toValue,
       speed: 32,
       bounciness: 2,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
   const withScale = (value: StyleProp<ViewStyle>) => {
@@ -243,14 +244,18 @@ export function Screen({
   refreshControl?: ReactElement<RefreshControlProps>;
 }>) {
   const { width, fontScale } = useWindowDimensions();
+  const webShellActive = useWebShellActive();
   const horizontalPadding =
     width >= 900 ? 32 : width >= 600 ? 26 : width < 360 ? 14 : 18;
   const verticalGap = branded ? (width >= 600 ? 28 : 22) : 16;
+  const maxWidth =
+    webShellActive && width >= 980 ? 1160 : width >= 600 ? 760 : undefined;
   const content = (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       refreshControl={refreshControl}
       testID={refreshControl ? 'screen-pull-refresh' : undefined}
+      style={webShellActive ? { backgroundColor: '#F8FAFC' } : undefined}
       contentContainerStyle={{
         flexGrow: 1,
         alignItems: 'center',
@@ -262,20 +267,23 @@ export function Screen({
       <View
         style={{
           width: '100%',
-          maxWidth: width >= 600 ? 760 : undefined,
+          maxWidth,
           alignSelf: 'center',
           gap: verticalGap,
         }}
       >
-        {branded && <Brand />}
+        {branded && !webShellActive && <Brand />}
         {children}
       </View>
     </ScrollView>
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <GlassBackdrop />
+    <SafeAreaView
+      className={webShellActive ? 'flex-1' : 'flex-1 bg-canvas'}
+      style={webShellActive ? { backgroundColor: '#F8FAFC' } : undefined}
+    >
+      {!webShellActive && <GlassBackdrop />}
       <KeyboardAvoidView>{content}</KeyboardAvoidView>
     </SafeAreaView>
   );
@@ -310,7 +318,7 @@ export function Action({
       toValue: value,
       speed: 32,
       bounciness: 3,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
   const blocked = disabled || loading;

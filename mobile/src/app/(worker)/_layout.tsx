@@ -1,17 +1,25 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { AnimatedPressable } from '../../components/ui';
 import { GlassTabBackground } from '../../components/theme';
-import { Tabs, useRouter } from 'expo-router';
+import { Slot, Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassTabButton, TabIcon } from '../../components/GlassTabButton';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { WebAppShell } from '../../web/WebAppShell';
 
 export default function WorkerLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { t } = useAppLanguage();
+  if (Platform.OS === 'web') {
+    return (
+      <WebAppShell role="WORKER">
+        <Slot />
+      </WebAppShell>
+    );
+  }
   return (
     <Tabs
       backBehavior="history"
