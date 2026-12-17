@@ -33,6 +33,13 @@
       "package": "in.nammacrew.mobile"
     },
     "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Labourly",
+      "shortName": "Labourly",
+      "lang": "en",
+      "backgroundColor": "#FFFFFF",
+      "themeColor": "#FFC928",
       "favicon": "./assets/labourly/launcher-white.png"
     },
     "plugins": [

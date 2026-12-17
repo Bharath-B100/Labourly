@@ -1,5 +1,5 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Animated, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, View } from 'react-native';
 
 export function useGlassMotion() {
   const [reduced, setReduced] = useState(true);
@@ -37,7 +37,7 @@ export function GlassReveal({ children }: PropsWithChildren) {
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: 180,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();

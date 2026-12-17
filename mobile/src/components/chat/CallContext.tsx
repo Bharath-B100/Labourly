@@ -113,6 +113,29 @@ function parseIcePayload(payload: string): RtcIceCandidateEvent | null {
   return null;
 }
 
+function WebAudioPlayback({ stream }: { stream: MediaStream | null }) {
+  const audioRef = useRef<{
+    srcObject?: MediaStream | null;
+    play?: () => Promise<void>;
+  } | null>(null);
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.srcObject = stream;
+    if (stream && typeof el.play === 'function') {
+      void el.play().catch(() => undefined);
+    }
+  }, [stream]);
+
+  if (Platform.OS !== 'web' || !stream) return null;
+  return React.createElement('audio', {
+    ref: audioRef,
+    autoPlay: true,
+    playsInline: true,
+    style: { display: 'none' },
+  });
+}
+
 function WebVideoPreview({
   stream,
   muted,
@@ -739,6 +762,11 @@ function CallOverlayModal({ controller }: { controller: CallControllerValue }) {
       }}
     >
       <View style={styles.root}>
+        {/* Hidden audio sink for web voice-only calls */}
+        {Platform.OS === 'web' && !isVideo && phase !== 'incoming_ringing' && (
+          <WebAudioPlayback stream={webStreams.remote} />
+        )}
+
         {/* Video surfaces behind overlays during video calls */}
         {isVideo && phase !== 'incoming_ringing' && (
           <View style={StyleSheet.absoluteFill}>

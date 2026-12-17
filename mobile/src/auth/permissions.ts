@@ -5,11 +5,11 @@ import {
   Platform,
   type Permission,
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import {
   detectDeviceLocation,
   findNearestIndianCityWithDistrict,
 } from '../location/deviceLocation';
+import { getStorageItem, setStorageItem } from '../utils/platformStorage';
 import { syncDevicePushToken } from '../utils/pushRegistration';
 
 export interface SavedUserLocation {
@@ -59,7 +59,7 @@ export async function hydrateOnboardingPermissions(
   const cached = memoryStore.get(userId);
   if (cached) return cached;
   try {
-    const raw = await SecureStore.getItemAsync(`${STORAGE_PREFIX}${userId}`);
+    const raw = await getStorageItem(`${STORAGE_PREFIX}${userId}`);
     if (raw) {
       const parsed = JSON.parse(raw) as OnboardingPermissionsState;
       memoryStore.set(userId, parsed);
@@ -85,13 +85,11 @@ export async function saveOnboardingPermissions(
   memoryStore.set(userId, next);
   notifyListeners();
   try {
-    await SecureStore.setItemAsync(
-      `${STORAGE_PREFIX}${userId}`,
-      JSON.stringify(next),
-      { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
-    );
+    await setStorageItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(next), {
+      sensitive: true,
+    });
   } catch {
-    // Web / Jest fallback keeps state in memoryStore
+    // Jest / restricted browser fallback keeps state in memoryStore
   }
   return next;
 }

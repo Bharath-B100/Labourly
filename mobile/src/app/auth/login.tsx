@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
 import { Action, AnimatedPressable, Screen } from '../../components/ui';
@@ -7,8 +7,11 @@ import {
   AuthErrorFeedback,
   RequestProgressHint,
 } from '../../components/FriendlyErrorBanner';
+import { GoogleWebSignInButton } from '../../components/GoogleWebSignInButton';
+import { WebLoginPage } from '../../web/WebLoginPage';
 import { palette, LabourlyLogo } from '../../components/theme';
 import { googleCredentials } from '../../auth/google';
+import type { Credentials } from '../../auth/credentials';
 import { useSession } from '../../auth/session';
 import { LanguageStrip } from '../../components/LanguageStrip';
 import { openLegalDocument, type LegalDocument } from '../../utils/legalLinks';
@@ -22,6 +25,21 @@ const LEGAL_LINKS: readonly { label: string; doc: LegalDocument }[] = [
 export default function LoginScreen() {
   const [cancelled, setCancelled] = useState(false);
   const [legalError, setLegalError] = useState('');
+  const [webPending, setWebPending] = useState(false);
+  const [webError, setWebError] = useState<Error | null>(null);
+  const [webRetryKey, setWebRetryKey] = useState(0);
+  const isWeb = Platform.OS === 'web';
+
+  const completeSignIn = async (credentials: Credentials) => {
+    await useSession.getState().signIn(credentials);
+    const state = useSession.getState();
+    if (!state.session) {
+      throw new Error(
+        state.error ??
+          'Unable to load your profile. Check your connection and try again.',
+      );
+    }
+  };
 
   const googleLogin = useMutation({
     mutationFn: async () => {
@@ -31,16 +49,35 @@ export default function LoginScreen() {
         setCancelled(true);
         return;
       }
-      await useSession.getState().signIn(credentials);
-      const state = useSession.getState();
-      if (!state.session) {
-        throw new Error(
-          state.error ??
-            'Unable to load your profile. Check your connection and try again.',
-        );
-      }
+      await completeSignIn(credentials);
     },
   });
+
+  const activePending = isWeb ? webPending : googleLogin.isPending;
+  const activeError = isWeb ? webError : googleLogin.error;
+  const hasError = isWeb ? webError !== null : googleLogin.isError;
+  const retrySignIn = () => {
+    if (isWeb) {
+      setWebError(null);
+      setWebRetryKey((k) => k + 1);
+    } else {
+      googleLogin.mutate();
+    }
+  };
+
+  if (isWeb) {
+    return (
+      <WebLoginPage
+        retryKey={webRetryKey}
+        pending={webPending}
+        error={webError}
+        onCredentials={completeSignIn}
+        onPendingChange={setWebPending}
+        onError={setWebError}
+        onRetry={retrySignIn}
+      />
+    );
+  }
 
   return (
     <Screen>
@@ -61,19 +98,29 @@ export default function LoginScreen() {
           </Text>
         </View>
 
-        <Action
-          label={
-            googleLogin.isPending
-              ? 'Connecting to Google…'
-              : 'Continue with Google'
-          }
-          icon="logo-google"
-          disabled={googleLogin.isPending}
-          loading={googleLogin.isPending}
-          onPress={() => googleLogin.mutate()}
-        />
+        {isWeb ? (
+          <GoogleWebSignInButton
+            key={webRetryKey}
+            disabled={webPending}
+            onCredentials={completeSignIn}
+            onPendingChange={setWebPending}
+            onError={setWebError}
+          />
+        ) : (
+          <Action
+            label={
+              googleLogin.isPending
+                ? 'Connecting to Google…'
+                : 'Continue with Google'
+            }
+            icon="logo-google"
+            disabled={googleLogin.isPending}
+            loading={googleLogin.isPending}
+            onPress={() => googleLogin.mutate()}
+          />
+        )}
 
-        <RequestProgressHint visible={googleLogin.isPending} />
+        <RequestProgressHint visible={activePending} />
 
         {cancelled && (
           <Text accessibilityRole="alert" style={styles.cancelNote}>
@@ -82,11 +129,11 @@ export default function LoginScreen() {
           </Text>
         )}
 
-        {googleLogin.isError && (
+        {hasError && (
           <AuthErrorFeedback
-            error={googleLogin.error}
+            error={activeError}
             prefix="Google sign-in failed."
-            onRetry={() => googleLogin.mutate()}
+            onRetry={retrySignIn}
           />
         )}
 
