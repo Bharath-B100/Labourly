@@ -50,6 +50,7 @@ export function GoogleWebSignInButton({
           client_id: GOOGLE_CLIENT_ID,
           nonce: challenge.nonce,
           ux_mode: 'popup',
+          use_fedcm_for_button: true,
           auto_select: false,
           cancel_on_tap_outside: true,
           callback: (response) => {
