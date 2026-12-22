@@ -119,7 +119,10 @@ export default function RequirementsScreen() {
                   </Text>
                 </View>
               )}
-              {req.status === 'OPEN' && (
+              {(req.status === 'OPEN' ||
+                (req.status !== 'DRAFT' &&
+                  req.status !== 'CANCELLED' &&
+                  (req.quoteCount ?? 0) > 0)) && (
                 <Action
                   label={
                     (req.quoteCount ?? 0) > 0
@@ -128,7 +131,10 @@ export default function RequirementsScreen() {
                   }
                   variant="primary"
                   onPress={() =>
-                    router.push(`/requirement/quotes?id=${req.id}` as any)
+                    router.push({
+                      pathname: '/(customer)/requirement/quotes',
+                      params: { id: req.id },
+                    })
                   }
                 />
               )}

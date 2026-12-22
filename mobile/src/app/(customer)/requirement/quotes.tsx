@@ -35,12 +35,14 @@ const STATUS_STYLE: Record<
 function QuoteCard({
   quote,
   isBestPrice,
+  disabled,
   onAccept,
   onReject,
   onOpenChat,
 }: {
   quote: QuoteView;
   isBestPrice: boolean;
+  disabled: boolean;
   onAccept: (id: string) => void;
   onReject: (id: string) => void;
   onOpenChat: (bookingId?: string | null) => void;
@@ -259,6 +261,7 @@ function QuoteCard({
             <Action
               label="Hire worker"
               variant="primary"
+              disabled={disabled}
               onPress={() => onAccept(quote.id)}
             />
           </View>
@@ -266,6 +269,7 @@ function QuoteCard({
             <Action
               label="Reject"
               variant="danger"
+              disabled={disabled}
               onPress={() => onReject(quote.id)}
             />
           </View>
@@ -314,6 +318,15 @@ export default function RequirementQuotesScreen() {
 
   const fetchQuotes = useCallback(
     async (mounted: { current: boolean }) => {
+      if (!id || typeof id !== 'string') {
+        if (mounted.current) {
+          setError(
+            'Requirement ID is missing. Return to My Jobs and reopen quotes.',
+          );
+          setLoading(false);
+        }
+        return;
+      }
       try {
         if (mounted.current) {
           setLoading(true);
@@ -517,6 +530,56 @@ export default function RequirementQuotesScreen() {
             />
           </View>
         )}
+        {acting && (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              backgroundColor: '#FFFBEB',
+              borderColor: '#FDE68A',
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 14,
+            }}
+          >
+            <ActivityIndicator size="small" color="#202326" />
+            <Text
+              style={{ color: '#202326', fontSize: 13.5, fontWeight: '700' }}
+            >
+              Processing your request…
+            </Text>
+          </View>
+        )}
+        {!loading && !error && submittedQuotes.length > 0 && (
+          <View
+            style={{
+              backgroundColor: '#F8FAFC',
+              borderColor: '#E2E8F0',
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 14,
+              marginBottom: 14,
+              gap: 4,
+            }}
+          >
+            <Text
+              style={{ color: '#202326', fontSize: 13.5, fontWeight: '800' }}
+            >
+              How hiring works
+            </Text>
+            <Text style={{ color: '#475569', fontSize: 13, lineHeight: 19 }}>
+              1. Compare each worker’s price, pricing basis, start date, and
+              duration.
+              {'\n'}2. Click Hire worker to review the confirmation details and
+              create a booking.
+              {'\n'}3. After hiring, use Chat & Call to coordinate safely
+              without sharing your phone number.
+            </Text>
+          </View>
+        )}
         {error ? (
           <FriendlyErrorBanner
             error={error}
@@ -524,7 +587,7 @@ export default function RequirementQuotesScreen() {
               void fetchQuotes({ current: true });
             }}
           />
-        ) : loading || acting ? (
+        ) : loading ? (
           <ActivityIndicator className="mt-8" size="large" color="#202326" />
         ) : quotes.length === 0 ? (
           <View className="items-center mt-8 p-6 bg-surface rounded-xl border border-outline">
@@ -541,6 +604,7 @@ export default function RequirementQuotesScreen() {
             <QuoteCard
               key={q.id}
               quote={q}
+              disabled={acting}
               isBestPrice={
                 q.status === 'SUBMITTED' &&
                 lowestAmount !== null &&

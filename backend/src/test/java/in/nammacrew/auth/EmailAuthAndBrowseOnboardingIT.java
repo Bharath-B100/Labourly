@@ -77,8 +77,10 @@ class EmailAuthAndBrowseOnboardingIT {
     sql.update(
         "INSERT INTO customer_profiles(user_id,customer_type) VALUES (?,'HOMEOWNER')", customerId);
     sql.update(
-        "INSERT INTO labour_categories(id,code,name) VALUES (?,'TILE_WORK','Tile Work') ON CONFLICT DO NOTHING",
+        "INSERT INTO labour_categories(id,code,name) VALUES (?,'TILE_WORK','Tile Work') ON CONFLICT (code) DO NOTHING",
         tradeId);
+    tradeId =
+        sql.queryForObject("SELECT id FROM labour_categories WHERE code = 'TILE_WORK'", UUID.class);
     sql.update(
         "INSERT INTO labour_requirements(id,customer_id,category_id,state_code,city,district,status,title,description,worker_count,site_location,starts_at,ends_at) VALUES (?::uuid,?,?, 'KA','Bengaluru','Bengaluru Urban','OPEN','Bengaluru Tile Job','Bathroom tiling needed',2,ST_SetSRID(ST_MakePoint(77.5946,12.9716),4326),now()+interval '2 days',now()+interval '4 days')",
         UUID.randomUUID().toString(),

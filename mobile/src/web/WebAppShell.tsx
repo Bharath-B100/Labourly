@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useSession } from '../auth/session';
 import { ChatHeaderButton } from '../components/ChatHeaderButton';
@@ -164,6 +165,7 @@ function pageTitleForPath(
   if (pathname.includes('/home')) return 'Dashboard';
   if (pathname.includes('/discover')) return 'Find Workers';
   if (pathname.includes('/post')) return 'Post a Job Requirement';
+  if (pathname.includes('/requirement/quotes')) return 'Quotes Received';
   if (pathname.includes('/requirements') || pathname.includes('/requirement/'))
     return 'Job Requirements';
   if (pathname.includes('/opportunities') || pathname.includes('/opportunity/'))
@@ -182,6 +184,27 @@ function pageTitleForPath(
   return role === 'CUSTOMER' ? 'Customer Portal' : 'Worker Portal';
 }
 
+function backFallbackForPath(
+  pathname: string,
+  role: 'CUSTOMER' | 'WORKER',
+): Href | null {
+  if (pathname.includes('/requirement/')) return '/(customer)/requirements';
+  if (pathname.includes('/post')) return '/(customer)/requirements';
+  if (pathname.includes('/booking/')) {
+    return role === 'CUSTOMER' ? '/(customer)/bookings' : '/(worker)/bookings';
+  }
+  if (pathname.includes('/worker/')) return '/(customer)/discover';
+  if (pathname.includes('/dispute/')) return '/(customer)/bookings';
+  if (pathname.includes('/opportunity/')) return '/(worker)/opportunities';
+  if (pathname.includes('/crew-team') || pathname.includes('/passport')) {
+    return '/(worker)/profile';
+  }
+  if (pathname.includes('/wallet') || pathname.includes('/saved-workers')) {
+    return '/(customer)/profile';
+  }
+  return null;
+}
+
 function userInitials(name?: string | null): string {
   if (!name) return 'L';
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -198,6 +221,7 @@ export function WebAppShell({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const pathname = usePathname() || '';
   const guardRef = useContext(DraftNavigationGuard);
   const { width } = useWindowDimensions();
@@ -210,6 +234,7 @@ export function WebAppShell({
   const primaryNav = role === 'CUSTOMER' ? CUSTOMER_NAV : WORKER_NAV;
   const accountNav = ACCOUNT_NAV(role);
   const currentTitle = pageTitleForPath(pathname, role);
+  const backFallback = backFallbackForPath(pathname, role);
   const isBrowseOnly =
     session?.onboardingState === 'IN_PROGRESS' &&
     session?.onboardingStep === 'BROWSE_READY';
@@ -230,7 +255,32 @@ export function WebAppShell({
 
   const handleSignOut = () => {
     setDrawerOpen(false);
-    void logout().catch(() => undefined);
+    queryClient.clear();
+    void logout()
+      .catch(() => undefined)
+      .finally(() => {
+        queryClient.clear();
+        if (!useSession.getState().session) {
+          router.replace('/');
+        }
+      });
+  };
+
+  const handleBack = () => {
+    if (!backFallback) return;
+    if (
+      pathname.includes('/post') &&
+      guardRef.current?.({
+        type: 'GO_BACK',
+      })
+    ) {
+      return;
+    }
+    if (typeof router.canGoBack === 'function' && router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace(backFallback);
+    }
   };
 
   const isActive = (match: string) =>
@@ -391,6 +441,16 @@ export function WebAppShell({
                 </Pressable>
               )}
               {!isDesktop && <LabourlyLogo width={118} />}
+              {backFallback && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  onPress={handleBack}
+                  style={styles.menuBtn}
+                >
+                  <Ionicons name="arrow-back" size={20} color={palette.ink} />
+                </Pressable>
+              )}
               {isDesktop && (
                 <Text accessibilityRole="header" style={styles.pageTitle}>
                   {currentTitle}

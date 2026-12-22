@@ -805,26 +805,6 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
             {currentLocation}
           </Text>
         )}
-        {!!formError && (
-          <View
-            accessibilityRole="alert"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: 8,
-              padding: 12,
-              borderRadius: 12,
-              backgroundColor: '#FEF2F2',
-              borderWidth: 1,
-              borderColor: '#FECACA',
-            }}
-          >
-            <Ionicons name="alert-circle-outline" size={18} color="#B42318" />
-            <Text style={{ flex: 1, color: '#991B1B', fontSize: 13 }}>
-              {formError}
-            </Text>
-          </View>
-        )}
         {!editId && (
           <View style={{ gap: 8 }}>
             <Text style={{ fontSize: 15, fontWeight: '800', color: '#202326' }}>
@@ -1409,6 +1389,33 @@ function RequirementEditor({ onDiscard }: { onDiscard: () => void }) {
               </AnimatedPressable>
             )}
           </>
+        )}
+        {!!formError && (
+          <View
+            accessibilityRole="alert"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: '#FEF2F2',
+              borderWidth: 1,
+              borderColor: '#FECACA',
+            }}
+          >
+            <Ionicons name="alert-circle-outline" size={18} color="#B42318" />
+            <Text
+              style={{
+                flex: 1,
+                color: '#991B1B',
+                fontSize: 13.5,
+                fontWeight: '700',
+              }}
+            >
+              {formError}
+            </Text>
+          </View>
         )}
         <Action
           label={editId ? 'Save changes' : 'Post requirement to workers'}
