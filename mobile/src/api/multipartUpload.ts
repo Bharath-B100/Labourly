@@ -27,33 +27,70 @@ function sendWithXhr(params: {
   onProgress?: (percent: number) => void;
 }): Promise<MultipartUploadResult> {
   return new Promise((resolve, reject) => {
+    let settled = false;
     const xhr = new XMLHttpRequest();
+    const resolveOnce = (result: MultipartUploadResult) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    const rejectOnce = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
     xhr.open('POST', params.url);
     if (params.token) {
       xhr.setRequestHeader('Authorization', `Bearer ${params.token}`);
     }
-    if (xhr.upload && params.onProgress) {
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && event.total > 0) {
-          const pct = Math.min(
-            99,
-            Math.max(1, Math.round((event.loaded / event.total) * 100)),
-          );
-          params.onProgress?.(pct);
-        }
+    if (xhr.upload) {
+      if (params.onProgress) {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            // Keep at 95% until the server responds with a validated asset payload.
+            const pct = Math.min(
+              95,
+              Math.max(1, Math.round((event.loaded / event.total) * 95)),
+            );
+            params.onProgress?.(pct);
+          }
+        };
+      }
+      xhr.upload.onerror = () => {
+        rejectOnce(new Error(params.networkErrorMessage));
       };
     }
     xhr.onload = () => {
-      resolve({ status: xhr.status, responseText: xhr.responseText ?? '' });
+      if (xhr.status === 0) {
+        rejectOnce(
+          new Error(
+            'Upload was blocked by a network error or server restriction (CORS). Check your connection and retry.',
+          ),
+        );
+        return;
+      }
+      resolveOnce({ status: xhr.status, responseText: xhr.responseText ?? '' });
     };
     xhr.onerror = () => {
-      reject(new Error(params.networkErrorMessage));
+      rejectOnce(new Error(params.networkErrorMessage));
+    };
+    xhr.onabort = () => {
+      rejectOnce(
+        new Error('Upload was cancelled or interrupted. Please try again.'),
+      );
     };
     xhr.ontimeout = () => {
-      reject(new Error(params.timeoutErrorMessage));
+      rejectOnce(new Error(params.timeoutErrorMessage));
     };
     xhr.timeout = params.timeoutMs;
-    xhr.send(params.form);
+    try {
+      xhr.send(params.form);
+    } catch (err) {
+      rejectOnce(
+        err instanceof Error ? err : new Error(params.networkErrorMessage),
+      );
+    }
   });
 }
 

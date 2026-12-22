@@ -56,7 +56,9 @@ test('supports mandatory single-button acknowledgement and queued follow-up aler
 
   // Backdrop click must not dismiss mandatory acknowledgement without a cancel button.
   await fireEvent.press(
-    screen.getByRole('button', { name: 'Close dialog backdrop' }),
+    screen.getByLabelText('Close dialog backdrop', {
+      includeHiddenElements: true,
+    }),
   );
   expect(screen.getByText('Requirement posted')).toBeTruthy();
 

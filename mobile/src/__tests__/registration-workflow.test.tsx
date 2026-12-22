@@ -234,21 +234,18 @@ describe('Registration, Login, Permissions & Location-Driven Role Workflow', () 
 
     try {
       await renderWithClient(<OnboardingScreen />);
-      await screen.findByText('Allow Location & Notifications');
-      expect(Alert.alert).toHaveBeenCalledWith(
-        'Allow Location & Notifications',
-        expect.any(String),
-        expect.any(Array),
-      );
+      await screen.findByText('Welcome, Ramesh!');
+      expect(Alert.alert).not.toHaveBeenCalled();
 
       await fireEvent.press(
-        screen.getByRole('button', { name: 'Allow Both & Continue' }),
+        screen.getByRole('button', { name: 'Use my location' }),
       );
+      await screen.findByText('Indiranagar, Bengaluru, Karnataka');
 
-      await screen.findByText('What brings you to Labourly?');
-      expect(
-        screen.getByText('Indiranagar, Bengaluru, Karnataka'),
-      ).toBeTruthy();
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Turn on alerts' }),
+      );
+      await screen.findByText('Alerts enabled');
 
       await fireEvent.press(
         screen.getByRole('button', { name: 'I came to Work' }),

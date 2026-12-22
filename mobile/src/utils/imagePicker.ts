@@ -46,7 +46,10 @@ export async function pickAndUploadPhoto(params: {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/jpeg,image/png,image/webp';
+      input.style.display = 'none';
+      document.body?.appendChild(input);
       let settled = false;
+      let fileSelected = false;
       let cancelTimer: ReturnType<typeof setTimeout> | null = null;
 
       const finish = (cb: () => void) => {
@@ -57,13 +60,22 @@ export async function pickAndUploadPhoto(params: {
           window.removeEventListener('focus', handleWindowFocus);
         }
         input.removeEventListener('cancel', handleCancel);
+        if (input.parentNode) {
+          input.parentNode.removeChild(input);
+        }
         cb();
       };
 
-      const handleCancel = () => finish(() => resolve(null));
+      const handleCancel = () => {
+        if (fileSelected || (input.files && input.files.length > 0)) return;
+        finish(() => resolve(null));
+      };
       const handleWindowFocus = () => {
         // Browsers without HTMLInputElement `cancel` event refocus window on dialog close.
-        cancelTimer = setTimeout(() => finish(() => resolve(null)), 450);
+        cancelTimer = setTimeout(() => {
+          if (fileSelected || (input.files && input.files.length > 0)) return;
+          finish(() => resolve(null));
+        }, 1200);
       };
 
       input.addEventListener('cancel', handleCancel, { once: true });
@@ -72,13 +84,18 @@ export async function pickAndUploadPhoto(params: {
       }
 
       input.onchange = async () => {
+        if (cancelTimer !== null) {
+          clearTimeout(cancelTimer);
+          cancelTimer = null;
+        }
         const file = input.files?.[0];
         if (!file) {
           finish(() => resolve(null));
           return;
         }
+        fileSelected = true;
         try {
-          validateImageUploadInput({
+          const normalizedMime = validateImageUploadInput({
             mimeType: file.type,
             fileName: file.name,
             fileSize: file.size,
@@ -89,7 +106,7 @@ export async function pickAndUploadPhoto(params: {
               uri: objectUrl,
               file,
               fileName: file.name,
-              mimeType: file.type || 'image/jpeg',
+              mimeType: normalizedMime,
               fileSize: file.size,
               entityType: params.entityType,
               entityId: params.entityId,
@@ -103,7 +120,17 @@ export async function pickAndUploadPhoto(params: {
           finish(() => reject(err));
         }
       };
-      input.click();
+      try {
+        input.click();
+      } catch (err) {
+        finish(() =>
+          reject(
+            err instanceof Error
+              ? err
+              : new Error('Unable to open the file picker. Please try again.'),
+          ),
+        );
+      }
     });
   }
 

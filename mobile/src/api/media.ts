@@ -104,13 +104,41 @@ function buildUploadForm(params: {
 function parseErrorDetail(status: number, bodyText: string): string {
   try {
     const parsed = JSON.parse(bodyText) as { detail?: string; title?: string };
-    if (parsed?.detail) return parsed.detail;
-    if (parsed?.title) return parsed.title;
+    if (parsed?.detail && parsed.detail.trim()) return parsed.detail.trim();
+    if (parsed?.title && parsed.title.trim() && parsed.title !== 'about:blank')
+      return parsed.title.trim();
   } catch {
     // Non-JSON response falls through to status message.
   }
+  if (status === 0) {
+    return 'Upload was blocked by a network or server restriction (CORS). Check your connection and retry.';
+  }
+  if (status === 400) {
+    return 'Invalid photo or upload request (HTTP 400). Try another JPEG, PNG, or WebP image.';
+  }
   if (status === 401) return 'Your session expired. Sign in again to upload.';
-  return `Upload failed (${status}). Please try again.`;
+  if (status === 403) {
+    return 'You do not have permission to upload to this conversation or profile (HTTP 403).';
+  }
+  if (status === 404) {
+    return 'Upload endpoint or target chat was not found (HTTP 404).';
+  }
+  if (status === 413) {
+    return 'Photo is too large (maximum 5 MB). Choose a smaller image.';
+  }
+  if (status === 415) {
+    return 'Unsupported image format. Only JPEG, PNG, and WebP photos are allowed.';
+  }
+  if (status === 429) {
+    return 'Too many upload attempts. Please wait a moment and try again.';
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return `Media server or storage is temporarily unavailable (HTTP ${status}). Please try again in a moment.`;
+  }
+  if (status >= 500) {
+    return `Server error while saving the photo (HTTP ${status}). Please try again later.`;
+  }
+  return `Upload failed (HTTP ${status}). Please try again.`;
 }
 
 export async function uploadImageFile(params: {
@@ -138,7 +166,7 @@ export async function uploadImageFile(params: {
     networkErrorMessage:
       'Network error while uploading photo. Check your connection and retry.',
     timeoutErrorMessage:
-      'Photo upload timed out. Check your connection and retry.',
+      'Photo upload timed out (server took too long to respond). Please try again.',
     onProgress: params.onProgress,
   });
 
@@ -146,8 +174,23 @@ export async function uploadImageFile(params: {
     throw new Error(parseErrorDetail(attempt.status, attempt.responseText));
   }
 
+  let parsed: Partial<MediaAssetView> | null = null;
+  try {
+    parsed = JSON.parse(attempt.responseText) as Partial<MediaAssetView>;
+  } catch {
+    throw new Error(
+      'Server returned an unreadable upload response. Please try again.',
+    );
+  }
+
+  if (!parsed?.id || !parsed?.url) {
+    throw new Error(
+      'Server did not return a valid photo URL after upload. Please try again.',
+    );
+  }
+
   params.onProgress?.(100);
-  return JSON.parse(attempt.responseText) as MediaAssetView;
+  return parsed as MediaAssetView;
 }
 
 export async function listEntityMedia(

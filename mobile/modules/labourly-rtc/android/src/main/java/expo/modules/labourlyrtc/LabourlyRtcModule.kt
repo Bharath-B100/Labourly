@@ -21,6 +21,7 @@ class LabourlyRtcModule : Module(), LabourlyRtcEngine.Listener {
   private val mainHandler = Handler(Looper.getMainLooper())
 
   override fun onIceCandidate(sdpMid: String?, sdpMLineIndex: Int, candidate: String) {
+    if (candidate.isBlank()) return
     // WebRTC invokes PeerConnection.Observer on native C++ signaling/network threads.
     // Marshal event emission to the main thread and guard against teardown races so an
     // exception never unwinds across JNI and aborts the process.
@@ -29,7 +30,7 @@ class LabourlyRtcModule : Module(), LabourlyRtcEngine.Listener {
         sendEvent(
             "onIceCandidate",
             mapOf(
-                "sdpMid" to (sdpMid ?: ""),
+                "sdpMid" to sdpMid,
                 "sdpMLineIndex" to sdpMLineIndex,
                 "candidate" to candidate,
             ),
@@ -114,7 +115,13 @@ class LabourlyRtcModule : Module(), LabourlyRtcEngine.Listener {
         sdpMid: String?,
         sdpMLineIndex: Int,
         candidate: String ->
-      LabourlyRtcEngine.addIceCandidate(sdpMid, sdpMLineIndex, candidate)
+      if (candidate.isNotBlank()) {
+        LabourlyRtcEngine.addIceCandidate(
+            if (sdpMid.isNullOrBlank()) null else sdpMid,
+            sdpMLineIndex,
+            candidate,
+        )
+      }
     }
 
     AsyncFunction("setMuted") Coroutine { muted: Boolean ->

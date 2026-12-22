@@ -42,6 +42,7 @@ import {
   stopChatVoiceRecording,
 } from '../utils/chatAudio';
 import { pickAndUploadPhoto } from '../utils/imagePicker';
+import { formatNetworkError } from '../utils/networkError';
 import { ChatSafetyControls } from './ChatSafetyControls';
 import {
   StandaloneCallHost,
@@ -152,6 +153,12 @@ function AccountChat({
   // Staged photo attachment state
   const [stagedPhoto, setStagedPhoto] = useState<MediaAssetView | null>(null);
   const [photoProgress, setPhotoProgress] = useState<number | null>(null);
+  const [photoError, setPhotoError] = useState<{
+    threadId: string;
+    message: string;
+  } | null>(null);
+  const activePhotoError =
+    photoError?.threadId === activeThreadId ? photoError.message : '';
 
   const queryClient = useQueryClient();
   const scrollViewRef = useRef<ScrollView>(null);
@@ -276,12 +283,17 @@ function AccountChat({
         queryKey: ['chat-threads', accountId],
       });
     },
-    onError: () => {
-      if (useSession.getState().session?.userId === accountId)
+    onError: (err) => {
+      if (useSession.getState().session?.userId === accountId) {
+        const reason = formatNetworkError(
+          err,
+          'Could not confirm delivery. Check your connection before retrying.',
+        );
         Alert.alert(
           'Message not confirmed',
-          'Your draft is kept. Check the conversation before retrying because the message may have reached the server.',
+          `Reason: ${reason}\n\nYour draft is kept. Check the conversation before retrying because the message may have reached the server.`,
         );
+      }
     },
     onSettled: () => {
       sending.current = false;
@@ -443,23 +455,32 @@ function AccountChat({
 
   const handlePickPhotoAttachment = async () => {
     if (!activeThreadId || photoProgress !== null) return;
+    const targetThreadId = activeThreadId;
+    setPhotoError(null);
     setPhotoProgress(5);
     try {
       const uploaded = await pickAndUploadPhoto({
         entityType: 'CHAT_IMAGE',
-        entityId: activeThreadId,
+        entityId: targetThreadId,
         onProgress: (pct) => setPhotoProgress(pct),
       });
       if (uploaded) {
-        setStagedPhoto(uploaded);
+        if (!uploaded.url) {
+          throw new Error(
+            'Upload completed without a valid photo URL. Please try again.',
+          );
+        }
+        if (currentThread.current === targetThreadId) {
+          setStagedPhoto(uploaded);
+        }
       }
     } catch (err) {
-      Alert.alert(
-        'Photo upload failed',
-        err instanceof Error
-          ? err.message
-          : 'Unable to upload photo right now.',
+      const reason = formatNetworkError(
+        err,
+        'Unable to upload photo right now. Please try again.',
       );
+      setPhotoError({ threadId: targetThreadId, message: reason });
+      Alert.alert('Photo upload failed', `Reason: ${reason}`);
     } finally {
       setPhotoProgress(null);
     }
@@ -846,8 +867,63 @@ function AccountChat({
           <View style={styles.uploadBanner}>
             <ActivityIndicator size="small" color={palette.ink} />
             <Text style={styles.uploadBannerText}>
-              Uploading photo… {photoProgress}%
+              {photoProgress >= 95
+                ? 'Saving photo on server…'
+                : `Uploading photo… ${photoProgress}%`}
             </Text>
+          </View>
+        )}
+
+        {/* Photo Upload Failure Banner */}
+        {!!activePhotoError && photoProgress === null && (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.uploadBanner,
+              {
+                backgroundColor: '#FEF2F2',
+                borderTopColor: '#FCA5A5',
+                gap: 8,
+              },
+            ]}
+          >
+            <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 12.5,
+                fontWeight: '700',
+                color: '#991B1B',
+              }}
+            >
+              Photo upload failed: {activePhotoError}
+            </Text>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry photo upload"
+              onPress={() => void handlePickPhotoAttachment()}
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderColor: '#FCA5A5',
+                borderWidth: 1,
+                borderRadius: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+              }}
+            >
+              <Text
+                style={{ fontSize: 12, fontWeight: '800', color: '#B91C1C' }}
+              >
+                Retry
+              </Text>
+            </AnimatedPressable>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss photo upload error"
+              onPress={() => setPhotoError(null)}
+            >
+              <Ionicons name="close" size={18} color="#991B1B" />
+            </AnimatedPressable>
           </View>
         )}
 
