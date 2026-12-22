@@ -160,6 +160,7 @@ function setupWebPeerConnection(
   },
 ): RTCPeerConnection {
   const pc = new RTCPeerConnection({
+    iceCandidatePoolSize: 4,
     iceServers: iceServers.map((s) => ({
       urls: s.urls,
       ...(s.username ? { username: s.username } : {}),
