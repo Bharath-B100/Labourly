@@ -809,7 +809,7 @@ export default function CustomerHome() {
                 <Ionicons
                   name="chevron-forward"
                   size={15}
-                  color={HOME_COLORS.secondaryText}
+                  color={HOME_COLORS.ink}
                 />
               </AnimatedPressable>
             </View>
@@ -1161,14 +1161,18 @@ const styles = StyleSheet.create({
   viewAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
     minHeight: 36,
-    paddingHorizontal: 6,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: HOME_COLORS.background,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
   },
   viewAllText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: HOME_COLORS.secondaryText,
+    fontWeight: '700',
+    color: HOME_COLORS.ink,
   },
   loadingBlock: {
     gap: 8,

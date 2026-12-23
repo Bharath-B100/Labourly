@@ -153,6 +153,7 @@ function actionIcon(
   if (/cancel|delete|remove|discard|logout/.test(value))
     return 'close-circle-outline';
   if (/close|hide|dismiss/.test(value)) return 'close-outline';
+  if (/save worker|saved worker/.test(value)) return 'heart-outline';
   if (/save|draft/.test(value)) return 'save-outline';
   if (/post|publish|create|add/.test(value)) return 'add-circle-outline';
   if (/send|quote|message/.test(value)) return 'send-outline';
@@ -373,7 +374,6 @@ export function Action({
           style={{
             color: foreground,
             flexShrink: 1,
-            flex: variant !== 'quiet' ? 1 : undefined,
           }}
           className="text-center text-base font-semibold"
         >

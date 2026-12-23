@@ -661,7 +661,8 @@ export default function BookingDetailsScreen() {
         {booking.status === 'COMPLETED' && booking.workerId !== userId && (
           <View style={{ marginBottom: 14 }}>
             <Action
-              label={`🔁 ${t('bookAgain', 'Book Again')}`}
+              label={t('bookAgain', 'Book Again')}
+              icon="repeat-outline"
               variant="secondary"
               onPress={() => router.push('/(customer)/post')}
             />

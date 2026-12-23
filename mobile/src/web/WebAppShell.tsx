@@ -567,10 +567,10 @@ const styles = StyleSheet.create({
   },
   sidebarInner: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 16,
-    gap: 16,
+    paddingHorizontal: 14,
+    paddingTop: 16,
+    paddingBottom: 14,
+    gap: 12,
   },
   sidebarBrand: {
     gap: 8,
@@ -626,10 +626,10 @@ const styles = StyleSheet.create({
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
   navItemActive: {
     backgroundColor: '#FFF9DB',

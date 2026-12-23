@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from './ui';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -8,6 +9,7 @@ import { SaveWorkerButton } from './SaveWorkerButton';
 
 export function WorkerCard({ worker }: { worker: WorkerCardType }) {
   const router = useRouter();
+  const isAvailable = worker.availability === 'AVAILABLE';
   const availability =
     {
       AVAILABLE: 'Available — confirm dates when hiring',
@@ -20,7 +22,7 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
         accessibilityRole="button"
         accessibilityLabel={`View ${worker.name}, ${worker.trade}`}
         onPress={() => router.push(`/(customer)/worker/${worker.id}`)}
-        style={styles.profile}
+        style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
       >
         {resolveMediaUrl(worker.profilePhotoUrl) ? (
           <Image
@@ -60,23 +62,47 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
               </Text>
             </View>
           )}
-          <Text style={styles.text}>
+          <Text style={styles.meta}>
             {worker.trade} · {worker.experienceYears} years experience
           </Text>
-          <Text style={styles.text}>
+          <Text style={styles.meta}>
             {[worker.city, worker.state].filter(Boolean).join(', ')}
           </Text>
-          <Text style={styles.text}>Price by quotation</Text>
-          <Text
-            style={[
-              styles.status,
-              worker.availability === 'AVAILABLE' && styles.available,
-            ]}
-          >
-            {availability}
-          </Text>
-          {worker.availability !== 'AVAILABLE' && (
-            <Text style={styles.text}>Next available date not provided</Text>
+          <Text style={styles.priceHint}>Price by quotation</Text>
+
+          <View style={styles.footerRow}>
+            <View
+              style={[
+                styles.statusPill,
+                isAvailable ? styles.statusAvailable : styles.statusMuted,
+              ]}
+            >
+              <View
+                style={[
+                  styles.statusDot,
+                  isAvailable ? styles.dotAvailable : styles.dotMuted,
+                ]}
+              />
+              <Text
+                style={[
+                  styles.statusText,
+                  isAvailable
+                    ? styles.statusTextAvailable
+                    : styles.statusTextMuted,
+                ]}
+              >
+                {availability}
+              </Text>
+            </View>
+
+            <View style={styles.viewBtn}>
+              <Text style={styles.viewBtnText}>View profile</Text>
+              <Ionicons name="arrow-forward" size={14} color={palette.ink} />
+            </View>
+          </View>
+
+          {!isAvailable && (
+            <Text style={styles.meta}>Next available date not provided</Text>
           )}
         </View>
       </AnimatedPressable>
@@ -87,10 +113,11 @@ export function WorkerCard({ worker }: { worker: WorkerCardType }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: palette.white,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderColor: palette.grey,
-    gap: 4,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 10,
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
@@ -98,29 +125,86 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 14,
     minHeight: 48,
+    minWidth: 0,
   },
-  avatar: { width: 64, height: 76, borderRadius: 12 },
+  pressed: {
+    opacity: 0.88,
+  },
+  avatar: { width: 64, height: 72, borderRadius: 14 },
   placeholder: {
-    backgroundColor: palette.grey,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initial: { fontSize: 26, fontWeight: '700', color: palette.ink },
-  details: { flex: 1, minWidth: 0, gap: 5 },
-  name: { fontSize: 16, fontWeight: '700', color: palette.ink },
-  text: { fontSize: 13, color: palette.ink },
-  status: {
-    color: palette.ink,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingVertical: 4,
+  initial: { fontSize: 24, fontWeight: '800', color: palette.ink },
+  details: { flex: 1, minWidth: 0, gap: 4 },
+  name: { fontSize: 16.5, fontWeight: '800', color: palette.ink },
+  meta: { fontSize: 13.5, color: '#4B5563' },
+  priceHint: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  footerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 6,
   },
-  available: {
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  statusAvailable: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  statusMuted: {
+    backgroundColor: '#F3F4F6',
+    borderColor: '#E5E7EB',
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  dotAvailable: {
+    backgroundColor: '#16A34A',
+  },
+  dotMuted: {
+    backgroundColor: '#6B7280',
+  },
+  statusText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  statusTextAvailable: {
+    color: '#065F46',
+  },
+  statusTextMuted: {
+    color: '#374151',
+  },
+  viewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: palette.yellow,
-    borderRadius: 6,
-    paddingHorizontal: 6,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    minHeight: 34,
+  },
+  viewBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: palette.ink,
   },
   ratingBadge: {
     alignSelf: 'flex-start',

@@ -101,15 +101,20 @@ export function SaveWorkerButton({
           accessibilityState={{ disabled: loading, busy: loading }}
           disabled={loading}
           onPress={onPress}
-          style={{
-            minWidth: 48,
-            minHeight: 48,
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: query.data?.saved ? '#FECDD3' : '#E5E7EB',
+            backgroundColor: query.data?.saved ? '#FFF1F2' : '#F8FAFC',
             alignItems: 'center',
             justifyContent: 'center',
-          }}
+            opacity: pressed ? 0.78 : 1,
+          })}
         >
           {loading ? (
-            <ActivityIndicator color={palette.ink} />
+            <ActivityIndicator size="small" color={palette.ink} />
           ) : (
             <Ionicons
               name={
@@ -119,8 +124,8 @@ export function SaveWorkerButton({
                     ? 'heart'
                     : 'heart-outline'
               }
-              size={24}
-              color={query.data?.saved ? palette.yellow : palette.ink}
+              size={22}
+              color={query.data?.saved ? '#E11D48' : palette.ink}
             />
           )}
         </AnimatedPressable>
