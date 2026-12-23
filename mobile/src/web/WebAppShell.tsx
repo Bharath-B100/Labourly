@@ -180,6 +180,7 @@ function pageTitleForPath(
   if (pathname.includes('/passport')) return 'Work Passport';
   if (pathname.includes('/worker/')) return 'Worker Details';
   if (pathname.includes('/dispute/')) return 'Dispute & Rework';
+  if (pathname.includes('/notifications')) return 'Notifications';
   if (pathname.includes('/support')) return 'Support & Help';
   if (pathname.includes('/profile')) return 'My Profile';
   return role === 'CUSTOMER' ? 'Customer Portal' : 'Worker Portal';

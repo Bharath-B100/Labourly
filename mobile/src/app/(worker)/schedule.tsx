@@ -10,6 +10,7 @@ import { getMyQuotes, withdrawQuote, QuoteView } from '../../api/quotations';
 import { NotificationBell } from '../../components/NotificationBell';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { useWebShellActive } from '../../web/WebShellContext';
 
 const STATUS_META: Record<
   string,
@@ -226,6 +227,7 @@ function QuoteCard({
 export default function MyQuotesScreen() {
   const router = useRouter();
   const { language, t } = useAppLanguage();
+  const webShellActive = useWebShellActive();
   const [quotes, setQuotes] = useState<QuoteView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -276,62 +278,121 @@ export default function MyQuotesScreen() {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      className={webShellActive ? 'flex-1' : 'flex-1 bg-canvas'}
+      style={{
+        flex: 1,
+        width: '100%',
+        backgroundColor: webShellActive ? '#F8FAFC' : undefined,
+      }}
     >
-      <GlassBackdrop />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          paddingTop: 16,
-          paddingBottom: 10,
-          backgroundColor: '#FFFFFF',
-          borderBottomWidth: 1,
-          borderBottomColor: '#E5E7EB',
-        }}
-      >
-        <View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: '#202326' }}>
-            {language !== 'en' ? t('myQuotes', 'My Quotes') : 'My Quotes'}
-          </Text>
-          <Text style={{ fontSize: 13, color: '#4B5563', marginTop: 2 }}>
-            Quotes you&apos;ve submitted to customers
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <NotificationBell />
-          <ChatHeaderButton role="WORKER" />
-        </View>
-      </View>
-
-      <ScrollView className="flex-1 p-4">
-        {error ? (
-          <FriendlyErrorBanner error={error} onRetry={fetchQuotes} />
-        ) : loading ? (
-          <ActivityIndicator className="mt-8" size="large" color="#202326" />
-        ) : quotes.length === 0 ? (
-          <View className="items-center mt-8 p-6 bg-surface rounded-xl border border-outline">
-            <Ionicons name="send-outline" size={40} color="#202326" />
-            <Text className="text-ink text-lg font-semibold mt-3 mb-1">
-              No quotes yet
+      {!webShellActive && <GlassBackdrop />}
+      {!webShellActive && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 16,
+            paddingBottom: 10,
+            backgroundColor: '#FFFFFF',
+            borderBottomWidth: 1,
+            borderBottomColor: '#E5E7EB',
+          }}
+        >
+          <View>
+            <Text style={{ fontSize: 22, fontWeight: '800', color: '#202326' }}>
+              {language !== 'en' ? t('myQuotes', 'My Quotes') : 'My Quotes'}
             </Text>
-            <Text className="text-muted text-center text-sm">
-              Browse opportunities and submit quotes to get hired.
+            <Text style={{ fontSize: 13, color: '#4B5563', marginTop: 2 }}>
+              Quotes you&apos;ve submitted to customers
             </Text>
           </View>
-        ) : (
-          quotes.map((q) => (
-            <QuoteCard
-              key={q.id}
-              quote={q}
-              onWithdraw={handleWithdraw}
-              onOpenBooking={handleOpenBooking}
-            />
-          ))
-        )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationBell />
+            <ChatHeaderButton role="WORKER" />
+          </View>
+        </View>
+      )}
+
+      <ScrollView
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{
+          padding: webShellActive ? 24 : 16,
+          paddingBottom: 36,
+        }}
+      >
+        <View
+          style={{
+            width: '100%',
+            maxWidth: webShellActive ? 1160 : 960,
+            alignSelf: 'center',
+            gap: 12,
+          }}
+        >
+          {error ? (
+            <FriendlyErrorBanner error={error} onRetry={fetchQuotes} />
+          ) : loading ? (
+            <ActivityIndicator className="mt-8" size="large" color="#202326" />
+          ) : quotes.length === 0 ? (
+            <View
+              style={{
+                alignItems: 'center',
+                padding: 28,
+                backgroundColor: '#FFFFFF',
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+                gap: 10,
+              }}
+            >
+              <Ionicons name="send-outline" size={40} color="#202326" />
+              <Text
+                style={{ fontSize: 18, fontWeight: '800', color: '#202326' }}
+              >
+                No quotes yet
+              </Text>
+              <Text
+                style={{
+                  color: '#6B7280',
+                  textAlign: 'center',
+                  fontSize: 14,
+                  maxWidth: 420,
+                }}
+              >
+                Browse opportunities and submit quotes to get hired.
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginTop: 4,
+                }}
+              >
+                <Action
+                  label="Find Jobs"
+                  onPress={() => router.push('/(worker)/opportunities')}
+                />
+                <Action
+                  label="My Bookings"
+                  variant="secondary"
+                  onPress={() => router.push('/(worker)/bookings')}
+                />
+              </View>
+            </View>
+          ) : (
+            quotes.map((q) => (
+              <QuoteCard
+                key={q.id}
+                quote={q}
+                onWithdraw={handleWithdraw}
+                onOpenBooking={handleOpenBooking}
+              />
+            ))
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

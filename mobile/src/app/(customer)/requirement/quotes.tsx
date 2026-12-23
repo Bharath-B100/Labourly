@@ -474,7 +474,7 @@ export default function RequirementQuotesScreen() {
   return (
     <SafeAreaView
       className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      style={{ flex: 1, width: '100%', backgroundColor: '#F8FAFC' }}
     >
       <GlassBackdrop />
       <View
@@ -494,128 +494,139 @@ export default function RequirementQuotesScreen() {
         <ChatHeaderButton role="CUSTOMER" />
       </View>
 
-      <ScrollView className="flex-1 p-4">
-        {bookingCreated && (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{
-              backgroundColor: '#F0FDF4',
-              borderColor: '#86EFAC',
-              borderWidth: 1,
-              borderRadius: 16,
-              padding: 16,
-              gap: 8,
-              marginBottom: 16,
-            }}
-          >
-            <Text style={{ color: '#166534', fontWeight: '800', fontSize: 17 }}>
-              Booking created
-            </Text>
-            <Text style={{ color: '#202326' }}>
-              {bookingCreated.workerName} is booked. Open the booking to review
-              the details and continue the conversation.
-            </Text>
-            <Action
-              label="View booking"
-              onPress={() => {
-                const bookingId = bookingCreated.id;
-                setBookingCreated(null);
-                router.push(`/(customer)/booking/${bookingId}`);
+      <ScrollView
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      >
+        <View style={{ width: '100%', maxWidth: 1040, alignSelf: 'center' }}>
+          {bookingCreated && (
+            <View
+              accessibilityLiveRegion="polite"
+              style={{
+                backgroundColor: '#F0FDF4',
+                borderColor: '#86EFAC',
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 16,
+                gap: 8,
+                marginBottom: 16,
+              }}
+            >
+              <Text
+                style={{ color: '#166534', fontWeight: '800', fontSize: 17 }}
+              >
+                Booking created
+              </Text>
+              <Text style={{ color: '#202326' }}>
+                {bookingCreated.workerName} is booked. Open the booking to
+                review the details and continue the conversation.
+              </Text>
+              <Action
+                label="View booking"
+                onPress={() => {
+                  const bookingId = bookingCreated.id;
+                  setBookingCreated(null);
+                  router.push(`/(customer)/booking/${bookingId}`);
+                }}
+              />
+              <Action
+                label="Dismiss booking message"
+                variant="quiet"
+                onPress={() => setBookingCreated(null)}
+              />
+            </View>
+          )}
+          {acting && (
+            <View
+              accessibilityLiveRegion="polite"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: '#FFFBEB',
+                borderColor: '#FDE68A',
+                borderWidth: 1,
+                borderRadius: 12,
+                padding: 12,
+                marginBottom: 14,
+              }}
+            >
+              <ActivityIndicator size="small" color="#202326" />
+              <Text
+                style={{ color: '#202326', fontSize: 13.5, fontWeight: '700' }}
+              >
+                Processing your request…
+              </Text>
+            </View>
+          )}
+          {!loading && !error && submittedQuotes.length > 0 && (
+            <View
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderColor: '#E2E8F0',
+                borderWidth: 1,
+                borderRadius: 14,
+                padding: 14,
+                marginBottom: 14,
+                gap: 4,
+              }}
+            >
+              <Text
+                style={{ color: '#202326', fontSize: 13.5, fontWeight: '800' }}
+              >
+                How hiring works
+              </Text>
+              <Text style={{ color: '#475569', fontSize: 13, lineHeight: 19 }}>
+                1. Compare each worker’s price, pricing basis, start date, and
+                duration.
+                {'\n'}2. Click Hire worker to review the confirmation details
+                and create a booking.
+                {'\n'}3. After hiring, use Chat & Call to coordinate safely
+                without sharing your phone number.
+              </Text>
+            </View>
+          )}
+          {error ? (
+            <FriendlyErrorBanner
+              error={error}
+              onRetry={() => {
+                void fetchQuotes({ current: true });
               }}
             />
-            <Action
-              label="Dismiss booking message"
-              variant="quiet"
-              onPress={() => setBookingCreated(null)}
-            />
-          </View>
-        )}
-        {acting && (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              backgroundColor: '#FFFBEB',
-              borderColor: '#FDE68A',
-              borderWidth: 1,
-              borderRadius: 12,
-              padding: 12,
-              marginBottom: 14,
-            }}
-          >
-            <ActivityIndicator size="small" color="#202326" />
-            <Text
-              style={{ color: '#202326', fontSize: 13.5, fontWeight: '700' }}
-            >
-              Processing your request…
-            </Text>
-          </View>
-        )}
-        {!loading && !error && submittedQuotes.length > 0 && (
-          <View
-            style={{
-              backgroundColor: '#F8FAFC',
-              borderColor: '#E2E8F0',
-              borderWidth: 1,
-              borderRadius: 14,
-              padding: 14,
-              marginBottom: 14,
-              gap: 4,
-            }}
-          >
-            <Text
-              style={{ color: '#202326', fontSize: 13.5, fontWeight: '800' }}
-            >
-              How hiring works
-            </Text>
-            <Text style={{ color: '#475569', fontSize: 13, lineHeight: 19 }}>
-              1. Compare each worker’s price, pricing basis, start date, and
-              duration.
-              {'\n'}2. Click Hire worker to review the confirmation details and
-              create a booking.
-              {'\n'}3. After hiring, use Chat & Call to coordinate safely
-              without sharing your phone number.
-            </Text>
-          </View>
-        )}
-        {error ? (
-          <FriendlyErrorBanner
-            error={error}
-            onRetry={() => {
-              void fetchQuotes({ current: true });
-            }}
-          />
-        ) : loading ? (
-          <ActivityIndicator className="mt-8" size="large" color="#202326" />
-        ) : quotes.length === 0 ? (
-          <View className="items-center mt-8 p-6 bg-surface rounded-xl border border-outline">
-            <Ionicons name="document-text-outline" size={40} color="#202326" />
-            <Text className="text-ink text-lg font-semibold mt-3 mb-1">
-              No quotes yet
-            </Text>
-            <Text className="text-muted text-center text-sm">
-              Workers will submit quotes for your requirement here.
-            </Text>
-          </View>
-        ) : (
-          quotes.map((q) => (
-            <QuoteCard
-              key={q.id}
-              quote={q}
-              disabled={acting}
-              isBestPrice={
-                q.status === 'SUBMITTED' &&
-                lowestAmount !== null &&
-                Number(q.amount) === lowestAmount
-              }
-              onAccept={handleAccept}
-              onReject={handleReject}
-              onOpenChat={handleOpenChat}
-            />
-          ))
-        )}
+          ) : loading ? (
+            <ActivityIndicator className="mt-8" size="large" color="#202326" />
+          ) : quotes.length === 0 ? (
+            <View className="items-center mt-8 p-6 bg-surface rounded-xl border border-outline">
+              <Ionicons
+                name="document-text-outline"
+                size={40}
+                color="#202326"
+              />
+              <Text className="text-ink text-lg font-semibold mt-3 mb-1">
+                No quotes yet
+              </Text>
+              <Text className="text-muted text-center text-sm">
+                Workers will submit quotes for your requirement here.
+              </Text>
+            </View>
+          ) : (
+            quotes.map((q) => (
+              <QuoteCard
+                key={q.id}
+                quote={q}
+                disabled={acting}
+                isBestPrice={
+                  q.status === 'SUBMITTED' &&
+                  lowestAmount !== null &&
+                  Number(q.amount) === lowestAmount
+                }
+                onAccept={handleAccept}
+                onReject={handleReject}
+                onOpenChat={handleOpenChat}
+              />
+            ))
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

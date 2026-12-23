@@ -1,6 +1,7 @@
 import { AnimatedPressable } from '../components/ui';
 import React from 'react';
 import {
+  Platform,
   View,
   Text,
   FlatList,
@@ -19,9 +20,10 @@ import {
   type NotificationItem,
 } from '../api/notifications';
 import { GlassBackdrop, GlassCard, palette } from '../components/theme';
-import { useSession, type Session } from '../auth/session';
+import { hasRole, useSession, type Session } from '../auth/session';
 import { notificationRoute } from '../notifications/navigation';
 import { forNotificationAccount } from '../notifications/session';
+import { WebAppShell } from '../web/WebAppShell';
 
 function formatTime(iso: string): string {
   try {
@@ -95,9 +97,21 @@ function getIconForType(type: string): {
 
 export default function NotificationsScreen() {
   const session = useSession((s) => s.session);
-  return session ? (
+  if (!session) return null;
+  const content = (
     <AccountNotifications key={session.userId} session={session} />
-  ) : null;
+  );
+  if (Platform.OS === 'web') {
+    const shellRole: 'CUSTOMER' | 'WORKER' | null = hasRole(session, 'CUSTOMER')
+      ? 'CUSTOMER'
+      : hasRole(session, 'WORKER')
+        ? 'WORKER'
+        : null;
+    if (shellRole) {
+      return <WebAppShell role={shellRole}>{content}</WebAppShell>;
+    }
+  }
+  return content;
 }
 
 function AccountNotifications({ session }: { session: Session }) {
@@ -162,11 +176,15 @@ function AccountNotifications({ session }: { session: Session }) {
     <SafeAreaView
       style={[
         styles.container,
-        { width: '100%', maxWidth: 960, alignSelf: 'center' },
+        {
+          flex: 1,
+          width: '100%',
+          backgroundColor: Platform.OS === 'web' ? '#F8FAFC' : '#FFFFFF',
+        },
       ]}
-      edges={['top']}
+      edges={Platform.OS === 'web' ? ['left', 'right'] : ['top']}
     >
-      <GlassBackdrop />
+      {Platform.OS !== 'web' && <GlassBackdrop />}
 
       {/* Header */}
       <View style={styles.header}>

@@ -189,13 +189,19 @@ export default function WorkerPassportScreen() {
       style={{
         flex: 1,
         width: '100%',
-        maxWidth: 960,
-        alignSelf: 'center',
         backgroundColor: '#F8FAFC',
       }}
     >
       <ScrollView
-        contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{
+          padding: 20,
+          gap: 16,
+          paddingBottom: 40,
+          width: '100%',
+          maxWidth: 1040,
+          alignSelf: 'center',
+        }}
       >
         <View
           style={{
