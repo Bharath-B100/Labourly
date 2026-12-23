@@ -123,7 +123,10 @@ export default function RootLayout() {
                   />
                   <Stack.Screen
                     name="support"
-                    options={{ title: 'Support & account requests' }}
+                    options={{
+                      title: 'Support & account requests',
+                      headerShown: Platform.OS !== 'web',
+                    }}
                   />
                   <Stack.Screen
                     name="edit-profile"
