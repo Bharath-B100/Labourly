@@ -16,6 +16,9 @@ export default function ChatScreen() {
       }
       onGoToJobs={() => router.push('/(customer)/requirements')}
       onGoToWorkers={() => router.push('/(customer)/discover')}
+      onGoToBookings={() => router.push('/(customer)/bookings')}
+      onGoToSavedWorkers={() => router.push('/(customer)/saved-workers')}
+      onOpenBooking={(id) => router.push(`/(customer)/booking/${id}`)}
     />
   );
 }

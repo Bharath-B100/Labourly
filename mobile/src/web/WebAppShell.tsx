@@ -166,8 +166,8 @@ function pageTitleForPath(
   if (pathname.includes('/discover')) return 'Find Workers';
   if (pathname.includes('/post')) return 'Post a Job Requirement';
   if (pathname.includes('/requirement/quotes')) return 'Quotes Received';
-  if (pathname.includes('/requirements') || pathname.includes('/requirement/'))
-    return 'Job Requirements';
+  if (pathname.includes('/requirements')) return 'My Jobs';
+  if (pathname.includes('/requirement/')) return 'Requirement Details';
   if (pathname.includes('/opportunities') || pathname.includes('/opportunity/'))
     return 'Open Job Opportunities';
   if (pathname.includes('/schedule')) return 'My Quotes';
@@ -198,9 +198,6 @@ function backFallbackForPath(
   if (pathname.includes('/opportunity/')) return '/(worker)/opportunities';
   if (pathname.includes('/crew-team') || pathname.includes('/passport')) {
     return '/(worker)/profile';
-  }
-  if (pathname.includes('/wallet') || pathname.includes('/saved-workers')) {
-    return '/(customer)/profile';
   }
   return null;
 }

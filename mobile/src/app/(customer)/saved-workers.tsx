@@ -1,6 +1,6 @@
 import { AnimatedPressable } from '../../components/ui';
 import React, { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import {
 import { MyCrewSection } from '../../components/MyCrewSection';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
+import { useWebShellActive } from '../../web/WebShellContext';
 import { getSavedWorkerIds, getWorkerDetails } from '../../api/marketplace';
 import { apiJson } from '../../api/client';
 import { useSession } from '../../auth/session';
@@ -18,6 +19,10 @@ import { credentialEpoch } from '../../auth/credentials';
 
 export default function SavedWorkers() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const webShellActive = useWebShellActive();
+  const isDesktopWeb = webShellActive && width >= 980;
+  const isTwoColumn = webShellActive && width >= 1120;
   const { features } = useAppConfig();
   const { t } = useAppLanguage();
   const [segment, setSegment] = useState<'SAVED' | 'CREW'>('SAVED');
@@ -130,21 +135,22 @@ export default function SavedWorkers() {
       style={{
         flex: 1,
         width: '100%',
-        maxWidth: 960,
-        alignSelf: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: webShellActive ? '#F8FAFC' : '#FFFFFF',
       }}
-      edges={['top', 'left', 'right']}
+      edges={webShellActive ? ['left', 'right'] : ['top', 'left', 'right']}
     >
       {features.myCrewEnabled && (
         <View
           style={{
             flexDirection: 'row',
             gap: 8,
-            paddingHorizontal: 16,
+            paddingHorizontal: isDesktopWeb ? 28 : 16,
             paddingTop: 12,
             paddingBottom: 6,
-            backgroundColor: '#FFFFFF',
+            backgroundColor: webShellActive ? '#F8FAFC' : '#FFFFFF',
+            width: '100%',
+            maxWidth: isDesktopWeb ? 1160 : 960,
+            alignSelf: 'center',
           }}
         >
           {(['SAVED', 'CREW'] as const).map((tab) => {
@@ -158,7 +164,9 @@ export default function SavedWorkers() {
                   flex: 1,
                   minHeight: 42,
                   borderRadius: 12,
-                  backgroundColor: active ? '#FFCC25' : '#F1F5F9',
+                  backgroundColor: active ? '#FFCC25' : '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: active ? '#E5B400' : '#E5E7EB',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -185,14 +193,27 @@ export default function SavedWorkers() {
             isError ? (error?.message ?? 'Could not load saved workers') : null
           }
           onRefresh={() => void refetch()}
-          onBack={() => router.back()}
+          onBack={() => {
+            if (typeof router.canGoBack === 'function' && !router.canGoBack()) {
+              router.replace('/(customer)/home');
+            } else {
+              router.back();
+            }
+          }}
           onSelectWorker={(worker) => {
-            router.push(`/worker/${worker.id}` as never);
+            router.push(`/(customer)/worker/${worker.id}`);
           }}
           onToggleSave={handleToggleSave}
           onExploreWorkers={() => {
             router.push('/(customer)/discover');
           }}
+          onPostJob={() => router.push('/(customer)/post')}
+          onGoToJobs={() => router.push('/(customer)/requirements')}
+          onGoToBookings={() => router.push('/(customer)/bookings')}
+          onGoToMessages={() => router.push('/(customer)/chat')}
+          hideHeader={webShellActive}
+          isDesktopWeb={isDesktopWeb}
+          isTwoColumn={isTwoColumn}
           safeAreaTop={false}
         />
       )}

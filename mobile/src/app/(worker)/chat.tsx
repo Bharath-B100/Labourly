@@ -14,6 +14,8 @@ export default function WorkerChat() {
       }
       onGoToJobs={() => router.push('/(worker)/bookings')}
       onGoToWorkers={() => router.push('/(worker)/opportunities')}
+      onGoToBookings={() => router.push('/(worker)/schedule')}
+      onOpenBooking={(id) => router.push(`/(worker)/booking/${id}`)}
     />
   );
 }
