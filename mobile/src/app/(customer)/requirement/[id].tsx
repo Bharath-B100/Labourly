@@ -155,7 +155,7 @@ export default function RequirementDetailsScreen() {
   return (
     <SafeAreaView
       className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      style={{ flex: 1, width: '100%', backgroundColor: '#F8FAFC' }}
     >
       <GlassBackdrop />
       <View className="px-4 pt-4 pb-2 bg-surface shadow-sm z-10 border-b border-outline flex-row justify-between items-center">
@@ -168,95 +168,100 @@ export default function RequirementDetailsScreen() {
           </View>
         )}
       </View>
-      <ScrollView className="flex-1 p-4">
-        {error ? (
-          <Text className="text-ink">{error}</Text>
-        ) : loading ? (
-          <ActivityIndicator size="large" color="#202326" />
-        ) : (
-          <>
-            <View className="bg-surface p-4 rounded-2xl shadow-sm border border-outline mb-6">
+      <ScrollView
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      >
+        <View style={{ width: '100%', maxWidth: 1040, alignSelf: 'center' }}>
+          {error ? (
+            <Text className="text-ink">{error}</Text>
+          ) : loading ? (
+            <ActivityIndicator size="large" color="#202326" />
+          ) : (
+            <>
+              <View className="bg-surface p-4 rounded-2xl shadow-sm border border-outline mb-6">
+                <Text className="text-lg font-bold text-ink mb-4">
+                  Manage Requirement
+                </Text>
+
+                <View className="gap-4">
+                  {requirement?.status === 'DRAFT' && (
+                    <Action
+                      label="Edit Draft"
+                      variant="secondary"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/post',
+                          params: { editId: id as string },
+                        })
+                      }
+                    />
+                  )}
+                  {requirement?.status === 'DRAFT' && (
+                    <Action
+                      label="Publish Requirement"
+                      variant="primary"
+                      withArrow={false}
+                      onPress={handlePublish}
+                      loading={publishing}
+                    />
+                  )}
+
+                  {requirement?.status === 'DRAFT' && (
+                    <Action
+                      label="Discard draft"
+                      variant="secondary"
+                      withArrow={false}
+                      onPress={handleDiscardDraft}
+                      loading={updatingStatus}
+                    />
+                  )}
+                  {requirement?.status === 'OPEN' && (
+                    <Action
+                      label="Close job"
+                      variant="secondary"
+                      withArrow={false}
+                      onPress={handleClose}
+                      loading={updatingStatus}
+                    />
+                  )}
+                </View>
+              </View>
+
               <Text className="text-lg font-bold text-ink mb-4">
-                Manage Requirement
+                Suitable Workers ({matches.length})
               </Text>
 
-              <View className="gap-4">
-                {requirement?.status === 'DRAFT' && (
-                  <Action
-                    label="Edit Draft"
-                    variant="secondary"
-                    onPress={() =>
-                      router.push({
-                        pathname: '/post',
-                        params: { editId: id as string },
-                      })
-                    }
-                  />
-                )}
-                {requirement?.status === 'DRAFT' && (
-                  <Action
-                    label="Publish Requirement"
-                    variant="primary"
-                    withArrow={false}
-                    onPress={handlePublish}
-                    loading={publishing}
-                  />
-                )}
-
-                {requirement?.status === 'DRAFT' && (
-                  <Action
-                    label="Discard draft"
-                    variant="secondary"
-                    withArrow={false}
-                    onPress={handleDiscardDraft}
-                    loading={updatingStatus}
-                  />
-                )}
-                {requirement?.status === 'OPEN' && (
-                  <Action
-                    label="Close job"
-                    variant="secondary"
-                    withArrow={false}
-                    onPress={handleClose}
-                    loading={updatingStatus}
-                  />
-                )}
-              </View>
-            </View>
-
-            <Text className="text-lg font-bold text-ink mb-4">
-              Suitable Workers ({matches.length})
-            </Text>
-
-            {matches.length === 0 ? (
-              <View className="items-center py-6 bg-surface rounded-xl border border-outline">
-                <Text className="text-muted">
-                  No suitable workers found yet.
-                </Text>
-                <Text className="text-muted text-sm mt-2 text-center px-4">
-                  We could not find any workers matching your exact criteria at
-                  this moment.
-                </Text>
-              </View>
-            ) : (
-              matches.map((match, i) => (
-                <View key={match.worker.id} className="mb-4">
-                  <WorkerCard worker={match.worker} />
-                  <View className="bg-tinted p-3 rounded-b-xl border border-t-0 border-outline -mt-6 pt-8 z-[-1]">
-                    <Text className="text-accent font-semibold mb-1">
-                      Match Reasons:
-                    </Text>
-                    {match.reasons.map((r, idx) => (
-                      <Text key={idx} className="text-accent text-sm">
-                        • {r.explanation}
-                      </Text>
-                    ))}
-                  </View>
+              {matches.length === 0 ? (
+                <View className="items-center py-6 bg-surface rounded-xl border border-outline">
+                  <Text className="text-muted">
+                    No suitable workers found yet.
+                  </Text>
+                  <Text className="text-muted text-sm mt-2 text-center px-4">
+                    We could not find any workers matching your exact criteria
+                    at this moment.
+                  </Text>
                 </View>
-              ))
-            )}
-          </>
-        )}
+              ) : (
+                matches.map((match, i) => (
+                  <View key={match.worker.id} className="mb-4">
+                    <WorkerCard worker={match.worker} />
+                    <View className="bg-tinted p-3 rounded-b-xl border border-t-0 border-outline -mt-6 pt-8 z-[-1]">
+                      <Text className="text-accent font-semibold mb-1">
+                        Match Reasons:
+                      </Text>
+                      {match.reasons.map((r, idx) => (
+                        <Text key={idx} className="text-accent text-sm">
+                          • {r.explanation}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+                ))
+              )}
+            </>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

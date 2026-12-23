@@ -75,11 +75,15 @@ public class ChatCallService {
       servers.add(new ChatCallDTOs.IceServerView(stunUrls, null, null));
     }
     if (!turnUrl.isEmpty()) {
-      servers.add(
-          new ChatCallDTOs.IceServerView(
-              List.of(turnUrl),
-              turnUsername.isEmpty() ? null : turnUsername,
-              turnCredential.isEmpty() ? null : turnCredential));
+      List<String> turnUrls =
+          Arrays.stream(turnUrl.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+      if (!turnUrls.isEmpty()) {
+        servers.add(
+            new ChatCallDTOs.IceServerView(
+                turnUrls,
+                turnUsername.isEmpty() ? null : turnUsername,
+                turnCredential.isEmpty() ? null : turnCredential));
+      }
     }
     return servers;
   }

@@ -83,13 +83,19 @@ export default function OpenDisputeWizardScreen() {
       style={{
         flex: 1,
         width: '100%',
-        maxWidth: 960,
-        alignSelf: 'center',
         backgroundColor: '#F8FAFC',
       }}
     >
       <ScrollView
-        contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{
+          padding: 20,
+          gap: 14,
+          paddingBottom: 40,
+          width: '100%',
+          maxWidth: 820,
+          alignSelf: 'center',
+        }}
       >
         <Text style={{ fontSize: 22, fontWeight: '900', color: '#202326' }}>
           🛠️ {t('reportWorkIssue', 'Work Issue / Request Rework')}
@@ -110,7 +116,9 @@ export default function OpenDisputeWizardScreen() {
                 accessibilityRole="button"
                 onPress={() => setReason(item.code)}
                 style={{
-                  width: '47%',
+                  minWidth: 140,
+                  flexGrow: 1,
+                  flexBasis: '45%',
                   minHeight: 68,
                   borderRadius: 16,
                   padding: 12,

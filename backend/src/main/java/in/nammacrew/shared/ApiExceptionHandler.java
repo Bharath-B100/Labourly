@@ -10,6 +10,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -34,6 +36,22 @@ public class ApiExceptionHandler {
   ProblemDetail conflict(Exception ex) {
     return ProblemDetail.forStatusAndDetail(
         HttpStatus.CONFLICT, "The request conflicts with current data or booking availability.");
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  ProblemDetail responseStatus(ResponseStatusException ex) {
+    String detail =
+        ex.getReason() != null && !ex.getReason().isBlank()
+            ? ex.getReason()
+            : "Request failed. Please try again.";
+    return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), detail);
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  ProblemDetail uploadTooLarge(MaxUploadSizeExceededException ex) {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        "File exceeds the 5 MB upload limit. Please choose a smaller image or clip.");
   }
 
   @ExceptionHandler(AccessDeniedException.class)

@@ -13,7 +13,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Pluggable media storage backend supporting local disk storage (default) and S3 / Cloudflare R2
@@ -77,12 +79,20 @@ public class MediaStorage {
         applyAuthHeaders(req, supabase);
         HttpResponse<Void> res = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
         if (res.statusCode() < 200 || res.statusCode() >= 300) {
-          throw new IllegalStateException(
-              "Object storage upload returned HTTP " + res.statusCode());
+          throw new ResponseStatusException(
+              HttpStatus.BAD_GATEWAY,
+              "Media storage rejected the upload (HTTP "
+                  + res.statusCode()
+                  + "). Please try again later.");
         }
         return "s3:" + objectKey;
+      } catch (ResponseStatusException e) {
+        throw e;
       } catch (Exception e) {
-        throw new IllegalStateException("Could not upload media to S3/R2 storage.", e);
+        throw new ResponseStatusException(
+            HttpStatus.BAD_GATEWAY,
+            "Could not save photo to media storage. Please try again later.",
+            e);
       }
     }
 
@@ -95,7 +105,8 @@ public class MediaStorage {
       Files.write(target, bytes);
       return target.toString();
     } catch (IOException e) {
-      throw new IllegalStateException("Could not save uploaded file.", e);
+      throw new ResponseStatusException(
+          HttpStatus.INTERNAL_SERVER_ERROR, "Server could not save the uploaded file to disk.", e);
     }
   }
 

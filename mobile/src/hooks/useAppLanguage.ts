@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import * as SecureStore from 'expo-secure-store';
+import { getStorageItem, setStorageItem } from '../utils/platformStorage';
 
 export type SupportedLanguage = 'en' | 'ta' | 'kn' | 'hi';
 
@@ -832,24 +832,18 @@ export const useAppLanguage = create<AppLanguageStore>((set, get) => ({
   setLanguage: (lang) => {
     set({ language: lang });
     try {
-      if (typeof SecureStore?.setItemAsync === 'function') {
-        void SecureStore.setItemAsync(LANGUAGE_STORAGE_KEY, lang).catch(
-          () => {},
-        );
-      }
+      void setStorageItem(LANGUAGE_STORAGE_KEY, lang).catch(() => {});
     } catch {
-      // ignore in environments without SecureStore
+      // ignore in environments without storage
     }
   },
   hydrateLanguage: async () => {
     if (get().hydrated) return;
     try {
-      if (typeof SecureStore?.getItemAsync === 'function') {
-        const stored = await SecureStore.getItemAsync(LANGUAGE_STORAGE_KEY);
-        if (isSupportedLanguage(stored)) {
-          set({ language: stored, hydrated: true });
-          return;
-        }
+      const stored = await getStorageItem(LANGUAGE_STORAGE_KEY);
+      if (isSupportedLanguage(stored)) {
+        set({ language: stored, hydrated: true });
+        return;
       }
     } catch {
       // safe fallback

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { currentSearchLocation } from './currentSearchLocation';
 import indiaCitiesData from './india-cities.json';
@@ -131,7 +132,83 @@ export function findNearestIndianCityWithDistrict(
   };
 }
 
-/** Resolve address fields from the OS geocoder, never from nearest-city guesses. */
+/** Reverse-geocodes coordinates on web via Nominatim since expo-location omits reverseGeocodeAsync on web. */
+async function reverseGeocodeWeb(
+  latitude: number,
+  longitude: number,
+): Promise<DeviceLocationResult | null> {
+  if (typeof fetch !== 'function') return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      String(latitude),
+    )}&lon=${encodeURIComponent(String(longitude))}&zoom=18&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      address?: {
+        country_code?: string;
+        state?: string;
+        state_district?: string;
+        county?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        suburb?: string;
+        neighbourhood?: string;
+        postcode?: string;
+      };
+    };
+    const addr = data?.address;
+    if (!addr || addr.country_code?.toUpperCase() !== 'IN') return null;
+    const region = addr.state?.trim() || '';
+    const state = canonicalData.states.find(
+      (s) =>
+        s.name.toLowerCase() === region.toLowerCase() ||
+        s.applicationStateCode.toLowerCase() === region.toLowerCase(),
+    );
+    const city =
+      addr.city?.trim() ||
+      addr.town?.trim() ||
+      addr.village?.trim() ||
+      undefined;
+    const district =
+      addr.state_district?.trim() || addr.county?.trim() || undefined;
+    const locality =
+      addr.suburb?.trim() || addr.neighbourhood?.trim() || undefined;
+    const postalCode = /^\d{6}$/.test(addr.postcode || '')
+      ? addr.postcode!
+      : undefined;
+    return {
+      granted: true,
+      latitude,
+      longitude,
+      city,
+      district,
+      postalCode,
+      stateCode: state?.applicationStateCode,
+      stateName: state?.name,
+      exactVillageOrLocality: locality,
+      displayLocation: [locality, city, district, state?.name]
+        .filter((part, index, values) => part && values.indexOf(part) === index)
+        .join(', '),
+      error:
+        state && city && district && postalCode
+          ? undefined
+          : 'GPS found your position, but the address could not be resolved. Retry or enter the missing state, district and city fields manually.',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Resolve address fields from the OS geocoder (or Nominatim on web), never from nearest-city guesses. */
 export async function detectDeviceLocation(): Promise<DeviceLocationResult> {
   try {
     const { latitude, longitude } = await currentSearchLocation();
@@ -142,6 +219,9 @@ export async function detectDeviceLocation(): Promise<DeviceLocationResult> {
       error:
         'GPS found your position, but the address could not be resolved. Retry or enter the missing state, district and city fields manually.',
     };
+    if (Platform.OS === 'web') {
+      return (await reverseGeocodeWeb(latitude, longitude)) ?? fallback;
+    }
     try {
       const [address] = await Location.reverseGeocodeAsync({
         latitude,

@@ -3,7 +3,7 @@
     "owner": "labourly-app",
     "name": "LABOURLY",
     "slug": "labourly",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/labourly/launcher-white.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
       "bundleIdentifier": "in.nammacrew.mobile"
     },
     "android": {
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/labourly/hardhat-mark.png",
@@ -33,6 +33,13 @@
       "package": "in.nammacrew.mobile"
     },
     "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Labourly",
+      "shortName": "Labourly",
+      "lang": "en",
+      "backgroundColor": "#FFFFFF",
+      "themeColor": "#FFC928",
       "favicon": "./assets/labourly/launcher-white.png"
     },
     "plugins": [

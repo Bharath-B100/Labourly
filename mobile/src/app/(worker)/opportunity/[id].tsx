@@ -441,7 +441,7 @@ export default function OpportunityDetailsScreen() {
   return (
     <SafeAreaView
       className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      style={{ flex: 1, width: '100%', backgroundColor: '#F8FAFC' }}
     >
       <GlassBackdrop />
       <View className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10 flex-row items-center justify-between">

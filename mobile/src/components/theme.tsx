@@ -45,7 +45,7 @@ export function LabourlyLogo({ width = 200 }: { width?: number }) {
       resizeMode="contain"
       style={{
         width,
-        height: Math.round(width / 3.4),
+        height: Math.round(width / 3),
         maxWidth: '100%',
       }}
     />

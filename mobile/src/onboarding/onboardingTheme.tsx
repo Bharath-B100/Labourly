@@ -117,8 +117,9 @@ export function OnboardingBottomSheet({
               </AnimatedPressable>
             </View>
             <ScrollView
+              style={sheetStyles.scroll}
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
+              showsVerticalScrollIndicator={Platform.OS === 'web'}
               contentContainerStyle={sheetStyles.body}
             >
               {children}
@@ -233,12 +234,17 @@ const sheetStyles = StyleSheet.create({
     maxHeight: '88%',
   },
   surface: {
+    maxHeight: '100%',
+    overflow: 'hidden',
     backgroundColor: ONBOARDING_COLORS.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 16,
     borderTopWidth: 1,
     borderColor: ONBOARDING_COLORS.border,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   handleRow: {
     alignItems: 'center',

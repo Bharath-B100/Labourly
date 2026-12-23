@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { Action, Screen } from './ui';
 import { palette, LabourlyMark } from './theme';
 import { LanguageStrip } from './LanguageStrip';
 import { useAppLanguage } from '../hooks/useAppLanguage';
+import { WebLandingPage } from '../web/WebLandingPage';
 
 const slides = [
   {
@@ -83,6 +84,10 @@ export function IntroCarousel({
     lastStepAtRef.current = Date.now();
     setPage((prev) => Math.max(prev - 1, 0));
   };
+
+  if (Platform.OS === 'web') {
+    return <WebLandingPage onContinue={handleContinue} />;
+  }
 
   return (
     <Screen>

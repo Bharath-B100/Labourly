@@ -1,5 +1,9 @@
-import * as SecureStore from 'expo-secure-store';
 import { z } from 'zod';
+import {
+  deleteStorageItem,
+  getStorageItem,
+  setStorageItem,
+} from '../utils/platformStorage';
 
 export const credentialsSchema = z.object({
   accessToken: z.string().min(1),
@@ -14,7 +18,7 @@ export function credentialEpoch() {
   return epoch;
 }
 async function readStored(): Promise<Credentials | null> {
-  const value = await SecureStore.getItemAsync(KEY);
+  const value = await getStorageItem(KEY);
   if (!value) return null;
   return credentialsSchema.parse(JSON.parse(value));
 }
@@ -41,17 +45,19 @@ export function storeCredentials(
     )
       return false;
     if (value)
-      await SecureStore.setItemAsync(
+      await setStorageItem(
         KEY,
         JSON.stringify(credentialsSchema.parse(value)),
-        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+        {
+          sensitive: true,
+        },
       );
     else {
       if (expectedRefresh) epoch++;
-      await SecureStore.deleteItemAsync(KEY);
-      // Retire the old implementation's separate SecureStore keys as well.
-      await SecureStore.deleteItemAsync('accessToken');
-      await SecureStore.deleteItemAsync('refreshToken');
+      await deleteStorageItem(KEY);
+      // Retire the old implementation's separate storage keys as well.
+      await deleteStorageItem('accessToken');
+      await deleteStorageItem('refreshToken');
       listeners.forEach((listener) => listener());
     }
     return true;

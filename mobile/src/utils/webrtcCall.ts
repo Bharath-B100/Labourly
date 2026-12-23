@@ -160,14 +160,17 @@ function setupWebPeerConnection(
   },
 ): RTCPeerConnection {
   const pc = new RTCPeerConnection({
+    iceCandidatePoolSize: 4,
     iceServers: iceServers.map((s) => ({
       urls: s.urls,
       ...(s.username ? { username: s.username } : {}),
       ...(s.credential ? { credential: s.credential } : {}),
     })),
   });
+  const remoteTracks: MediaStreamTrack[] = [];
+
   pc.onicecandidate = (ev) => {
-    if (ev.candidate) {
+    if (ev.candidate && ev.candidate.candidate) {
       handlers.onIceCandidate({
         sdpMid: ev.candidate.sdpMid ?? '',
         sdpMLineIndex: ev.candidate.sdpMLineIndex ?? 0,
@@ -175,15 +178,31 @@ function setupWebPeerConnection(
       });
     }
   };
+  pc.oniceconnectionstatechange = () => {
+    handlers.onConnectionState(pc.iceConnectionState.toUpperCase());
+  };
   pc.onconnectionstatechange = () => {
     handlers.onConnectionState(pc.connectionState.toUpperCase());
   };
   pc.ontrack = (ev) => {
-    const stream = ev.streams[0];
-    if (stream) {
-      webRemoteStream = stream;
-      notifyWebStreams();
+    const incomingStream = ev.streams?.[0];
+    if (ev.track && !remoteTracks.some((t) => t.id === ev.track.id)) {
+      remoteTracks.push(ev.track);
     }
+    if (incomingStream) {
+      incomingStream.getTracks().forEach((track) => {
+        if (!remoteTracks.some((t) => t.id === track.id)) {
+          remoteTracks.push(track);
+        }
+      });
+    }
+    // Emit a fresh MediaStream instance so React effects re-bind when audio + video arrive separately.
+    if (typeof MediaStream !== 'undefined' && remoteTracks.length > 0) {
+      webRemoteStream = new MediaStream(remoteTracks);
+    } else if (incomingStream) {
+      webRemoteStream = incomingStream;
+    }
+    notifyWebStreams();
   };
   return pc;
 }
@@ -326,14 +345,20 @@ export async function applyRtcRemoteAnswer(answerSdp: string): Promise<void> {
 export async function addRtcIceCandidate(
   ice: RtcIceCandidateEvent,
 ): Promise<void> {
+  if (!ice.candidate) return;
+  const normalizedMid = ice.sdpMid || null;
   const native = getNativeRtc();
   if (native) {
-    await native.addIceCandidate(ice.sdpMid, ice.sdpMLineIndex, ice.candidate);
+    await native.addIceCandidate(
+      normalizedMid ?? '',
+      ice.sdpMLineIndex,
+      ice.candidate,
+    );
     return;
   }
   if (webPc) {
     const candidateInit: RTCIceCandidateInit = {
-      sdpMid: ice.sdpMid,
+      sdpMid: normalizedMid,
       sdpMLineIndex: ice.sdpMLineIndex,
       candidate: ice.candidate,
     };

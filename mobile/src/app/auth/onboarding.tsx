@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react';
 import { hasRole, useSession } from '../../auth/session';
 import {
   hydrateOnboardingPermissions,
-  saveOnboardingPermissions,
   useOnboardingPermissionsState,
 } from '../../auth/permissions';
 import { LaunchScreen } from '../../components/LaunchScreen';
-import { PermissionsSetupStep } from '../../onboarding/PermissionsSetupStep';
 import { QuickRoleChoiceStep } from '../../onboarding/QuickRoleChoiceStep';
 import ProfileEditor from '../../onboarding/ProfileEditor';
 
@@ -39,25 +37,13 @@ export default function OnboardingScreen() {
     return <LaunchScreen />;
   }
 
-  if (!perms.acknowledged) {
-    return (
-      <PermissionsSetupStep
-        userId={session.userId}
-        onComplete={() => {
-          // Reactive store update immediately transitions to QuickRoleChoiceStep.
-        }}
-      />
-    );
-  }
-
   return (
     <QuickRoleChoiceStep
+      userId={session.userId}
+      fullName={session.fullName}
       location={perms.location}
-      onChangePermissions={() => {
-        void saveOnboardingPermissions(session.userId, {
-          acknowledged: false,
-        });
-      }}
+      initialLocationStatus={perms.locationStatus}
+      initialNotificationStatus={perms.notificationStatus}
     />
   );
 }

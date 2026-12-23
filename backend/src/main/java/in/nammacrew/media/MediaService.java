@@ -6,10 +6,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MediaService {
@@ -64,10 +66,11 @@ public class MediaService {
   public MediaAssetView uploadImage(
       UUID ownerId, MultipartFile file, String entityType, UUID entityId) {
     if (file == null || file.isEmpty()) {
-      throw new IllegalArgumentException("Media file is required.");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Media file is required.");
     }
     if (file.getSize() > MAX_BYTES) {
-      throw new IllegalArgumentException("File must be 5 MB or smaller.");
+      throw new ResponseStatusException(
+          HttpStatus.PAYLOAD_TOO_LARGE, "File must be 5 MB or smaller.");
     }
     String ct = file.getContentType() == null ? "" : file.getContentType().toLowerCase().trim();
     int semi = ct.indexOf(';');
@@ -75,7 +78,8 @@ public class MediaService {
       ct = ct.substring(0, semi).trim();
     }
     if (!ALLOWED_TYPES.contains(ct)) {
-      throw new IllegalArgumentException(
+      throw new ResponseStatusException(
+          HttpStatus.UNSUPPORTED_MEDIA_TYPE,
           "Only JPEG/PNG/WebP images or M4A/MP3/WebM/OGG/WAV voice clips are supported.");
     }
     String normalizedEntity =
@@ -83,7 +87,7 @@ public class MediaService {
             ? "WORKER_PORTFOLIO"
             : entityType.trim().toUpperCase();
     if (!ALLOWED_ENTITIES.contains(normalizedEntity)) {
-      throw new IllegalArgumentException("Invalid media entity type.");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid media entity type.");
     }
     validateEntityBinding(ownerId, normalizedEntity, entityId);
 
@@ -105,13 +109,16 @@ public class MediaService {
     try {
       rawBytes = file.getBytes();
     } catch (IOException e) {
-      throw new IllegalStateException("Could not read uploaded file.", e);
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Could not read the uploaded file. Please try again.", e);
     }
     if (rawBytes.length == 0 || rawBytes.length > MAX_BYTES) {
-      throw new IllegalArgumentException("File must be between 1 byte and 5 MB.");
+      throw new ResponseStatusException(
+          HttpStatus.PAYLOAD_TOO_LARGE, "File must be between 1 byte and 5 MB.");
     }
     if (!hasValidMagicBytes(ct, rawBytes)) {
-      throw new IllegalArgumentException(
+      throw new ResponseStatusException(
+          HttpStatus.UNSUPPORTED_MEDIA_TYPE,
           "Uploaded file contents do not match declared content type.");
     }
 

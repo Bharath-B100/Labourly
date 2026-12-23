@@ -113,6 +113,39 @@ function parseIcePayload(payload: string): RtcIceCandidateEvent | null {
   return null;
 }
 
+function WebAudioPlayback({ stream }: { stream: MediaStream | null }) {
+  const audioRef = useRef<{
+    srcObject?: MediaStream | null;
+    muted?: boolean;
+    play?: () => Promise<void>;
+  } | null>(null);
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    el.muted = false;
+    if (stream && typeof el.play === 'function') {
+      void el.play().catch(() => undefined);
+    }
+  }, [stream]);
+
+  if (Platform.OS !== 'web' || !stream) return null;
+  return React.createElement('audio', {
+    ref: audioRef,
+    autoPlay: true,
+    playsInline: true,
+    style: {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      opacity: 0,
+      pointerEvents: 'none',
+    },
+  });
+}
+
 function WebVideoPreview({
   stream,
   muted,
@@ -127,11 +160,17 @@ function WebVideoPreview({
   const videoRef = useRef<{
     srcObject?: MediaStream | null;
     muted?: boolean;
+    play?: () => Promise<void>;
   } | null>(null);
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
-      videoRef.current.muted = Boolean(muted);
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    el.muted = Boolean(muted);
+    if (stream && typeof el.play === 'function') {
+      void el.play().catch(() => undefined);
     }
   }, [stream, muted]);
 
@@ -203,6 +242,8 @@ function useCallControllerState(): CallControllerValue {
   const cleanupCallLocally = useCallback(
     async (endedThreadId?: string) => {
       await endRtcSession();
+      callRef.current = null;
+      callIdRef.current = null;
       remoteAnswerApplied.current = false;
       lastSignalId.current = 0;
       seenSignals.current.clear();
@@ -271,10 +312,14 @@ function useCallControllerState(): CallControllerValue {
       ) {
         remoteAnswerApplied.current = true;
         setPhase('connecting');
-        setConnectionNote('Connecting media…');
-        await applyRtcRemoteAnswer(updated.answerSdp).catch(() => {});
-        setPhase('active');
-        setConnectionNote('');
+        setConnectionNote('Connecting audio/video…');
+        try {
+          await applyRtcRemoteAnswer(updated.answerSdp);
+        } catch {
+          setConnectionNote(
+            'Could not finish call handshake. Check your network and retry.',
+          );
+        }
       }
       await applySignalList(updated.signals);
     },
@@ -282,6 +327,7 @@ function useCallControllerState(): CallControllerValue {
   );
 
   const pushLocalIce = useCallback(async (ice: RtcIceCandidateEvent) => {
+    if (!ice.candidate) return;
     const id = callIdRef.current;
     if (!id) {
       pendingOutgoingIce.current.push(ice);
@@ -298,8 +344,14 @@ function useCallControllerState(): CallControllerValue {
       setPhase('active');
       setConnectionNote('');
     } else if (upper === 'CHECKING' || upper === 'CONNECTING') {
-      setConnectionNote('Connecting…');
-    } else if (upper === 'DISCONNECTED' || upper === 'FAILED') {
+      setPhase((prev) => (prev === 'active' ? prev : 'connecting'));
+      setConnectionNote('Connecting audio/video…');
+    } else if (upper === 'FAILED') {
+      setPhase('connecting');
+      setConnectionNote(
+        'Audio/video blocked by network. Try Wi-Fi or configure a TURN relay server.',
+      );
+    } else if (upper === 'DISCONNECTED') {
       setConnectionNote('Reconnecting audio/video…');
     }
   }, []);
@@ -363,11 +415,15 @@ function useCallControllerState(): CallControllerValue {
           onConnectionState: handleIceConnectionState,
         });
         const created = await startCallSession(threadId, callType, offerSdp);
-        setActiveCall({
+        const enriched = {
           ...created,
           peerName: created.peerName || peerName,
           requirementTitle: created.requirementTitle || requirementTitle,
-        });
+        };
+        // Set refs synchronously so ICE candidates emitted before React commits never get dropped.
+        callRef.current = enriched;
+        callIdRef.current = created.id;
+        setActiveCall(enriched);
         setPhase('outgoing_ringing');
 
         const queued = pendingOutgoingIce.current.splice(0);
@@ -394,6 +450,8 @@ function useCallControllerState(): CallControllerValue {
     if (phaseRef.current !== 'idle') return;
     lastSignalId.current = 0;
     seenSignals.current.clear();
+    callRef.current = incoming;
+    callIdRef.current = incoming.id;
     setActiveCall(incoming);
     setPhase('incoming_ringing');
   }, []);
@@ -435,8 +493,10 @@ function useCallControllerState(): CallControllerValue {
     }
 
     try {
+      callRef.current = incoming;
+      callIdRef.current = incoming.id;
       setPhase('connecting');
-      setConnectionNote('Connecting call…');
+      setConnectionNote('Connecting audio/video…');
       setMuted(false);
       setSpeakerOn(incoming.callType === 'VIDEO');
       setCameraEnabled(incoming.callType === 'VIDEO');
@@ -457,9 +517,10 @@ function useCallControllerState(): CallControllerValue {
       await applySignalList(incoming.signals);
 
       const answered = await answerCallSession(incoming.id, answerSdp);
+      callRef.current = answered;
+      callIdRef.current = answered.id;
       setActiveCall(answered);
-      setPhase('active');
-      setConnectionNote('');
+      await applySignalList(answered.signals);
 
       const queued = pendingOutgoingIce.current.splice(0);
       for (const ice of queued) {
@@ -739,11 +800,16 @@ function CallOverlayModal({ controller }: { controller: CallControllerValue }) {
       }}
     >
       <View style={styles.root}>
+        {/* Dedicated remote audio sink for both voice and video calls on web */}
+        {Platform.OS === 'web' && phase !== 'incoming_ringing' && (
+          <WebAudioPlayback stream={webStreams.remote} />
+        )}
+
         {/* Video surfaces behind overlays during video calls */}
         {isVideo && phase !== 'incoming_ringing' && (
           <View style={StyleSheet.absoluteFill}>
             {Platform.OS === 'web' ? (
-              <WebVideoPreview stream={webStreams.remote} />
+              <WebVideoPreview stream={webStreams.remote} muted />
             ) : (
               <RtcVideoSurface role="remote" style={StyleSheet.absoluteFill} />
             )}

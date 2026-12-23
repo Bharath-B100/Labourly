@@ -1,6 +1,12 @@
+import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { publicJson } from '../api/client';
-import { googleCredentials, clearGoogleSession } from '../auth/google';
+import {
+  googleCredentials,
+  clearGoogleSession,
+  requestGoogleChallenge,
+  exchangeGoogleIdToken,
+} from '../auth/google';
 jest.mock('expo', () => ({ requireOptionalNativeModule: jest.fn() }));
 jest.mock('../api/client', () => ({ publicJson: jest.fn() }));
 jest.mock('expo-secure-store', () => ({}));
@@ -89,4 +95,52 @@ test('concurrent login is rejected until first chooser settles', async () => {
 test('provider session cleanup delegates to native module', async () => {
   await clearGoogleSession();
   expect(native.clearSession).toHaveBeenCalledTimes(1);
+});
+
+test('web helpers exchange challenge token and disable GIS auto-select cleanly', async () => {
+  const originalOs = Platform.OS;
+  const disableAutoSelect = jest.fn();
+  const prevGoogle = (globalThis as { google?: unknown }).google;
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  (globalThis as { google?: unknown }).google = {
+    accounts: { id: { disableAutoSelect } },
+  };
+  try {
+    jest.mocked(publicJson).mockReset();
+    jest
+      .mocked(publicJson)
+      .mockResolvedValueOnce({
+        challenge: 'web-challenge',
+        nonce: 'c'.repeat(64),
+      })
+      .mockResolvedValueOnce({
+        accessToken: 'web-access',
+        refreshToken: 'web-refresh',
+      });
+
+    await expect(googleCredentials()).rejects.toThrow('Google sign-in button');
+    const challenge = await requestGoogleChallenge();
+    expect(challenge.challenge).toBe('web-challenge');
+    await expect(
+      exchangeGoogleIdToken('web-id-token', challenge.challenge),
+    ).resolves.toEqual({
+      accessToken: 'web-access',
+      refreshToken: 'web-refresh',
+    });
+    expect(publicJson).toHaveBeenLastCalledWith(
+      '/api/v1/auth/google',
+      { idToken: 'web-id-token', challenge: 'web-challenge' },
+      90_000,
+    );
+
+    await clearGoogleSession();
+    expect(disableAutoSelect).toHaveBeenCalledTimes(1);
+    expect(native.clearSession).not.toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: originalOs,
+    });
+    (globalThis as { google?: unknown }).google = prevGoogle;
+  }
 });

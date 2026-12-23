@@ -3,7 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
+import {
+  installWebAlertBridge,
+  WebAlertHost,
+} from '../components/WebAlertHost';
 import {
   DraftNavigationGuard,
   type DraftExitGuard,
@@ -20,6 +24,10 @@ import { AppUpdateBanner } from '../components/AppUpdateBanner';
 import { CallProvider } from '../components/chat/CallContext';
 import { wakeBackend } from '../api/client';
 import { reportClientError } from '../utils/errorReporter';
+
+if (Platform.OS === 'web') {
+  installWebAlertBridge();
+}
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
@@ -115,7 +123,10 @@ export default function RootLayout() {
                   />
                   <Stack.Screen
                     name="support"
-                    options={{ title: 'Support & account requests' }}
+                    options={{
+                      title: 'Support & account requests',
+                      headerShown: Platform.OS !== 'web',
+                    }}
                   />
                   <Stack.Screen
                     name="edit-profile"
@@ -157,6 +168,7 @@ export default function RootLayout() {
           onComplete={transition.finishTransition}
         />
       )}
+      {Platform.OS === 'web' && <WebAlertHost />}
     </SafeAreaProvider>
   );
 }

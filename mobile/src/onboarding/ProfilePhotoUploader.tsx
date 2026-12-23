@@ -41,7 +41,12 @@ export function ProfilePhotoUploader({
         entityType: 'PROFILE_AVATAR',
         onProgress: (pct) => setProgress(pct),
       });
-      if (asset?.url) {
+      if (asset) {
+        if (!asset.url) {
+          throw new Error(
+            'Upload finished without a valid photo URL. Please try again.',
+          );
+        }
         setPreviewFailed(false);
         onChange(asset.url);
         setUploadSuccess(true);
@@ -56,6 +61,7 @@ export function ProfilePhotoUploader({
     } finally {
       uploadLock.current = false;
       setUploading(false);
+      setProgress(0);
     }
   };
 
@@ -163,7 +169,11 @@ export function ProfilePhotoUploader({
               ]}
             />
           </View>
-          <Text style={styles.progressLabel}>Uploading photo… {progress}%</Text>
+          <Text style={styles.progressLabel}>
+            {progress >= 95
+              ? 'Saving photo on server…'
+              : `Uploading photo… ${progress}%`}
+          </Text>
         </View>
       )}
 

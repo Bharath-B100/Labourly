@@ -10,6 +10,7 @@ import { getMyBookings, BookingView } from '../../api/quotations';
 import { useAppLanguage } from '../../hooks/useAppLanguage';
 import { NotificationBell } from '../../components/NotificationBell';
 import { ChatHeaderButton } from '../../components/ChatHeaderButton';
+import { useWebShellActive } from '../../web/WebShellContext';
 
 const STATUS_COLOR: Record<string, string> = {
   PENDING: '#D97706',
@@ -170,6 +171,7 @@ function BookingCard({
 
 export default function BookingsScreen() {
   const { language, t } = useAppLanguage();
+  const webShellActive = useWebShellActive();
   const {
     data,
     loading,
@@ -181,105 +183,165 @@ export default function BookingsScreen() {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-canvas"
-      style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}
+      className={webShellActive ? 'flex-1' : 'flex-1 bg-canvas'}
+      style={{
+        flex: 1,
+        width: '100%',
+        backgroundColor: webShellActive ? '#F8FAFC' : undefined,
+      }}
     >
-      <GlassBackdrop />
-      <View
-        className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <View>
-          <Text
-            className="text-xl font-bold text-ink"
-            style={{ fontSize: 22, fontWeight: '800' }}
-          >
-            My Bookings
-          </Text>
-          {language !== 'en' && (
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#4B5563' }}>
-              {t('myBookings', 'My Bookings')}
-            </Text>
-          )}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <NotificationBell />
-          <ChatHeaderButton role="WORKER" />
-        </View>
-      </View>
-
-      <ScrollView className="flex-1 p-4">
-        {/* Global Worker Wage Security Banner */}
+      {!webShellActive && <GlassBackdrop />}
+      {!webShellActive && (
         <View
+          className="px-4 pt-4 pb-3 bg-surface border-b border-outline shadow-sm z-10"
           style={{
-            backgroundColor: '#ECFDF5',
-            borderColor: '#10B981',
-            borderWidth: 1.5,
-            borderRadius: 14,
-            padding: 12,
-            marginBottom: 14,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 10,
+            justifyContent: 'space-between',
           }}
         >
-          <Ionicons name="shield-checkmark" size={24} color="#059669" />
-          <Text
+          <View>
+            <Text
+              className="text-xl font-bold text-ink"
+              style={{ fontSize: 22, fontWeight: '800' }}
+            >
+              My Bookings
+            </Text>
+            {language !== 'en' && (
+              <Text
+                style={{ fontSize: 13, fontWeight: '700', color: '#4B5563' }}
+              >
+                {t('myBookings', 'My Bookings')}
+              </Text>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationBell />
+            <ChatHeaderButton role="WORKER" />
+          </View>
+        </View>
+      )}
+
+      <ScrollView
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{
+          padding: webShellActive ? 24 : 16,
+          paddingBottom: 36,
+        }}
+      >
+        <View
+          style={{
+            width: '100%',
+            maxWidth: webShellActive ? 1160 : 960,
+            alignSelf: 'center',
+            gap: 12,
+          }}
+        >
+          {/* Global Worker Wage Security Banner */}
+          <View
             style={{
-              flex: 1,
-              color: '#065F46',
-              fontWeight: '700',
-              fontSize: 13.5,
-              lineHeight: 19,
+              backgroundColor: '#ECFDF5',
+              borderColor: '#10B981',
+              borderWidth: 1.5,
+              borderRadius: 14,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
             }}
           >
-            {language === 'ta'
-              ? '🛡️ உங்கள் ஒப்புக்கொண்ட கூலி முன்பதிவில் பதிவு செய்யப்பட்டுள்ளது. வேலை முடிந்ததும் நேரடியாகப் பெற்றுக்கொள்ளவும்.'
-              : '🛡️ Your agreed rate and schedule are recorded on every confirmed booking. Settle payment directly upon completion.'}
-          </Text>
-        </View>
-
-        <Action
-          label="Refresh bookings"
-          variant="secondary"
-          loading={loading}
-          onPress={() => void fetch()}
-        />
-        {error ? (
-          <FriendlyErrorBanner error={error} onRetry={fetch} />
-        ) : loading && !data ? (
-          <ActivityIndicator className="mt-8" size="large" color="#202326" />
-        ) : bookings.length === 0 ? (
-          <View className="items-center mt-8 p-6 bg-surface rounded-xl border border-outline">
-            <Ionicons name="briefcase-outline" size={40} color="#202326" />
-            <Text className="text-ink text-lg font-semibold mt-3 mb-1">
-              No bookings yet
-            </Text>
-            <Text className="text-muted text-center text-sm">
-              Accepted quotations will appear here as confirmed bookings.
+            <Ionicons name="shield-checkmark" size={24} color="#059669" />
+            <Text
+              style={{
+                flex: 1,
+                color: '#065F46',
+                fontWeight: '700',
+                fontSize: 13.5,
+                lineHeight: 19,
+              }}
+            >
+              {language === 'ta'
+                ? '🛡️ உங்கள் ஒப்புக்கொண்ட கூலி முன்பதிவில் பதிவு செய்யப்பட்டுள்ளது. வேலை முடிந்ததும் நேரடியாகப் பெற்றுக்கொள்ளவும்.'
+                : '🛡️ Your agreed rate and schedule are recorded on every confirmed booking. Settle payment directly upon completion.'}
             </Text>
           </View>
-        ) : (
-          bookings.map((b) => (
-            <AnimatedPressable
-              key={b.id}
-              accessibilityRole="button"
-              accessibilityLabel={`View booking: ${b.requirementTitle}`}
-              onPress={() => router.push(`/(worker)/booking/${b.id}`)}
+
+          <Action
+            label="Refresh bookings"
+            variant="secondary"
+            loading={loading}
+            onPress={() => void fetch()}
+          />
+          {error ? (
+            <FriendlyErrorBanner error={error} onRetry={fetch} />
+          ) : loading && !data ? (
+            <ActivityIndicator className="mt-8" size="large" color="#202326" />
+          ) : bookings.length === 0 ? (
+            <View
+              style={{
+                alignItems: 'center',
+                padding: 28,
+                backgroundColor: '#FFFFFF',
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+                gap: 10,
+              }}
             >
-              <BookingCard
-                booking={b}
-                onCallChat={() =>
-                  router.push(`/(worker)/chat?bookingId=${b.id}`)
-                }
-              />
-            </AnimatedPressable>
-          ))
-        )}
+              <Ionicons name="briefcase-outline" size={40} color="#202326" />
+              <Text
+                style={{ fontSize: 18, fontWeight: '800', color: '#202326' }}
+              >
+                No bookings yet
+              </Text>
+              <Text
+                style={{
+                  color: '#6B7280',
+                  textAlign: 'center',
+                  fontSize: 14,
+                  maxWidth: 420,
+                }}
+              >
+                Accepted quotations will appear here as confirmed bookings.
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginTop: 4,
+                }}
+              >
+                <Action
+                  label="Find Jobs"
+                  onPress={() => router.push('/(worker)/opportunities')}
+                />
+                <Action
+                  label="My Quotes"
+                  variant="secondary"
+                  onPress={() => router.push('/(worker)/schedule')}
+                />
+              </View>
+            </View>
+          ) : (
+            bookings.map((b) => (
+              <AnimatedPressable
+                key={b.id}
+                accessibilityRole="button"
+                accessibilityLabel={`View booking: ${b.requirementTitle}`}
+                onPress={() => router.push(`/(worker)/booking/${b.id}`)}
+              >
+                <BookingCard
+                  booking={b}
+                  onCallChat={() =>
+                    router.push(`/(worker)/chat?bookingId=${b.id}`)
+                  }
+                />
+              </AnimatedPressable>
+            ))
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

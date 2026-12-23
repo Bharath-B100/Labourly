@@ -31,6 +31,12 @@ services:
         sync: false
       - key: NAMMACREW_MEDIA_S3_TOKEN
         sync: false
+      - key: WEBRTC_TURN_URL
+        sync: false
+      - key: WEBRTC_TURN_USERNAME
+        sync: false
+      - key: WEBRTC_TURN_CREDENTIAL
+        sync: false
       - key: APP_MOBILE_MIN_VERSION
         value: "1.0.0"
       - key: APP_MOBILE_LATEST_VERSION
