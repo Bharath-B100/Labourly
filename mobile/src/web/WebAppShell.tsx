@@ -386,20 +386,26 @@ export function WebAppShell({
             </Pressable>
           );
         })}
-
-        {isBrowseOnly && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => navigate('/complete-profile')}
-            style={styles.setupBanner}
-          >
-            <Text style={styles.setupTitle}>Finish your profile</Text>
-            <Text style={styles.setupDesc}>
-              Complete setup to post jobs, quote, or book directly.
-            </Text>
-          </Pressable>
-        )}
       </ScrollView>
+
+      {isBrowseOnly && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigate('/complete-profile')}
+          style={({ pressed }) => [
+            styles.setupBanner,
+            pressed && styles.pressedOpacity,
+          ]}
+        >
+          <View style={styles.setupTitleRow}>
+            <Text style={styles.setupTitle}>Finish your profile</Text>
+            <Ionicons name="arrow-forward" size={14} color={palette.ink} />
+          </View>
+          <Text style={styles.setupDesc}>
+            Complete setup to post jobs, quote, or book directly.
+          </Text>
+        </Pressable>
+      )}
 
       <View style={styles.sidebarFooter}>
         <Pressable
@@ -568,12 +574,12 @@ const styles = StyleSheet.create({
   sidebarInner: {
     flex: 1,
     paddingHorizontal: 14,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 12,
+    paddingTop: 14,
+    paddingBottom: 10,
+    gap: 8,
   },
   sidebarBrand: {
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 6,
   },
   roleBadge: {
@@ -598,7 +604,7 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: palette.yellow,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#E5B400',
   },
@@ -609,26 +615,27 @@ const styles = StyleSheet.create({
   },
   sidebarScroll: {
     flex: 1,
+    minHeight: 0,
   },
   sidebarNavList: {
-    gap: 4,
-    paddingBottom: 12,
+    gap: 2,
+    paddingBottom: 6,
   },
   navGroupLabel: {
     color: '#9CA3AF',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 0.8,
     paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingTop: 4,
+    paddingBottom: 2,
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6.5,
     borderRadius: 10,
   },
   navItemActive: {
@@ -638,7 +645,7 @@ const styles = StyleSheet.create({
   },
   navItemText: {
     color: '#374151',
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '600',
   },
   navItemTextActive: {
@@ -648,38 +655,46 @@ const styles = StyleSheet.create({
   navDivider: {
     height: 1,
     backgroundColor: '#E5E7EB',
-    marginVertical: 10,
+    marginVertical: 6,
   },
   setupBanner: {
-    marginTop: 12,
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
     borderColor: '#FFC928',
     borderRadius: 12,
-    padding: 12,
-    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 3,
+    flexShrink: 0,
+  },
+  setupTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   setupTitle: {
     color: palette.ink,
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   setupDesc: {
     color: '#4B5563',
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11.5,
+    lineHeight: 15.5,
   },
   sidebarFooter: {
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
-    paddingTop: 10,
+    paddingTop: 6,
+    flexShrink: 0,
   },
   signOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 11,
   },
   signOutText: {

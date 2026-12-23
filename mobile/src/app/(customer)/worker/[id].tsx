@@ -48,6 +48,7 @@ export default function WorkerDetailsScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
+  const isCompact = width < 480;
 
   const [reviewsSummary, setReviewsSummary] =
     useState<WorkerRatingSummary | null>(null);
@@ -343,14 +344,17 @@ export default function WorkerDetailsScreen() {
   return (
     <ScrollView
       style={styles.page}
-      contentContainerStyle={styles.pageContent}
+      contentContainerStyle={[
+        styles.pageContent,
+        isCompact && styles.pageContentCompact,
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <View style={[styles.container, isWide && styles.containerRow]}>
         {/* Main Left Column */}
         <View style={styles.mainCol}>
           {/* Hero Profile Card */}
-          <View style={styles.heroCard}>
+          <View style={[styles.heroCard, isCompact && styles.cardCompact]}>
             <View style={[styles.heroTop, !isWide && styles.heroTopMobile]}>
               <Image
                 accessibilityLabel={`${worker.name} profile photo`}
@@ -407,7 +411,10 @@ export default function WorkerDetailsScreen() {
                   </View>
                 </View>
 
-                <Text accessibilityRole="header" style={styles.name}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.name, isCompact && styles.nameCompact]}
+                >
                   {worker.name}
                 </Text>
 
@@ -469,7 +476,7 @@ export default function WorkerDetailsScreen() {
           {!isWide && actionCard}
 
           {/* Skills & Service Area Card */}
-          <View style={styles.sectionCard}>
+          <View style={[styles.sectionCard, isCompact && styles.cardCompact]}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionIconBox}>
@@ -518,7 +525,7 @@ export default function WorkerDetailsScreen() {
               emptyLabel={`No work sample photos uploaded yet by ${worker.name}.`}
             />
           ) : (
-            <View style={styles.sectionCard}>
+            <View style={[styles.sectionCard, isCompact && styles.cardCompact]}>
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleRow}>
                   <View style={styles.sectionIconBox}>
@@ -528,7 +535,7 @@ export default function WorkerDetailsScreen() {
                       color={palette.ink}
                     />
                   </View>
-                  <View>
+                  <View style={styles.sectionTextCol}>
                     <Text style={styles.sectionTitle}>Past Work Photos</Text>
                     <Text style={styles.sectionSub}>
                       Browse completed project photos uploaded by {worker.name}
@@ -561,13 +568,13 @@ export default function WorkerDetailsScreen() {
           )}
 
           {/* Verified Reviews Card */}
-          <View style={styles.sectionCard}>
+          <View style={[styles.sectionCard, isCompact && styles.cardCompact]}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionIconBox}>
                   <Ionicons name="star-outline" size={18} color={palette.ink} />
                 </View>
-                <View>
+                <View style={styles.sectionTextCol}>
                   <Text style={styles.sectionTitle}>Verified Job Reviews</Text>
                   <Text style={styles.sectionSub}>
                     Feedback submitted after completed Labourly bookings
@@ -658,6 +665,15 @@ const styles = StyleSheet.create({
     paddingVertical: 22,
     paddingBottom: 40,
     alignItems: 'center',
+  },
+  pageContentCompact: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    paddingBottom: 32,
+  },
+  cardCompact: {
+    padding: 15,
+    borderRadius: 16,
   },
   container: {
     width: '100%',
@@ -774,6 +790,10 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: palette.ink,
     letterSpacing: -0.5,
+  },
+  nameCompact: {
+    fontSize: 23,
+    lineHeight: 29,
   },
   subtitle: {
     fontSize: 15.5,
@@ -976,6 +996,10 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
     minWidth: 200,
+  },
+  sectionTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   sectionIconBox: {
     width: 38,

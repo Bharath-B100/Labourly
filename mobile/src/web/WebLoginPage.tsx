@@ -52,6 +52,7 @@ export function WebLoginPage({
   const { language, setLanguage } = useAppLanguage();
   const [legalError, setLegalError] = useState('');
   const isDesktop = width >= 920;
+  const isCompact = width < 480;
 
   return (
     <View style={[styles.root, isDesktop ? styles.row : styles.column]}>
@@ -127,7 +128,10 @@ export function WebLoginPage({
       {/* Right Sign-In Column */}
       <ScrollView
         style={styles.formScroll}
-        contentContainerStyle={styles.formScrollContent}
+        contentContainerStyle={[
+          styles.formScrollContent,
+          isCompact && styles.formScrollContentCompact,
+        ]}
       >
         <View style={styles.formTopBar}>
           <Pressable
@@ -173,7 +177,7 @@ export function WebLoginPage({
             </View>
           )}
 
-          <View style={styles.card}>
+          <View style={[styles.card, isCompact && styles.cardCompact]}>
             <View style={styles.cardHeader}>
               <View style={styles.badge}>
                 <Ionicons
@@ -183,7 +187,10 @@ export function WebLoginPage({
                 />
                 <Text style={styles.badgeText}>SECURE GOOGLE SIGN-IN</Text>
               </View>
-              <Text accessibilityRole="header" style={styles.title}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.title, isCompact && styles.titleCompact]}
+              >
                 Sign in to Labourly
               </Text>
               <Text style={styles.subtitle}>
@@ -352,6 +359,10 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     justifyContent: 'space-between',
   },
+  formScrollContentCompact: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
   formTopBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -419,6 +430,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
+  cardCompact: {
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+  },
   cardHeader: {
     gap: 10,
   },
@@ -445,6 +461,9 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '900',
     letterSpacing: -0.5,
+  },
+  titleCompact: {
+    fontSize: 24,
   },
   subtitle: {
     color: '#4B5563',

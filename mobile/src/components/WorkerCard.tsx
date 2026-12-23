@@ -120,6 +120,11 @@ const styles = StyleSheet.create({
     gap: 10,
     flexDirection: 'row',
     alignItems: 'flex-start',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   profile: {
     flex: 1,
@@ -161,6 +166,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   statusAvailable: {
     backgroundColor: '#ECFDF5',
@@ -184,6 +191,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   statusTextAvailable: {
     color: '#065F46',

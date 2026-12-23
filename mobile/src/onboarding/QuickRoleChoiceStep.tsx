@@ -61,6 +61,7 @@ export function QuickRoleChoiceStep({
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isWide = width >= 760;
+  const isCompact = width < 480;
 
   const [selectedRole, setSelectedRole] = useState<
     'CUSTOMER' | 'WORKER' | null
@@ -228,7 +229,11 @@ export function QuickRoleChoiceStep({
   return (
     <ScrollView
       style={styles.page}
-      contentContainerStyle={styles.pageContent}
+      contentContainerStyle={[
+        styles.pageContent,
+        !isWide && styles.pageContentMobile,
+        isCompact && styles.pageContentCompact,
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.container}>
@@ -255,7 +260,10 @@ export function QuickRoleChoiceStep({
               1 quick step · Ready in seconds
             </Text>
           </View>
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, isCompact && styles.titleCompact]}
+          >
             {firstName ? `Welcome, ${firstName}!` : 'Welcome to Labourly!'}
           </Text>
           <Text style={styles.subtitle}>
@@ -274,6 +282,7 @@ export function QuickRoleChoiceStep({
             onPress={() => chooseRole.mutate('CUSTOMER')}
             style={({ pressed }) => [
               styles.roleCard,
+              isCompact && styles.roleCardCompact,
               isWide && styles.roleCardFlex,
               selectedRole === 'CUSTOMER' && styles.roleCardSelected,
               busy && selectedRole !== 'CUSTOMER' && styles.roleCardMuted,
@@ -329,6 +338,7 @@ export function QuickRoleChoiceStep({
             style={({ pressed }) => [
               styles.roleCard,
               styles.workCard,
+              isCompact && styles.roleCardCompact,
               isWide && styles.roleCardFlex,
               selectedRole === 'WORKER' && styles.roleCardSelected,
               busy && selectedRole !== 'WORKER' && styles.roleCardMuted,
@@ -562,6 +572,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pageContentMobile: {
+    justifyContent: 'flex-start',
+    paddingVertical: 18,
+  },
+  pageContentCompact: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
   container: {
     width: '100%',
     maxWidth: 880,
@@ -616,6 +634,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
     color: palette.ink,
   },
+  titleCompact: {
+    fontSize: 26,
+    lineHeight: 32,
+  },
   subtitle: {
     fontSize: 15.5,
     lineHeight: 23,
@@ -636,6 +658,11 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 22,
     gap: 16,
+  },
+  roleCardCompact: {
+    borderRadius: 18,
+    padding: 16,
+    gap: 13,
   },
   roleCardFlex: {
     flex: 1,
